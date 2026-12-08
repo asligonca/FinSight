@@ -3,9 +3,11 @@ services:
     image: axllent/mailpit
     container_name: finsight-mailpit
     restart: unless-stopped
+    # Yalnizca yerel erisim: Mailpit kimlik dogrulamasiz, tum postalari (dogrulama linkleri dahil) gosterir; agdan erisilmemeli.
+    # api servisi mailpit:1025'e compose agi uzerinden ulasir, bu yayinlara ihtiyac duymaz.
     ports:
-      - "8025:8025"   # web arayuzu
-      - "1025:1025"   # SMTP
+      - "127.0.0.1:8025:8025"   # web arayuzu
+      - "127.0.0.1:1025:1025"   # SMTP
 
   postgres:
     image: postgres:16
