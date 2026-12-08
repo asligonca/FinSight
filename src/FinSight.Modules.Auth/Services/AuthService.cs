@@ -8,6 +8,8 @@ using FinSight.Modules.User.Exceptions;
 using FinSight.Modules.User.Services;
 using FinSight.SharedKernel.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using FinSight.SharedKernel.Text;
 using FinSight.SharedKernel.Web;
 
@@ -25,8 +27,12 @@ internal sealed class AuthService(
     IRefreshTokenService refreshTokenService,
     IGoogleIdTokenVerifier googleVerifier,
     IUnitOfWork unitOfWork,
-    IRefreshTokenRepository refreshTokenRepository) : IAuthService
+    IRefreshTokenRepository refreshTokenRepository,
+    ILogger<AuthService>? logger = null) : IAuthService
 {
+    // Denetim izi (OWASP A09): kim/ne zaman bilgisi için yalnızca userId yazılır. E-posta, şifre ve token ASLA loglanmaz
+    private readonly ILogger _audit = logger ?? NullLogger<AuthService>.Instance;
+
     // E-posta varlığı sızdırılmaz: mevcut e-posta da yeni kayıtla AYNI yanıtı alar (201, aynı gövde), sessizce hiçbir şey yazılmaz
     // ve mail gitmez. Java'da burada 409 EMAIL_ALREADY_EXISTS vardı; bu bilinçli bir sapmadır (K10).
     public async Task<RegisterResponse> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
@@ -62,19 +68,32 @@ internal sealed class AuthService(
     }
 
     // Dirty checking için transaction şart: Add yok, UPDATE commit'te otomatik (Ders 36)
-    public Task<AuthSession> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
-        => unitOfWork.ExecuteAsync(async ct =>
+    public async Task<AuthSession> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
+    {
+        try
         {
-            // Yanlış şifre / olmayan email → BadCredentialsException buradan çıkar, yakalanmaz (Ders 33, 25)
-            var (authUser, identity) = await AuthenticateAsync(request.Email, request.Password, ct);
+            return await unitOfWork.ExecuteAsync(async ct =>
+            {
+                // Yanlış şifre / olmayan email → BadCredentialsException buradan çıkar, yakalanmaz (Ders 33, 25)
+                var (authUser, identity) = await AuthenticateAsync(request.Email, request.Password, ct);
 
-            // Sıra önemli: şifre DOĞRULANDIKTAN sonra bakılır, yoksa silinme bekleyen hesapların varlığı sızar
-            await RejectIfPendingDeletionAsync(authUser.UserId, ct);
+                // Sıra önemli: şifre DOĞRULANDIKTAN sonra bakılır, yoksa silinme bekleyen hesapların varlığı sızar
+                await RejectIfPendingDeletionAsync(authUser.UserId, ct);
 
-            identity.RecordLogin(timeProvider.GetUtcNow());
+                identity.RecordLogin(timeProvider.GetUtcNow());
 
-            return await IssueSessionAsync(authUser.UserId, ct);
-        }, cancellationToken);
+                var session = await IssueSessionAsync(authUser.UserId, ct);
+                _audit.LogInformation("Login succeeded: userId={UserId}", authUser.UserId);
+                return session;
+            }, cancellationToken);
+        }
+        catch (BadCredentialsException)
+        {
+            // Hesap var mı yok mu bilgisi loga da yazılmaz (log erişimi olan biri için de sızıntı olmasın)
+            _audit.LogWarning("Login failed: bad credentials");
+            throw;
+        }
+    }
 
     // Giriş sonrası ortak adım (şifre ve Google girişi): yeni oturum ailesi + access token.
     // Doğrulanmamış kullanıcı da giriş yapar (resend-verification Bearer ister); kısıt token'daki claim ile uygulanır
@@ -108,7 +127,11 @@ internal sealed class AuthService(
 
     // Tüm cihazlardan çıkış
     public Task LogoutAllAsync(long userId, CancellationToken cancellationToken = default)
-        => unitOfWork.ExecuteAsync(ct => refreshTokenService.RevokeAllForUserAsync(userId, ct), cancellationToken);
+        => unitOfWork.ExecuteAsync(async ct =>
+        {
+            await refreshTokenService.RevokeAllForUserAsync(userId, ct);
+            _audit.LogInformation("Logout from all devices: userId={UserId}", userId);
+        }, cancellationToken);
 
     // Kimlik tekrar doğrulanır (mevcut şifre YA DA Google ID token), yeni şifre kaydedilir. Google ile açılmış,
     // henüz şifresi olmayan hesapta bu "şifre belirleme" olur (LOCAL kimlik ilk kez oluşur).
@@ -144,6 +167,7 @@ internal sealed class AuthService(
                 identities.Add(UserIdentity.Local(userId, newHash));
             }
             await refreshTokenService.RevokeAllForUserAsync(userId, ct);
+            _audit.LogInformation("Password changed, all sessions revoked: userId={UserId}", userId);
         }, cancellationToken);
 
     // Kullanıcının bağlı giriş yöntemleri (frontend: hassas işlemde şifre mi Google mı sorulacak)
@@ -167,6 +191,7 @@ internal sealed class AuthService(
             await emailVerificationService.SendVerificationAsync(userId, newEmail, VerificationPurpose.EMAIL_CHANGE, ct);
             // Eski adrese uyarı: hesabı ele geçiren biri emaili sessizce değiştiremesin
             events.Raise(new EmailChangeNoticeRequested(userId, status.Email, newEmail));
+            _audit.LogInformation("Email change requested: userId={UserId}", userId);
         }, cancellationToken);
 
     // Silme isteği: hesap hemen silinmez, deleted_at işaretlenir; bekleme süresi sonunda purge job'u siler.
@@ -177,6 +202,7 @@ internal sealed class AuthService(
             await ConfirmIdentityAsync(userId, request.CurrentPassword, request.GoogleIdToken, ct);
             await userService.RequestDeletionAsync(userId, timeProvider.GetUtcNow(), ct);
             await refreshTokenService.RevokeAllForUserAsync(userId, ct);
+            _audit.LogInformation("Account deletion requested: userId={UserId}", userId);
         }, cancellationToken);
 
     // Silinme bekleyen hesabı geri alır. Bilinçli adım: login otomatik geri almaz (kazara iptal olmasın)
@@ -198,6 +224,7 @@ internal sealed class AuthService(
             }
             RejectIfPurgeDue(requestedAt.Value);
             await userService.RestoreAsync(userId, ct);
+            _audit.LogInformation("Account deletion cancelled (restored): userId={UserId}", userId);
         }, cancellationToken);
 
     // Kimliği doğrulanmış kullanıcının hesabı silinme bekliyorsa 403 (süre dolmuşsa fiilen yok: 401)
@@ -259,6 +286,19 @@ internal sealed class AuthService(
     // İki yol: mevcut şifre ya da bu hesaba bağlı Google hesabının taze ID token'ı (Google-only hesapların şifresi yok).
     // Geçersiz Google token'ı da 400'e çevrilir: 401 frontend'de "access token düştü, refresh et" anlamına gelir
     private async Task ConfirmIdentityAsync(long userId, string? currentPassword, string? googleIdToken, CancellationToken ct)
+    {
+        try
+        {
+            await ConfirmIdentityCoreAsync(userId, currentPassword, googleIdToken, ct);
+        }
+        catch (InvalidCurrentPasswordException)
+        {
+            _audit.LogWarning("Re-authentication failed for a sensitive action: userId={UserId}", userId);
+            throw;
+        }
+    }
+
+    private async Task ConfirmIdentityCoreAsync(long userId, string? currentPassword, string? googleIdToken, CancellationToken ct)
     {
         if (googleIdToken is not null && !JavaString.IsBlank(googleIdToken))
         {
