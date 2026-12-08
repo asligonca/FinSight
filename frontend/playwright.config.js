@@ -13,7 +13,7 @@ export default defineConfig({
   use: {
     baseURL: webUrl,
     trace: 'off',
-    locale: 'en-GB',
+    locale: 'tr-TR',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [

@@ -7,24 +7,22 @@ export function uniqueEmail(prefix = 'user') {
   return `${prefix}.${crypto.randomUUID().slice(0, 8)}@example.com`
 }
 
-// Arayüzü İngilizce sabitler (dil seçimi localStorage'da tutulur).
-export async function useEnglish(page) {
-  await page.addInitScript(() => localStorage.setItem('finsight.lang', 'en'))
-}
+// Parola alanındaki "Parolayı göster" düğmesinin etiketi "Parola" içerdiği için etiketler tam eşleşmeyle aranır.
+export const field = (page, label) => page.getByLabel(label, { exact: true })
 
 export async function registerViaUi(page, { firstName = 'Ada', lastName = 'Lovelace', email, password = PASSWORD }) {
   await page.goto('/register')
-  await page.getByLabel('First name').fill(firstName)
-  if (lastName) await page.getByLabel('Last name (optional)').fill(lastName)
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: 'Create account' }).click()
+  await field(page, 'Ad').fill(firstName)
+  if (lastName) await field(page, 'Soyad').fill(lastName)
+  await field(page, 'E-posta').fill(email)
+  await field(page, 'Parola').fill(password)
+  await page.getByRole('button', { name: 'Hesap oluştur', exact: true }).click()
 }
 
 export async function loginViaUi(page, email, password = PASSWORD) {
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('main').getByRole('button', { name: 'Sign in' }).click()
+  await field(page, 'E-posta').fill(email)
+  await field(page, 'Parola').fill(password)
+  await page.getByRole('main').getByRole('button', { name: 'Giriş yap', exact: true }).click()
 }
 
 export async function registerViaApi(request, body) {
