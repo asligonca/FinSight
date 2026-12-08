@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="FinSight.UnitTests" />
+    <InternalsVisibleTo Include="FinSight.IntegrationTests" />
+    <InternalsVisibleTo Include="FinSight.ArchitectureTests" />
+  </ItemGroup>
+</Project>

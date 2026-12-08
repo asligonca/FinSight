@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\FinSight.SharedKernel\FinSight.SharedKernel.csproj" />
+    <ProjectReference Include="..\FinSight.Modules.User\FinSight.Modules.User.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="FinSight.UnitTests" />
+    <InternalsVisibleTo Include="FinSight.IntegrationTests" />
+    <InternalsVisibleTo Include="FinSight.ArchitectureTests" />
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
+  </ItemGroup>
+</Project>
