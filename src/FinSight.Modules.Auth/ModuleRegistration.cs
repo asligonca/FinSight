@@ -1,5 +1,6 @@
 using FinSight.Modules.Auth.Events;
 using FinSight.Modules.Auth.Exceptions;
+using FinSight.Modules.Auth.Jobs;
 using FinSight.Modules.Auth.Mail;
 using FinSight.Modules.Auth.Repositories;
 using FinSight.Modules.Auth.Security;
@@ -48,6 +49,10 @@ public static class ModuleRegistration
         services.TryAddScoped<IEmailVerificationService, EmailVerificationService>();
         services.TryAddScoped<IAuthService, AuthService>();
         services.TryAddScoped<IGoogleAuthService, GoogleAuthService>();
+
+        // Süresi dolan refresh token'ların günlük temizliği (REFRESH_TOKEN_CLEANUP_CRON, "-" = kapalı)
+        services.TryAddScoped<RefreshTokenCleanupJob>();
+        services.AddHostedService<RefreshTokenCleanupBackgroundService>();
         return services;
     }
 
