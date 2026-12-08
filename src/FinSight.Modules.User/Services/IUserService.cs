@@ -40,4 +40,7 @@ public interface IUserService
 
     // Purge job'u kullanır: deleted_at < cutoff olan hesaplar kalıcı silinir. Dönüş: silinen sayısı
     Task<int> PurgeDeletedBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken = default);
+
+    // Purge job'u kullanır: e-postasını hiç doğrulamamış ve created_at < cutoff olan hesaplar kalıcı silinir. Dönüş: silinen sayısı
+    Task<int> PurgeUnverifiedBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken = default);
 }

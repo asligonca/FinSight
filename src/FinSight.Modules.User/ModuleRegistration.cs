@@ -23,7 +23,7 @@ public static class ModuleRegistration
         services.TryAddScoped<IUserService, UserService>();
 
         // Java: @Value("${finsight.account.deletion-grace}") — ayar singleton AccountOptions'tan okunur
-        services.TryAddSingleton(sp => new AccountDeletionPolicy(sp.GetRequiredService<AccountOptions>().DeletionGrace));
+        services.TryAddSingleton(sp => new AccountDeletionPolicy(sp.GetRequiredService<AccountOptions>().DeletionGrace, sp.GetRequiredService<AccountOptions>().UnverifiedTtl));
         services.TryAddScoped<AccountPurgeJob>();
         services.AddHostedService<AccountPurgeBackgroundService>();
 

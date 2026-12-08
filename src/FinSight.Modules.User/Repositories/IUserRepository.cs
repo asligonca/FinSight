@@ -25,4 +25,8 @@ internal interface IUserRepository
     // Kalıcı silme: TEK SQL. user_identities ve email_verification_tokens satırları DB'deki ON DELETE CASCADE ile gider.
     // Çağıran transaction içinde olmalı. Dönüş: silinen kullanıcı sayısı
     Task<int> DeleteByDeletedAtBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken);
+
+    // E-postası hiç doğrulanmamış ve created_at < cutoff olan kullanıcıları siler (kimlik/token satırları FK CASCADE ile gider).
+    // Çağıran transaction içinde olmalı. Dönüş: silinen kullanıcı sayısı
+    Task<int> DeleteUnverifiedCreatedBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken);
 }

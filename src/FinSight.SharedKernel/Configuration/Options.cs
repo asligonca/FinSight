@@ -90,12 +90,16 @@ public sealed class AccountOptions
 {
     public TimeSpan DeletionGrace { get; init; } = TimeSpan.FromDays(30);
 
+    // E-postasını doğrulamayan hesaplar kayıttan bu kadar sonra silinir (tablo şişmesi ve e-posta adresi kilitleme önlemi)
+    public TimeSpan UnverifiedTtl { get; init; } = TimeSpan.FromDays(7);
+
     // Spring cron (saniye dahil 6 alan); "-" = zamanlanmış iş kapalı (Scheduled.CRON_DISABLED)
     public string PurgeCron { get; init; } = "0 0 3 * * *";
 
     internal static AccountOptions FromSettings(SettingsReader s) => new()
     {
         DeletionGrace = s.GetDuration("ACCOUNT_DELETION_GRACE", "30d"),
+        UnverifiedTtl = s.GetDuration("ACCOUNT_UNVERIFIED_TTL", "7d"),
         PurgeCron = s.Get("ACCOUNT_PURGE_CRON", "0 0 3 * * *"),
     };
 }

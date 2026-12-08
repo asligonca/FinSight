@@ -18,11 +18,13 @@ public static class UserTestSupport
             services.AddScoped<IUserService, UserService>();
         });
 
-    public static async Task<long> InsertUserAsync(TestDatabase db, string email, string firstName = "Ayşe", string? phone = null, DateTimeOffset? deletedAt = null)
+    public static async Task<long> InsertUserAsync(TestDatabase db, string email, string firstName = "Ayşe", string? phone = null, DateTimeOffset? deletedAt = null,
+        bool emailVerified = false, DateTimeOffset? createdAt = null)
     {
         var id = await db.ScalarAsync<long>(
-            "INSERT INTO users (first_name, email, phone, deleted_at) VALUES (@f, @e, @p, @d) RETURNING id",
-            ("f", firstName), ("e", email), ("p", (object?)phone ?? DBNull.Value), ("d", (object?)deletedAt ?? DBNull.Value));
+            "INSERT INTO users (first_name, email, phone, deleted_at, email_verified, created_at) VALUES (@f, @e, @p, @d, @v, COALESCE(@c, now())) RETURNING id",
+            ("f", firstName), ("e", email), ("p", (object?)phone ?? DBNull.Value), ("d", (object?)deletedAt ?? DBNull.Value),
+            ("v", emailVerified), ("c", (object?)createdAt ?? DBNull.Value));
         return id;
     }
 }

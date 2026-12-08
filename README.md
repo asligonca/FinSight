@@ -13,6 +13,7 @@ Gelir ve giderleri takip etmek, harcamaları analiz etmek ve gelecek ayın büt�
 - Kısa ömürlü JWT access token + httpOnly cookie'de dönen (rotation) refresh token
 - Parola ve e-posta değiştirme, tüm cihazlardan çıkış
 - Hesap silme isteği (bekleme süresi, geri alma) ve süresi dolan hesapların otomatik temizliği
+- E-postasını 7 gün içinde doğrulamayan hesapların otomatik silinmesi (`ACCOUNT_UNVERIFIED_TTL`)
 - Tamamen Türkçe React arayüzü
 
 **Planlanan**

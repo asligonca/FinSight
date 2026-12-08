@@ -144,6 +144,9 @@ internal sealed class UserService(IUserRepository users, IUnitOfWork unitOfWork)
     public Task<int> PurgeDeletedBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken = default)
         => unitOfWork.ExecuteAsync(ct => users.DeleteByDeletedAtBeforeAsync(cutoff, ct), cancellationToken);
 
+    public Task<int> PurgeUnverifiedBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken = default)
+        => unitOfWork.ExecuteAsync(ct => users.DeleteUnverifiedCreatedBeforeAsync(cutoff, ct), cancellationToken);
+
     private async Task<UserEntity> RequireAsync(long userId, CancellationToken cancellationToken)
         => await users.FindByIdAsync(userId, cancellationToken) ?? throw new UserNotFoundException(userId);
 }

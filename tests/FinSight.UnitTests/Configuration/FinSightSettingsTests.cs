@@ -31,6 +31,7 @@ public class FinSightSettingsTests
         s.App.BaseUrl.Should().Be("http://localhost:8080");
         s.Account.DeletionGrace.Should().Be(TimeSpan.FromDays(30));
         s.Account.PurgeCron.Should().Be("0 0 3 * * *");
+        s.Account.UnverifiedTtl.Should().Be(TimeSpan.FromDays(7));
         s.RefreshToken.Ttl.Should().Be(TimeSpan.FromDays(14));
         s.RefreshToken.AbsoluteTtl.Should().Be(TimeSpan.FromDays(30));
         s.RefreshToken.CleanupCron.Should().Be("0 30 3 * * *");
@@ -68,6 +69,7 @@ public class FinSightSettingsTests
         env["APP_BASE_URL"] = "https://app.finsight.io";
         env["ACCOUNT_DELETION_GRACE"] = "7d";
         env["ACCOUNT_PURGE_CRON"] = "-";
+        env["ACCOUNT_UNVERIFIED_TTL"] = "2d";
         env["REFRESH_TOKEN_TTL"] = "1d";
         env["REFRESH_TOKEN_ABSOLUTE_TTL"] = "10d";
         env["REFRESH_TOKEN_CLEANUP_CRON"] = "0 0 * * * *";
@@ -95,6 +97,7 @@ public class FinSightSettingsTests
         s.App.BaseUrl.Should().Be("https://app.finsight.io");
         s.Account.DeletionGrace.Should().Be(TimeSpan.FromDays(7));
         s.Account.PurgeCron.Should().Be("-");
+        s.Account.UnverifiedTtl.Should().Be(TimeSpan.FromDays(2));
         s.RefreshToken.Ttl.Should().Be(TimeSpan.FromDays(1));
         s.RefreshToken.AbsoluteTtl.Should().Be(TimeSpan.FromDays(10));
         s.RefreshToken.CleanupCron.Should().Be("0 0 * * * *");

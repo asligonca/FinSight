@@ -33,4 +33,12 @@ internal sealed class UserRepository(FinSightDbContext db) : IUserRepository
             .Where(u => u.DeletedAt != null && u.DeletedAt < utcCutoff)
             .ExecuteDeleteAsync(cancellationToken);
     }
+
+    public Task<int> DeleteUnverifiedCreatedBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken)
+    {
+        var utcCutoff = cutoff.ToUniversalTime();
+        return Users
+            .Where(u => !u.EmailVerified && u.CreatedAt < utcCutoff)
+            .ExecuteDeleteAsync(cancellationToken);
+    }
 }

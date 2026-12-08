@@ -40,4 +40,25 @@ public class AccountPurgeJobTests
         await job.PurgeExpiredAccountsAsync();
         logger.Entries.Should().ContainSingle().Which.Message.Should().Be("Süresi dolan 2 hesap kalıcı silindi");
     }
+
+    [Fact]
+    public async Task PurgeExpiredAccounts_deletesUnverifiedAccountsCreatedBeforeNowMinusTtl()
+    {
+        var userService = Substitute.For<IUserService>();
+        var logger = new CapturingLogger<AccountPurgeJob>();
+        var job = new AccountPurgeJob(userService, new AccountDeletionPolicy(TimeSpan.FromDays(30), TimeSpan.FromDays(7)), TestClock.Create(Now), logger);
+        var expectedCutoff = DateTimeOffset.Parse("2027-01-03T03:00:00Z");
+        userService.PurgeUnverifiedBeforeAsync(expectedCutoff, Arg.Any<CancellationToken>()).Returns(3);
+
+        await job.PurgeExpiredAccountsAsync();
+
+        await userService.Received(1).PurgeUnverifiedBeforeAsync(expectedCutoff, Arg.Any<CancellationToken>());
+        logger.Entries.Should().ContainSingle().Which.Message.Should().Be("E-postasını doğrulamayan 3 hesap silindi");
+    }
+
+    [Fact]
+    public void Policy_unverifiedTtlDefaultsToSevenDays()
+    {
+        new AccountDeletionPolicy(TimeSpan.FromDays(30)).UnverifiedCutoff(Now).Should().Be(DateTimeOffset.Parse("2027-01-03T03:00:00Z"));
+    }
 }

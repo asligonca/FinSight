@@ -184,6 +184,9 @@ internal sealed class RacingUserService(IUserService inner, Func<Task> afterConf
 
     public Task<int> PurgeDeletedBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken = default)
         => inner.PurgeDeletedBeforeAsync(cutoff, cancellationToken);
+
+    public Task<int> PurgeUnverifiedBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken = default)
+        => inner.PurgeUnverifiedBeforeAsync(cutoff, cancellationToken);
 }
 
 // İlk `participants` çağrıyı bariyerde bekletir; sonraki (yeniden deneme) çağrılar beklemeden geçer
