@@ -1,0 +1,7 @@
+* text=auto eol=lf
+# Flyway checksum'ı satır sonundan etkilenmez ama SQL dosyaları byte-byte korunmalı: dönüştürme yok
+*.sql -text
+*.cs text eol=lf
+*.sln text eol=crlf
+*.png binary
+*.jpg binary

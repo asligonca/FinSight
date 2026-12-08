@@ -1,0 +1,19 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.idea/
+TestResults/
+*.log
+publish/
+
+# Sırlar ve yerel ayar
+.env
+.env.*
+!.env.example
+
+# Bağımlılıklar
+vendor/
+node_modules/
