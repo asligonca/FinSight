@@ -6,7 +6,7 @@ namespace FinSight.UnitTests.Auth;
 // Java PasswordRules + karar #1 (72 BAYT)
 public class PasswordRulesTests
 {
-    private sealed record Request([property: PasswordSize] string? Password);
+    private sealed record Request([property: PasswordSize][property: PasswordBytes] string? Password);
 
     private static Dictionary<string, List<string>> Validate(string? password) => ObjectValidator.Validate(new Request(password));
 
@@ -16,6 +16,7 @@ public class PasswordRulesTests
         PasswordRules.MinLength.Should().Be(15);
         PasswordRules.MaxLength.Should().Be(72);
         PasswordRules.SizeMessage.Should().Be("Password must be between 15 and 72 characters");
+        PasswordRules.BytesMessage.Should().Be("Password must be at most 72 bytes");
     }
 
     [Theory]
@@ -42,14 +43,17 @@ public class PasswordRulesTests
         Validate("kisa")["password"].Should().Equal("Password must be between 15 and 72 characters");
     }
 
-    // Karar #1: 72 karakter ama > 72 bayt aynı mesajla reddedilir
+    // Karar #1 + K9#5: karakter sayısı geçerli ama > 72 bayt AYRI mesajla reddedilir
     [Fact]
-    public void MultiByteCharacters_exceedingTheBcryptByteLimit_areRejectedWithTheSameMessage()
+    public void MultiByteCharacters_exceedingTheBcryptByteLimit_areRejectedWithTheByteMessage()
     {
         // 36 "ş" = 36 karakter (15-72 aralığında) ama 72 bayt: sınırda GEÇERLİ
         Validate(new string('ş', 36)).Should().BeEmpty();
         // 37 "ş" = 74 bayt: karakter sayısı geçerli, bayt sayısı değil
-        Validate(new string('ş', 37))["password"].Should().Equal(PasswordRules.SizeMessage);
+        Validate(new string('ş', 37))["password"].Should().Equal("Password must be at most 72 bytes");
+        // karakter sayısı da geçersiz (73+): yalnız eski mesaj
+        Validate(new string('ş', 73))["password"].Should().Equal(PasswordRules.SizeMessage);
+        Validate(new string('ş', 14))["password"].Should().Equal(PasswordRules.SizeMessage);
     }
 
     [Fact]
@@ -57,7 +61,7 @@ public class PasswordRulesTests
     {
         // 18 emoji = 36 kod birimi, 72 bayt -> geçerli; 19 emoji = 76 bayt -> geçersiz
         Validate(string.Concat(Enumerable.Repeat("😀", 18))).Should().BeEmpty();
-        Validate(string.Concat(Enumerable.Repeat("😀", 19))).Should().ContainKey("password");
+        Validate(string.Concat(Enumerable.Repeat("😀", 19)))["password"].Should().Equal(PasswordRules.BytesMessage);
     }
 
     [Fact]

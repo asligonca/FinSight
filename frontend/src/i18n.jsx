@@ -95,6 +95,7 @@ const server = {
   'Email must be at most 255 characters': 'E-posta en fazla 255 karakter olabilir',
   'Password is required': 'Parola zorunlu',
   'Password must be between 15 and 72 characters': 'Parola 15 ile 72 karakter arasında olmalı',
+  'Password must be at most 72 bytes': 'Parola en fazla 72 bayt olabilir',
 }
 
 const I18nContext = createContext(null)

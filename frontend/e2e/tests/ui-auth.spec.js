@@ -117,3 +117,13 @@ test('Turkish interface translates labels and errors', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveText('E-posta veya parola hatalı.')
   await expect(page.locator('html')).toHaveAttribute('lang', 'tr')
 })
+
+test('72-byte password limit message is shown in Turkish when the UI language is Turkish', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('finsight.lang', 'tr'))
+  await page.goto('/register')
+  await page.locator('#firstName').fill('Ada')
+  await page.locator('#email').fill(uniqueEmail('bytes'))
+  await page.locator('#password').fill('ş'.repeat(40))
+  await page.getByRole('button', { name: 'Hesap oluştur' }).click()
+  await expect(page.getByText('Parola en fazla 72 bayt olabilir')).toBeVisible()
+})

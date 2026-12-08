@@ -45,7 +45,10 @@ public class AuthDtoTests
         // Java hatası #1: 40 karakter ama 80 bayt
         var errors = Validate(new RegisterRequest("A", null, "a@example.com", new string('ş', 40)));
 
-        errors["password"].Should().Equal("Password must be between 15 and 72 characters");
+        errors["password"].Should().Equal("Password must be at most 72 bytes");   // karakter sayısı geçerli: yanıltıcı "15 ile 72 karakter" DEĞİL
+
+        // karakter uzunluğu da geçersizse eski mesaj aynen, bayt mesajı eklenmez
+        Validate(new RegisterRequest("A", null, "a@example.com", new string('ş', 80)))["password"].Should().Equal("Password must be between 15 and 72 characters");
     }
 
     [Fact]

@@ -10,6 +10,7 @@ public sealed record ChangePasswordRequest(
     string? GoogleIdToken,
     [property: NotBlank("New password is required")]
     [property: PasswordSize]
+    [property: PasswordBytes]
     string NewPassword)
 {
     // Java isReauthenticationProvided(): doğrulama hatası alan adı "reauthenticationProvided" (is öneki atılır)

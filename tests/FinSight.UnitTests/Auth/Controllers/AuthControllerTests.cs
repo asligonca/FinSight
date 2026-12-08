@@ -615,6 +615,33 @@ public class AuthControllerTests
     }
 
     [Fact]
+    public async Task Register_passwordOver72BytesButUnder72Chars_returns400WithTheBytesMessage()
+    {
+        await using var app = await _h.StartAsync();
+
+        var response = await app.Client.SendAsync(Post(app, "/api/auth/register",
+            "{\"firstName\":\"Ayşe\",\"email\":\"ayse@example.com\",\"password\":\"" + new string('ş', 40) + "\"}"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await JsonAsync(response)).GetProperty("errors").GetProperty("password").EnumerateArray().Select(e => e.GetString())
+            .Should().Equal("Password must be at most 72 bytes");
+        _h.AuthService.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ChangePassword_newPasswordOver72Bytes_returns400WithTheBytesMessage()
+    {
+        await using var app = await _h.StartAsync();
+
+        var response = await app.Client.SendAsync(Post(app, "/api/auth/change-password",
+            "{\"currentPassword\":\"eski-cok-uzun-sifre-1\",\"newPassword\":\"" + new string('ş', 40) + "\"}", subject: 2));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await JsonAsync(response)).GetProperty("errors").GetProperty("newPassword")[0].GetString().Should().Be("Password must be at most 72 bytes");
+        _h.AuthService.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Register_invalidBody_returns400WithAllFieldErrorsAndDoesNotCallService()
     {
         await using var app = await _h.StartAsync();

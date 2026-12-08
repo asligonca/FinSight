@@ -16,6 +16,7 @@ public sealed record RegisterRequest(
     string Email,
     [property: NotBlank("Password is required")]
     [property: PasswordSize]
+    [property: PasswordBytes]
     string Password)
 {
     public override string ToString()

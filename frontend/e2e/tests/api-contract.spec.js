@@ -46,6 +46,12 @@ test('validation errors carry an errors map', async ({ request }) => {
   expect(body.errors.password).toEqual(['Password must be between 15 and 72 characters'])
 })
 
+test('a password within 72 characters but over 72 UTF-8 bytes gets the bytes message', async ({ request }) => {
+  const res = await request.post('/api/auth/register', { data: { firstName: 'Ada', email: uniqueEmail('bytes'), password: 'ş'.repeat(40) } })
+  expect(res.status()).toBe(400)
+  expect((await res.json()).errors.password).toEqual(['Password must be at most 72 bytes'])
+})
+
 test('register returns 201 and a duplicate returns 409 EMAIL_ALREADY_EXISTS', async ({ request }) => {
   const email = uniqueEmail('dup')
   const created = await registerViaApi(request, { firstName: 'Ada', lastName: null, email, password: PASSWORD })
