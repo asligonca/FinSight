@@ -1,4 +1,6 @@
+using FinSight.Modules.Auth.Events;
 using FinSight.Modules.Auth.Exceptions;
+using FinSight.Modules.Auth.Mail;
 using FinSight.Modules.Auth.Repositories;
 using FinSight.Modules.Auth.Security;
 using FinSight.Modules.Auth.Services;
@@ -22,6 +24,7 @@ public static class ModuleRegistration
 
         services.AddAuthSecurityServices();
         services.AddAuthDomainServices();
+        services.AddAuthMailServices();
         return services.AddAuthExceptionMappings();
     }
 
@@ -37,6 +40,26 @@ public static class ModuleRegistration
         services.TryAddScoped<IEmailVerificationService, EmailVerificationService>();
         services.TryAddScoped<IAuthService, AuthService>();
         services.TryAddScoped<IGoogleAuthService, GoogleAuthService>();
+        return services;
+    }
+
+    // Mail: MailKit gönderici, Razor render, gönderici sınıflar ve commit sonrası dinleyiciler. Ayarlar (MailOptions, AppOptions,
+    // EmailVerificationOptions) AddFinSightSettings ile önceden kaydedilmiş olmalı. Hepsi tek örnek: durum tutmazlar.
+    internal static IServiceCollection AddAuthMailServices(this IServiceCollection services)
+    {
+        services.TryAddSingleton<IMailSender>(sp => new MailKitMailSender(sp.GetRequiredService<MailOptions>()));
+        services.TryAddSingleton<MailTemplateRenderer>();
+        services.TryAddSingleton<IMailTemplateRenderer>(sp => sp.GetRequiredService<MailTemplateRenderer>());
+        services.TryAddSingleton(sp => new HtmlMailer(
+            sp.GetRequiredService<IMailSender>(), sp.GetRequiredService<IMailTemplateRenderer>(), sp.GetRequiredService<MailOptions>()));
+        services.TryAddSingleton<IVerificationEmailSender>(sp => new VerificationEmailSender(
+            sp.GetRequiredService<HtmlMailer>(), sp.GetRequiredService<AppOptions>(), sp.GetRequiredService<EmailVerificationOptions>()));
+        services.TryAddSingleton<IEmailChangeNoticeSender>(sp => new EmailChangeNoticeSender(sp.GetRequiredService<HtmlMailer>()));
+        services.TryAddSingleton<IVerifyEmailPages, VerifyEmailPages>();
+
+        // Olay başına birden çok dinleyici olabilir: TryAddEnumerable (aynı dinleyici iki kez kaydedilmez)
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IAfterCommitHandler<VerificationEmailRequested>, VerificationEmailListener>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IAfterCommitHandler<EmailChangeNoticeRequested>, EmailChangeNoticeListener>());
         return services;
     }
 

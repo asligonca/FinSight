@@ -1,0 +1,28 @@
+@* E-posta değişikliği istendiğinde ESKİ adrese giden güvenlik uyarısı (Java email-change-notice.html) *@
+<MailLayout Title="E-posta adresin değiştirilmek isteniyor" Preheader="Bu işlemi sen yapmadıysan parolanı hemen değiştir.">
+    <MailKicker Text="Güvenlik uyarısı" />
+    <MailTitle Text="E-posta adresin değiştirilmek isteniyor" />
+    <p style="margin: 0 0 16px 0; color: #1B1D24;">FinSight hesabının e-posta adresinin <strong style="color: #0A0B0F;">@MaskedNewEmail</strong> olarak değiştirilmesi istendi.</p>
+    <p style="margin: 0 0 20px 0; color: #1B1D24;">Bu işlemi <strong>sen yaptıysan</strong> yeni adrese gönderilen doğrulama bağlantısına tıklaman yeterli. Doğrulanana kadar giriş adresin değişmez.</p>
+    <!-- Uyarı (.alert, warning tonu): soft zemin, ikon + metin; renk tek başına anlam taşımaz -->
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px 0; background: #FFF4E0; border-radius: 16px;">
+        <tr>
+            <td width="28" valign="top" style="padding: 16px 0 16px 16px;">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                    <tr>
+                        <td width="22" height="22" align="center" valign="middle"
+                            style="width: 22px; height: 22px; background: #B26A00; border-radius: 11px; font-family: Arial, sans-serif; font-size: 14px; font-weight: 700; line-height: 22px; color: #FFFFFF;">!</td>
+                    </tr>
+                </table>
+            </td>
+            <td style="padding: 16px 16px 16px 12px; font-size: 15px; line-height: 1.5; color: #B26A00;">
+                Bu işlemi <strong>sen yapmadıysan</strong> hesabın risk altında olabilir: hemen parolanı değiştir. Parola değişikliği tüm oturumlarını kapatır.
+            </td>
+        </tr>
+    </table>
+    <p style="margin: 0; padding-top: 16px; border-top: 1px solid #E5E8EE; font-size: 13px; color: #616778;">Bu e-posta güvenliğin için eski adresine gönderildi.</p>
+</MailLayout>
+
+@code {
+    [Parameter, EditorRequired] public string MaskedNewEmail { get; set; } = "";
+}

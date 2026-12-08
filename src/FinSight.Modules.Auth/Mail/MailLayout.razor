@@ -1,0 +1,61 @@
+@* Tüm maillerin ORTAK yerleşimi (Java mail-layout.html). Görsel dil Design.md'den: logo (F. monogramı), kart, alt bilgi.
+   E-posta istemcisinde CSS değişkeni çalışmaz: Design.md token değerleri satır içi yazılır.
+     --color-ink #0A0B0F | --color-text #1B1D24 | --color-text-muted #616778 | --color-border #E5E8EE
+     --color-surface #FFFFFF | --color-surface-muted #F5F6F9 (sayfa zemini) | --color-primary #2D5BFF
+     --radius-lg 24px (kart) | --radius-pill 999px (buton) | --font-sans Instrument Sans (+ web-safe yedek)
+   Instrument Sans'ı yalnızca yükleyebilen istemciler (Apple Mail vb.) gösterir; Gmail/Outlook web-safe yedeğe düşer. *@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta name="supported-color-schemes" content="light">
+    <title>@Title</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+</head>
+<body style="margin: 0; padding: 0; background: #F5F6F9;">
+<!-- Gelen kutusu listesinde konunun yanında görünen özet (mail içinde görünmez) -->
+<div style="display: none; max-height: 0; overflow: hidden; opacity: 0; color: #F5F6F9; font-size: 1px; line-height: 1px;">@Preheader</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background: #F5F6F9;">
+    <tr>
+        <td align="center" style="padding: 40px 16px;">
+            <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 560px;">
+                <!-- Logo: koyu yuvarlak köşeli kare içinde beyaz F ve mavi nokta, yanında FinSight -->
+                <tr>
+                    <td style="padding: 0 4px 24px 4px;">
+                        <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                                <td width="34" height="34" align="center" valign="middle"
+                                    style="width: 34px; height: 34px; background: #0A0B0F; border-radius: 10px; font-family: 'Instrument Sans', -apple-system, 'Segoe UI', Arial, sans-serif; font-size: 20px; font-weight: 700; line-height: 34px; color: #FFFFFF;">F<span style="color: #3D6BFF;">.</span></td>
+                                <td style="padding-left: 10px; font-family: 'Instrument Sans', -apple-system, 'Segoe UI', Arial, sans-serif; font-size: 20px; font-weight: 700; letter-spacing: -0.04em; color: #0A0B0F;">FinSight</td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+                <!-- Kart: beyaz, 24px köşe, ince kenarlık -->
+                <tr>
+                    <td style="background: #FFFFFF; border: 1px solid #E5E8EE; border-radius: 24px; padding: 36px 32px; font-family: 'Instrument Sans', -apple-system, 'Segoe UI', Arial, sans-serif; font-size: 16px; line-height: 1.55; color: #1B1D24;">
+                        <div>@ChildContent</div>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding: 24px 8px 0 8px; font-family: 'Instrument Sans', -apple-system, 'Segoe UI', Arial, sans-serif; font-size: 13px; line-height: 1.5; color: #616778;">
+                        Bu e-posta FinSight tarafından otomatik olarak gönderildi, lütfen yanıtlama.
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    [Parameter, EditorRequired] public string Preheader { get; set; } = "";
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

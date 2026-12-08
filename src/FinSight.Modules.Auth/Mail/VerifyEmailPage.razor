@@ -1,0 +1,25 @@
+@* Maildeki linkin GET sayfası: yalnızca forma token taşır, hiçbir şeyi doğrulamaz (Java verify-email-page.html) *@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Email doğrulama</title>
+</head>
+<body style="font-family: Arial, sans-serif; max-width: 480px; margin: 48px auto; padding: 0 16px; color: #222;">
+    <h2>Email adresinizi doğrulayın</h2>
+    <p>Doğrulamayı tamamlamak için aşağıdaki düğmeye basın.</p>
+    <form method="post" action="/api/auth/verify-email">
+        <input type="hidden" name="token" value="@Token">
+        <button type="submit"
+                style="padding: 12px 24px; background: #2563eb; color: #fff; border: 0; border-radius: 6px; font-size: 16px; cursor: pointer;">
+            Email adresimi doğrula
+        </button>
+    </form>
+</body>
+</html>
+
+@code {
+    [Parameter, EditorRequired] public string Token { get; set; } = "";
+}

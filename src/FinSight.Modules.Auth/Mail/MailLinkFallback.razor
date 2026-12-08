@@ -1,0 +1,9 @@
+@* Buton çalışmazsa kopyalanacak düz adres; sayılar/ID'ler için mono yazı tipi (Java mail-parts :: linkFallback) *@
+<p style="margin: 0 0 20px 0; font-family: 'Instrument Sans', -apple-system, 'Segoe UI', Arial, sans-serif; font-size: 13px; line-height: 1.5; color: #616778;">
+    Buton çalışmazsa bu adresi tarayıcına yapıştır:<br>
+    <span style="word-break: break-all; font-family: 'Geist Mono', 'SFMono-Regular', Consolas, 'Courier New', monospace; font-size: 12px; color: #1B1D24;">@Url</span>
+</p>
+
+@code {
+    [Parameter, EditorRequired] public string Url { get; set; } = "";
+}

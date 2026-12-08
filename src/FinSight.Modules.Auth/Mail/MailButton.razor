@@ -1,0 +1,14 @@
+@* Ana buton (.button--primary): hap şeklinde, mavi dolgu, beyaz metin. "Bulletproof": tablo hücresi arka planı + bağlantı (Java mail-parts :: button) *@
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 28px 0;">
+    <tr>
+        <td style="background: #2D5BFF; border-radius: 999px;">
+            <a href="@Url" style="display: inline-block; padding: 15px 28px; font-family: 'Instrument Sans', -apple-system, 'Segoe UI', Arial, sans-serif; font-size: 16px; font-weight: 700; color: #FFFFFF; text-decoration: none; border-radius: 999px;">@Label</a>
+        </td>
+    </tr>
+</table>
+
+@code {
+    [Parameter, EditorRequired] public string Url { get; set; } = "";
+
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+}

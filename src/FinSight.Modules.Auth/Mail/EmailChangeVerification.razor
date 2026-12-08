@@ -1,0 +1,16 @@
+@* E-posta değişikliğinde YENİ adrese giden doğrulama maili (Java email-change-verification.html) *@
+<MailLayout Title="Yeni e-posta adresini doğrula" Preheader="Değişikliği tamamlamak için yeni adresini doğrula.">
+    <MailKicker Text="Yeni e-posta adresi" />
+    <MailTitle Text="Yeni e-posta adresini doğrula" />
+    <p style="margin: 0; color: #1B1D24;">FinSight hesabının e-posta adresini bu adrese değiştirmek istedin. Değişikliği tamamlamak için adresin sana ait olduğunu doğrula.</p>
+    <MailButton Url="@VerifyUrl" Label="Yeni adresimi doğrula" />
+    <p style="margin: 0 0 16px 0; font-size: 14px; color: #616778;">Doğrulayana kadar giriş adresin <strong style="color: #1B1D24;">değişmez</strong>. Bu bağlantı <span>@TtlHours</span> saat geçerli ve yalnızca bir kez kullanılabilir.</p>
+    <MailLinkFallback Url="@VerifyUrl" />
+    <p style="margin: 0; padding-top: 16px; border-top: 1px solid #E5E8EE; font-size: 13px; color: #616778;">Bu değişikliği sen istemediysen bu e-postayı yok sayabilirsin; hesabında hiçbir şey değişmez.</p>
+</MailLayout>
+
+@code {
+    [Parameter, EditorRequired] public string VerifyUrl { get; set; } = "";
+
+    [Parameter, EditorRequired] public long TtlHours { get; set; }
+}
