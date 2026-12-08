@@ -1,0 +1,17 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+.git/
+.gitignore
+.env
+.env.*
+!.env.example
+tests/
+frontend/
+*.md
+**/*.log
+publish/
+TestResults/
+.vs/
+.idea/
