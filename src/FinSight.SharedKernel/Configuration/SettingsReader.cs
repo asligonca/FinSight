@@ -40,6 +40,12 @@ public sealed class SettingsReader
     public string Require(string name)
         => Get(name) ?? throw new SettingsException($"Required setting {name} is not set");
 
+    // JavaMail PropUtil.getBooleanProperty(props, ad, false): varsayılan false iken YALNIZ "true" (büyük/küçük harf duyarsız, trim YOK)
+    // doğrudur; başka her değer (boş, yes, 1, maybe) sessizce false olur ve hata vermez. Spring'in boolean dönüşümü bu yolda yoktur:
+    // mail.smtp.* değerleri ham dize olarak JavaMail'e gider
+    public bool GetJavaMailBool(string name)
+        => string.Equals(Get(name), "true", StringComparison.OrdinalIgnoreCase);
+
     public bool GetBool(string name, bool defaultValue)
     {
         var raw = Get(name);

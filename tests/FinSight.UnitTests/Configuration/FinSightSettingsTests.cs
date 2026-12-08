@@ -205,7 +205,6 @@ public class FinSightSettingsTests
     [Theory]
     [InlineData("SERVER_PORT", "abc")]
     [InlineData("MAIL_PORT", "1.5")]
-    [InlineData("MAIL_SMTP_AUTH", "maybe")]
     [InlineData("JWT_ACCESS_TOKEN_TTL", "soon")]
     [InlineData("REFRESH_COOKIE_SECURE", "nope")]
     public void Load_malformedValue_throwsSettingsExceptionNamingTheSetting(string name, string value)
@@ -233,6 +232,32 @@ public class FinSightSettingsTests
         env["REFRESH_COOKIE_SECURE"] = raw;
 
         Load(env).RefreshCookie.Secure.Should().Be(expected);
+    }
+
+    // Java'da bu iki değer Spring'in boolean dönüşümünden geçmez: ham dize mail.smtp.* özelliği olur ve JavaMail PropUtil
+    // (varsayılan false) YALNIZ "true"yu (büyük/küçük harf duyarsız, trim'siz) doğru sayar; başka her değer sessizce false'tur
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("TRUE", true)]
+    [InlineData("True", true)]
+    [InlineData("false", false)]
+    [InlineData("", false)]
+    [InlineData("yes", false)]
+    [InlineData("1", false)]
+    [InlineData("on", false)]
+    [InlineData("maybe", false)]
+    [InlineData(" true", false)]
+    [InlineData("true ", false)]
+    public void Load_smtpFlags_followJavaMailOnlyLiteralTrueIsTrue_neverThrow(string raw, bool expected)
+    {
+        var env = TestSettings.Minimal();
+        env["MAIL_SMTP_AUTH"] = raw;
+        env["MAIL_SMTP_STARTTLS"] = raw;
+
+        var mail = Load(env).Mail;
+
+        mail.SmtpAuth.Should().Be(expected);
+        mail.SmtpStartTls.Should().Be(expected);
     }
 
     [Fact]

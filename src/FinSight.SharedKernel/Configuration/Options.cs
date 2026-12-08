@@ -72,8 +72,8 @@ public sealed class MailOptions
         Port = s.GetInt("MAIL_PORT", 1025),
         Username = s.Get("MAIL_USERNAME", ""),
         Password = s.Get("MAIL_PASSWORD", ""),
-        SmtpAuth = s.GetBool("MAIL_SMTP_AUTH", false),
-        SmtpStartTls = s.GetBool("MAIL_SMTP_STARTTLS", false),
+        SmtpAuth = s.GetJavaMailBool("MAIL_SMTP_AUTH"),
+        SmtpStartTls = s.GetJavaMailBool("MAIL_SMTP_STARTTLS"),
         From = s.Get("MAIL_FROM", "no-reply@finsight.local"),
         FromName = s.Get("MAIL_FROM_NAME", "FinSight"),
     };

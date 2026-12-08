@@ -16,7 +16,7 @@ public class DotEnvTests
         map["JWT_SECRET"].Should().Be("abc==");
         map["DB_URL"].Should().Be("jdbc:postgresql://h:5432/x?a=b");   // ilk '=' ayırıcı, değer içindekiler korunur
         map["EMPTY"].Should().BeEmpty();
-        map["SPACED"].Should().Be("value");
+        map["SPACED"].Should().Be("value  ");   // Properties.load: baştaki boşluk atlanır, değerin SONUNDAKİ boşluk korunur (K9#4)
         map.Should().NotContainKey("# yorum");
     }
 
@@ -56,19 +56,158 @@ public class DotEnvTests
         temp.Write(".env", "X=outer");
         temp.Write("sub/.env", "X=inner");
 
-        DotEnvFile.Load(Path.Combine(temp.Path, "sub"))["X"].Should().Be("inner");
+        DotEnvFile.Parse(File.ReadAllText(DotEnvFile.Find(Path.Combine(temp.Path, "sub"))!))["X"].Should().Be("inner");
     }
 
     [Fact]
-    public void Load_noFile_returnsEmpty()
+    public void Find_noFileAnywhereUpwards_returnsNull()
     {
-        using var temp = new TempDirectory();
-        // /tmp altında .env olmadığı varsayımı: yoksa Find null döner
-        if (DotEnvFile.Find(temp.Path) is null)
-        {
-            DotEnvFile.Load(temp.Path).Should().BeEmpty();
-        }
-        DotEnvFile.Load(null).Should().BeEmpty();
+        DotEnvFile.Find(null).Should().BeNull();
+        DotEnvFile.Find("").Should().BeNull();
+    }
+
+    // ---------- java.util.Properties.load semantiği (Opus K9#4) ----------
+
+    [Theory]
+    [InlineData("A=1", "1")]
+    [InlineData("A:1", "1")]
+    [InlineData("A 1", "1")]
+    [InlineData("A\t1", "1")]
+    [InlineData("A = 1", "1")]
+    [InlineData("A : 1", "1")]
+    [InlineData("A   =   1", "1")]
+    [InlineData("A\f1", "1")]
+    [InlineData("A=  1", "1")]
+    public void Parse_separatorIsEqualsColonOrWhitespace_andSpacesAroundItAreSkipped(string line, string expected)
+    {
+        var map = DotEnvFile.Parse(line);
+
+        map["A"].Should().Be(expected);
+    }
+
+    [Fact]
+    public void Parse_onlyTheFirstSeparatorCounts_andLeadingWhitespaceBeforeKeyIsSkipped()
+    {
+        var map = DotEnvFile.Parse("   \t K1 = a=b:c\nK2:x:y\nK3 : = z\n");
+
+        map["K1"].Should().Be("a=b:c");
+        map["K2"].Should().Be("x:y");
+        map["K3"].Should().Be("= z");   // boşluk + ':' ayırıcıdan sonra gelen '=' değerdir
+    }
+
+    [Fact]
+    public void Parse_keyWithoutSeparator_hasEmptyValue_andEmptyKeyIsKept()
+    {
+        var map = DotEnvFile.Parse("ALONE\n=v\n");
+
+        map["ALONE"].Should().BeEmpty();
+        map[""].Should().Be("v");
+    }
+
+    [Fact]
+    public void Parse_trailingWhitespaceInValueIsPreserved()
+    {
+        DotEnvFile.Parse("A=x \t \nB=\\ \n")["A"].Should().Be("x \t ");
+    }
+
+    [Fact]
+    public void Parse_escapes_tnrfAndUnicodeAreConverted_otherBackslashesAreDropped()
+    {
+        var map = DotEnvFile.Parse("A=a\\tb\\nc\\rd\\fe\nB=\\u0041\\u00e7\\u20AC\nC=x\\qy\\\\z\\=\\:\nD=\\ lead\n");
+
+        map["A"].Should().Be("a\tb\nc\rd\fe");
+        map["B"].Should().Be("A\u00e7\u20AC");
+        map["C"].Should().Be("xqy\\z=:");   // \q -> q, \\ -> \, \= -> =, \: -> :
+        map["D"].Should().Be(" lead");
+    }
+
+    [Fact]
+    public void Parse_escapedSeparatorInKey_isPartOfTheKey()
+    {
+        var map = DotEnvFile.Parse("a\\=b\\:c\\ d=value\n");
+
+        map["a=b:c d"].Should().Be("value");
+    }
+
+    [Theory]
+    [InlineData("A=\\u12")]
+    [InlineData("A=\\uZZZZ")]
+    public void Parse_malformedUnicodeEscape_throwsLikeJava(string content)
+    {
+        var act = () => DotEnvFile.Parse(content);
+
+        act.Should().Throw<SettingsException>().Which.Message.Should().Contain("\\uxxxx");
+    }
+
+    [Fact]
+    public void Parse_backslashAtEndOfLine_continuesAndSkipsLeadingWhitespaceOfTheNextLine()
+    {
+        var map = DotEnvFile.Parse("A=one \\\n    two \\\n\t three\nB=x\n");
+
+        map["A"].Should().Be("one two three");
+        map["B"].Should().Be("x");
+    }
+
+    [Fact]
+    public void Parse_evenBackslashesAtEndOfLine_doNotContinue()
+    {
+        var map = DotEnvFile.Parse("A=a\\\\\nB=b\n");
+
+        map["A"].Should().Be("a\\");
+        map["B"].Should().Be("b");
+    }
+
+    [Fact]
+    public void Parse_continuationLineStartingWithHashIsValue_notAComment_andCommentsNeverContinue()
+    {
+        var map = DotEnvFile.Parse("A=x\\\n# not a comment\n# real comment \\\nB=y\n");
+
+        map["A"].Should().Be("x# not a comment");
+        map["B"].Should().Be("y");   // yorum satırındaki '\' sonraki satırı yutmaz
+        map.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void Parse_commentMarkersOnlyCountAtTheStartOfALine_andCrOnlyLineEndingsWork()
+    {
+        var map = DotEnvFile.Parse("  # indented comment\r  ! other\rA=1 # not a comment\rB=#v\r");
+
+        map["A"].Should().Be("1 # not a comment");
+        map["B"].Should().Be("#v");
+        map.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void Parse_trailingBackslashAtEndOfFile_isDropped()
+    {
+        DotEnvFile.Parse("A=x\\")["A"].Should().Be("x");
+    }
+
+    // Bilinçli sapmalar (KARARLAR): docker compose da aynı .env'i okur
+    [Fact]
+    public void Parse_wrappingQuotesAreStripped_onlyWhenTheyMatchAndWrapTheWholeValue()
+    {
+        var map = DotEnvFile.Parse("A=\"x y\"\nB='x y'\nC=\"x'\nD=\"x\" y\"\nE=\"\"\nF=\"\nG=\"x\" \n");
+
+        map["A"].Should().Be("x y");
+        map["B"].Should().Be("x y");
+        map["C"].Should().Be("\"x'");
+        map["D"].Should().Be("x\" y");   // baştaki ve sondaki tırnak eşleşiyor: soyulur
+        map["E"].Should().BeEmpty();
+        map["F"].Should().Be("\"");
+        map["G"].Should().Be("\"x\" ");   // sonda boşluk korunduğundan değer tırnakla bitmez: sarılı sayılmaz
+    }
+
+    [Fact]
+    public void Parse_exportPrefixIsIgnored_butOnlyAsAWholeWord()
+    {
+        var map = DotEnvFile.Parse("export A=1\nexport\tB : 2\nexport   C = 3\nexportD=4\nexport=5\n");
+
+        map["A"].Should().Be("1");
+        map["B"].Should().Be("2");
+        map["C"].Should().Be("3");
+        map["exportD"].Should().Be("4");
+        map["export"].Should().Be("5");
     }
 
     [Fact]
