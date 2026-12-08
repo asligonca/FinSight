@@ -27,25 +27,39 @@ internal sealed class AuthService(
     IUnitOfWork unitOfWork,
     IRefreshTokenRepository refreshTokenRepository) : IAuthService
 {
-    public Task<RegisterResponse> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
-        => unitOfWork.ExecuteAsync(async ct =>
+    // E-posta varlığı sızdırılmaz: mevcut e-posta da yeni kayıtla AYNI yanıtı alar (201, aynı gövde), sessizce hiçbir şey yazılmaz
+    // ve mail gitmez. Java'da burada 409 EMAIL_ALREADY_EXISTS vardı; bu bilinçli bir sapmadır (K10).
+    public async Task<RegisterResponse> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
+    {
+        // Hash HER yolda (yeni / mevcut e-posta / yarış kaybı) bir kez hesaplanır: BCrypt maliyeti baskın olduğundan yanıt süresinden
+        // e-postanın varlığı çıkarılamaz. Transaction dışında yapılır ki yavaş hash sırasında DB bağlantısı tutulmasın
+        var passwordHash = passwordHasher.Hash(request.Password);
+        var response = new RegisterResponse(JavaCase.Lower(JavaString.Trim(request.Email)));
+
+        try
         {
-            if (await userService.ExistsByEmailAsync(request.Email, ct))
+            await unitOfWork.ExecuteAsync(async ct =>
             {
-                throw new EmailAlreadyExistsException(request.Email);
-            }
+                if (await userService.ExistsByEmailAsync(request.Email, ct))
+                {
+                    return; // sessiz yol: yeni kullanıcı yok, doğrulama maili yok, mevcut hesap değişmez
+                }
 
-            var created = await userService.CreateUserAsync(request.FirstName, request.LastName, request.Email, ct);
+                var created = await userService.CreateUserAsync(request.FirstName, request.LastName, request.Email, ct);
+                identities.Add(UserIdentity.Local(created.Id, passwordHash));
 
-            var passwordHash = passwordHasher.Hash(request.Password);
-            identities.Add(UserIdentity.Local(created.Id, passwordHash));
-
-            // Mail burada GÖNDERİLMEZ: olay commit sonrası dinleyici tarafından işlenir (Ders 46)
-            var rawToken = await emailVerificationService.IssueTokenAsync(created.Id, created.Email, ct);
-            events.Raise(new VerificationEmailRequested(created.Id, created.Email, rawToken, VerificationPurpose.REGISTRATION));
-
-            return new RegisterResponse(created.Id, created.Email);
-        }, cancellationToken);
+                // Mail burada GÖNDERİLMEZ: olay commit sonrası dinleyici tarafından işlenir (Ders 46)
+                var rawToken = await emailVerificationService.IssueTokenAsync(created.Id, created.Email, ct);
+                events.Raise(new VerificationEmailRequested(created.Id, created.Email, rawToken, VerificationPurpose.REGISTRATION));
+            }, cancellationToken);
+        }
+        catch (EmailAlreadyExistsException) when (!unitOfWork.InTransaction)
+        {
+            // Eşzamanlı aynı e-posta kaydı: ExistsBy ikisinde de "yok" dedi, uk_users_email (23505) kaybedeni düşürdü ve transaction
+            // geri alındı (kullanıcı, kimlik, token, olay yok). Kaybeden de kazananla aynı 201'i alır; 500 ya da 409 sızıntısı olmaz
+        }
+        return response;
+    }
 
     // Dirty checking için transaction şart: Add yok, UPDATE commit'te otomatik (Ders 36)
     public Task<AuthSession> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)

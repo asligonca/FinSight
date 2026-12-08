@@ -17,7 +17,7 @@ test('kayıt → gerçek maildeki bağlantıyla doğrulama → giriş → hesap 
 
   await registerViaUi(page, { email })
   await expect(page).toHaveURL(/\/login$/)
-  await expect(page.getByText('Hesap oluşturuldu. Devam etmek için giriş yap.')).toBeVisible()
+  await expect(page.getByText('Kayıt isteğin alındı. E-posta adresini kontrol et; doğrulama bağlantısı gelmediyse bu adresle zaten bir hesabın olabilir, giriş yapmayı dene.')).toBeVisible()
   await expect(field(page, 'E-posta')).toHaveValue(email)
 
   const [mail] = await waitForMail(email)
@@ -88,7 +88,7 @@ test('yanlış parola ve bilinmeyen e-posta aynı mesajı alır', async ({ page,
   await expect(page).toHaveURL(/\/login$/)
 })
 
-test('kayıt, sunucu doğrulama ve tekrar eden e-posta hatalarını Türkçe gösterir', async ({ page, request }) => {
+test('kayıt, sunucu doğrulama hatalarını Türkçe gösterir; tekrar eden e-posta varlığı söylemeden aynı bilgiyi gösterir', async ({ page, request }) => {
   await registerViaUi(page, { email: 'not-an-email' })
   await expect(page.locator('#email-err')).toHaveText('E-posta biçimi geçersiz')
   await expect(page).toHaveURL(/\/register$/)
@@ -96,7 +96,9 @@ test('kayıt, sunucu doğrulama ve tekrar eden e-posta hatalarını Türkçe gö
   const taken = uniqueEmail('taken')
   await registerViaApi(request, { firstName: 'Ada', lastName: null, email: taken, password: PASSWORD })
   await registerViaUi(page, { email: taken })
-  await expect(page.locator('#email-err')).toHaveText('Bu e-posta ile zaten bir hesap var')
+  await expect(page).toHaveURL(/\/login$/)
+  await expect(page.getByText('Kayıt isteğin alındı. E-posta adresini kontrol et; doğrulama bağlantısı gelmediyse bu adresle zaten bir hesabın olabilir, giriş yapmayı dene.')).toBeVisible()
+  await expect(page.getByText('Bu e-posta ile zaten bir hesap var')).toHaveCount(0)
 })
 
 test('kısa parola istek gönderilmeden yakalanır', async ({ page }) => {

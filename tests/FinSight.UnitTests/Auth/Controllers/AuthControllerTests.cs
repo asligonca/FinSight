@@ -598,9 +598,9 @@ public class AuthControllerTests
     // ---------- register ----------
 
     [Fact]
-    public async Task Register_valid_returns201WithIdAndEmailBody_withoutBearer()
+    public async Task Register_valid_returns201WithEmailOnlyBody_withoutBearer()
     {
-        _h.AuthService.RegisterAsync(Arg.Any<RegisterRequest>(), Arg.Any<CancellationToken>()).Returns(new RegisterResponse(7, "ali@example.com"));
+        _h.AuthService.RegisterAsync(Arg.Any<RegisterRequest>(), Arg.Any<CancellationToken>()).Returns(new RegisterResponse("ali@example.com"));
         await using var app = await _h.StartAsync();
 
         var response = await app.Client.SendAsync(Post(app, "/api/auth/register",
@@ -608,7 +608,7 @@ public class AuthControllerTests
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
-        (await response.Content.ReadAsStringAsync()).Should().Be("{\"id\":7,\"email\":\"ali@example.com\"}");
+        (await response.Content.ReadAsStringAsync()).Should().Be("{\"email\":\"ali@example.com\"}");
         response.Headers.Contains("Set-Cookie").Should().BeFalse();
         await _h.AuthService.Received(1).RegisterAsync(
             new RegisterRequest("Ali", "Veli", "Ali@Example.com", "cok-uzun-bir-sifre-123"), Arg.Any<CancellationToken>());
@@ -657,17 +657,20 @@ public class AuthControllerTests
         _h.AuthService.ReceivedCalls().Should().BeEmpty();
     }
 
+    // Mevcut e-posta için servis sessizce aynı yanıtı döner; controller 409'a çevirecek bir istisna beklemez (e-posta sızıntısı kapalı)
     [Fact]
-    public async Task Register_emailTaken_returns409WithCode()
+    public async Task Register_emailAlreadyRegistered_returnsTheSame201BodyAsANewRegistration()
     {
-        _h.AuthService.RegisterAsync(Arg.Any<RegisterRequest>(), Arg.Any<CancellationToken>()).ThrowsAsync(new EmailAlreadyExistsException("ali@example.com"));
+        _h.AuthService.RegisterAsync(Arg.Any<RegisterRequest>(), Arg.Any<CancellationToken>()).Returns(new RegisterResponse("ali@example.com"));
         await using var app = await _h.StartAsync();
+        const string json = "{\"firstName\":\"Ali\",\"email\":\"ali@example.com\",\"password\":\"cok-uzun-bir-sifre-123\"}";
 
-        var response = await app.Client.SendAsync(Post(app, "/api/auth/register",
-            "{\"firstName\":\"Ali\",\"email\":\"ali@example.com\",\"password\":\"cok-uzun-bir-sifre-123\"}"));
+        var first = await app.Client.SendAsync(Post(app, "/api/auth/register", json));
+        var second = await app.Client.SendAsync(Post(app, "/api/auth/register", json));
 
-        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await JsonAsync(response)).GetProperty("code").GetString().Should().Be("EMAIL_ALREADY_EXISTS");
+        second.StatusCode.Should().Be(HttpStatusCode.Created).And.Be(first.StatusCode);
+        (await second.Content.ReadAsStringAsync()).Should().Be(await first.Content.ReadAsStringAsync());
+        (await second.Content.ReadAsStringAsync()).Should().Be("{\"email\":\"ali@example.com\"}");
     }
 
     [Fact]

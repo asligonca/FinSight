@@ -136,7 +136,10 @@ internal sealed class AuthApp : IAsyncDisposable
         var response = await PostAsync("/api/auth/register", new { firstName, lastName = "Veli", email, password });
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var json = await JsonAsync(response);
-        return (json.GetProperty("id").GetInt64(), json.GetProperty("email").GetString()!);
+        // Gövde id taşımaz (e-posta sızıntısı kapalı): id testte doğrudan veritabanından okunur
+        var address = json.GetProperty("email").GetString()!;
+        var id = await Db.ScalarAsync<long>("SELECT id FROM users WHERE email = @e", ("e", address));
+        return (id, address);
     }
 
     // Kayıt + mailden token + POST doğrulama

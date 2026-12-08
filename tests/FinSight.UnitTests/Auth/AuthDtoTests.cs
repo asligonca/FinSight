@@ -128,7 +128,7 @@ public class AuthDtoTests
         var options = FinSightJson.Default;
 
         JsonSerializer.Serialize(new LoginResponse("tok", "Bearer", 300), options).Should().Be("""{"accessToken":"tok","tokenType":"Bearer","expiresIn":300}""");
-        JsonSerializer.Serialize(new RegisterResponse(7, "a@b.com"), options).Should().Be("""{"id":7,"email":"a@b.com"}""");
+        JsonSerializer.Serialize(new RegisterResponse("a@b.com"), options).Should().Be("""{"email":"a@b.com"}""");
         JsonSerializer.Serialize(new ProvidersResponse([AuthProvider.LOCAL, AuthProvider.GOOGLE]), options).Should().Be("""{"providers":["LOCAL","GOOGLE"]}""");
         JsonSerializer.Serialize(new ResendVerificationResponse(ResendResult.ALREADY_VERIFIED), options).Should().Be("""{"result":"ALREADY_VERIFIED"}""");
     }

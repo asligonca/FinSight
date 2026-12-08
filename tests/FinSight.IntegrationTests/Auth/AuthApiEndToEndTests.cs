@@ -33,15 +33,16 @@ public class AuthApiEndToEndTests(PostgresTemplateFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         await using var app = AuthApp.Create(db);
 
-        // register: 201 + {id,email}; email normalize edilir; hesap doğrulanmamış; cookie YOK
+        // register: 201 + {email} (id yok, sızıntı kapalı); email normalize edilir; hesap doğrulanmamış; cookie YOK
         var register = await app.PostAsync("/api/auth/register",
             new { firstName = "Ali", lastName = "Veli", email = "  Ali.Veli@Example.COM ".Trim(), password = AuthApp.Password });
         register.StatusCode.Should().Be(HttpStatusCode.Created);
         register.Content.Headers.NonValidated["Content-Type"].ToString().Should().Be("application/json");
         register.Headers.Contains("Set-Cookie").Should().BeFalse();
         var json = await AuthApp.JsonAsync(register);
-        var id = json.GetProperty("id").GetInt64();
+        json.TryGetProperty("id", out _).Should().BeFalse();
         json.GetProperty("email").GetString().Should().Be("ali.veli@example.com");
+        var id = await db.ScalarAsync<long>("SELECT id FROM users WHERE email = @e", ("e", "ali.veli@example.com"));
         (await db.ScalarAsync<bool>("SELECT email_verified FROM users WHERE id = @id", ("id", id))).Should().BeFalse();
 
         // mail (commit sonrası): doğrulama linki, token DB'de yalnız hash olarak
@@ -370,20 +371,51 @@ public class AuthApiEndToEndTests(PostgresTemplateFixture fixture)
     // ---------- hata kodları ----------
 
     [Fact]
-    public async Task Register_duplicateEmail_returns409EmailAlreadyExists_caseInsensitively()
+    public async Task Register_duplicateEmail_returns201WithTheSameBody_createsNoUserAndSendsNoMail_caseInsensitively()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         await using var app = AuthApp.Create(db);
-        await app.RegisterAsync("ayse@example.com");
+        var first = await app.PostAsync("/api/auth/register",
+            new { firstName = "Ayşe", email = "ayse@example.com", password = AuthApp.Password });
+        var firstBody = await first.Content.ReadAsStringAsync();
+        app.Mails.To("ayse@example.com").Should().HaveCount(1);
 
         var response = await app.PostAsync("/api/auth/register",
-            new { firstName = "Ayşe", email = "AYSE@Example.com", password = AuthApp.Password });
+            new { firstName = "Mallory", email = "AYSE@Example.com", password = "baska-bir-uzun-sifre-456" });
 
-        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await response.Content.ReadAsStringAsync()).Should().Be(
-            "{\"detail\":\"Email already exists\",\"status\":409,\"title\":\"Email Conflict\","
-            + "\"code\":\"EMAIL_ALREADY_EXISTS\"}");
+        first.StatusCode.Should().Be(HttpStatusCode.Created);
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        (await response.Content.ReadAsStringAsync()).Should().Be(firstBody).And.Be("{\"email\":\"ayse@example.com\"}");
         (await db.ScalarAsync<long>("SELECT count(*) FROM users")).Should().Be(1);
+        (await db.ScalarAsync<long>("SELECT count(*) FROM user_identities")).Should().Be(1);
+        (await db.ScalarAsync<long>("SELECT count(*) FROM email_verification_tokens")).Should().Be(1);
+        app.Mails.Sent.Should().HaveCount(1);   // yinelenen kayıt için ikinci mail gitmedi
+        // Mevcut hesap değişmedi: eski parola geçerli, yinelenen isteğin parolası geçersiz
+        (await app.PostAsync("/api/auth/login", new { email = "ayse@example.com", password = AuthApp.Password })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await app.PostAsync("/api/auth/login", new { email = "ayse@example.com", password = "baska-bir-uzun-sifre-456" })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Register_concurrentSameEmail_bothReturn201AndOnlyOneUserIsCreated()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var app = AuthApp.Create(db);
+        using var gate = new Barrier(2);
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Task.Run(async () =>
+        {
+            gate.SignalAndWait(TimeSpan.FromSeconds(10));
+            return await app.PostAsync("/api/auth/register",
+                new { firstName = "Ayşe", email = "yaris@example.com", password = AuthApp.Password });
+        })));
+
+        responses.Should().AllSatisfy(r => r.StatusCode.Should().Be(HttpStatusCode.Created));
+        foreach (var r in responses)
+        {
+            (await r.Content.ReadAsStringAsync()).Should().Be("{\"email\":\"yaris@example.com\"}");
+        }
+        (await db.ScalarAsync<long>("SELECT count(*) FROM users")).Should().Be(1);
+        app.Mails.To("yaris@example.com").Should().HaveCount(1);
     }
 
     [Fact]

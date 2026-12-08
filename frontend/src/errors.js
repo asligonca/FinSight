@@ -6,7 +6,6 @@ export const UNREACHABLE = "FinSight API'sine ulaşılamıyor. Biraz sonra tekra
 export const SESSION_EXPIRED = 'Oturumun sona erdi. Lütfen tekrar giriş yap.'
 
 const byCode = {
-  EMAIL_ALREADY_EXISTS: 'Bu e-posta ile zaten bir hesap var',
   PHONE_ALREADY_EXISTS: 'Bu telefon numarası başka bir hesapta kayıtlı',
   INVALID_CURRENT_PASSWORD: 'Mevcut parola hatalı',
   EMAIL_NOT_VERIFIED: 'Bu işlem için önce e-posta adresini doğrulamalısın',
@@ -30,7 +29,6 @@ const byMessage = {
   'Account is scheduled for deletion': byCode.ACCOUNT_PENDING_DELETION,
   'Email address must be verified to perform this action': byCode.EMAIL_NOT_VERIFIED,
   'Current password is incorrect': byCode.INVALID_CURRENT_PASSWORD,
-  'Email already exists': byCode.EMAIL_ALREADY_EXISTS,
   'Phone already exists': byCode.PHONE_ALREADY_EXISTS,
   'User not found': 'Hesap bulunamadı. Silinmiş olabilir.',
   'Google sign-in failed': byCode.GOOGLE_TOKEN_INVALID,

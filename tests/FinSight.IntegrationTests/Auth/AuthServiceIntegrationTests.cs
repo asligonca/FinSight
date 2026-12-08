@@ -5,6 +5,7 @@ using FinSight.Modules.Auth.Exceptions;
 using FinSight.Modules.Auth.Security;
 using FinSight.Modules.Auth.Services;
 using FinSight.Modules.User.Exceptions;
+using FinSight.Modules.User.Services;
 using FinSight.SharedKernel.Persistence;
 using FinSight.SharedKernel.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,8 +38,18 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
     private static Task Auth(TestHarness harness, Func<IAuthService, Task> action)
         => WithScopeAsync(harness, sp => action(sp.GetRequiredService<IAuthService>()));
 
-    private static Task<RegisterResponse> Register(TestHarness harness, string email = "Ayse@Example.com")
+    // Yanıt gövdesi id taşımaz (e-posta sızıntısını önlemek için), testler id'yi kullanıcı servisinden okur
+    private sealed record Registered(long Id, string Email);
+
+    private static Task<RegisterResponse> RegisterRaw(TestHarness harness, string email = "Ayse@Example.com")
         => Auth(harness, s => s.RegisterAsync(new RegisterRequest("Ayşe", "Yılmaz", email, Password)));
+
+    private static async Task<Registered> Register(TestHarness harness, string email = "Ayse@Example.com")
+    {
+        var response = await RegisterRaw(harness, email);
+        var id = await WithScopeAsync(harness, sp => sp.GetRequiredService<IUserService>().FindIdByEmailAsync(response.Email));
+        return new Registered(id!.Value, response.Email);
+    }
 
     [Fact]
     public async Task Register_createsUserIdentityAndToken_andRaisesTheMailEventOnlyAfterCommit()
@@ -59,19 +70,44 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
     }
 
     [Fact]
-    public async Task Register_duplicateEmail_conflictsAndRaisesNoEventOrRows()
+    public async Task Register_duplicateEmail_returnsTheSameResponseSilently_withNoEventOrRows()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         await using var harness = Harness(db);
-        await Register(harness);
+        var first = await RegisterRaw(harness);
         _verification.Events.Should().HaveCount(1);
+        var hash = await db.ScalarAsync<string>("SELECT password_hash FROM user_identities");
 
-        var act = () => Register(harness, "AYSE@example.com");
+        var second = await RegisterRaw(harness, "AYSE@example.com");
 
-        await act.Should().ThrowAsync<EmailAlreadyExistsException>();
+        second.Should().Be(first);
         _verification.Events.Should().HaveCount(1);
         (await db.ScalarAsync<long>("SELECT count(*) FROM users")).Should().Be(1);
         (await db.ScalarAsync<long>("SELECT count(*) FROM user_identities")).Should().Be(1);
+        (await db.ScalarAsync<long>("SELECT count(*) FROM email_verification_tokens")).Should().Be(1);
+        (await db.ScalarAsync<string>("SELECT password_hash FROM user_identities")).Should().Be(hash);
+    }
+
+    [Fact]
+    public async Task Register_concurrentSameEmail_bothGet201Shape_neverThrow_andExactlyOneUserIsCreated()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var harness = Harness(db);
+
+        // Kapı: iki istek de "e-posta yok" görüp INSERT'e gelsin ki uk_users_email (23505) yarışı gerçekten tetiklensin
+        using var gate = new Barrier(2);
+        var tasks = Enumerable.Range(0, 2).Select(_ => Task.Run(async () =>
+        {
+            try { gate.SignalAndWait(TimeSpan.FromSeconds(5)); } catch (BarrierPostPhaseException) { }
+            return await RegisterRaw(harness);
+        })).ToArray();
+
+        var responses = await Task.WhenAll(tasks);
+
+        responses.Should().AllSatisfy(r => r.Should().Be(new RegisterResponse("ayse@example.com")));
+        (await db.ScalarAsync<long>("SELECT count(*) FROM users")).Should().Be(1);
+        (await db.ScalarAsync<long>("SELECT count(*) FROM user_identities")).Should().Be(1);
+        _verification.Events.Should().HaveCount(1);
     }
 
     [Fact]

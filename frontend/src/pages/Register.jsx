@@ -32,7 +32,6 @@ export default function Register() {
       nav('/login', { state: { registered: form.email.trim() } })
     } catch (err) {
       if (err instanceof ApiError && err.status === 400) setErrors(err.fieldErrors)
-      else if (err instanceof ApiError && err.status === 409) setErrors({ email: ['Email already exists'] })
       else setFormError(errorText(err))
     } finally {
       setBusy(false)

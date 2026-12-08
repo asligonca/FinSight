@@ -52,13 +52,30 @@ test('a password within 72 characters but over 72 UTF-8 bytes gets the bytes mes
   expect((await res.json()).errors.password).toEqual(['Password must be at most 72 bytes'])
 })
 
-test('register returns 201 and a duplicate returns 409 EMAIL_ALREADY_EXISTS', async ({ request }) => {
+test('register returns 201; a duplicate gets the identical 201 body and no second mail (no email enumeration)', async ({ request }) => {
+  await clearMail()
   const email = uniqueEmail('dup')
-  const created = await registerViaApi(request, { firstName: 'Ada', lastName: null, email, password: PASSWORD })
-  expect(created.email).toBe(email)
-  const res = await request.post('/api/auth/register', { data: { firstName: 'Ada', email: email.toUpperCase(), password: PASSWORD } })
-  expect(res.status()).toBe(409)
-  expect(await res.json()).toMatchObject({ code: 'EMAIL_ALREADY_EXISTS', status: 409 })
+  const first = await request.post('/api/auth/register', { data: { firstName: 'Ada', lastName: null, email, password: PASSWORD } })
+  expect(first.status()).toBe(201)
+  const created = await first.json()
+  expect(created).toEqual({ email })
+  await waitForMail(email)
+
+  const res = await request.post('/api/auth/register', { data: { firstName: 'Mallory', email: email.toUpperCase(), password: 'another-long-password-123' } })
+  expect(res.status()).toBe(201)
+  // Gövde yeni kayıtla aynı şekilde; e-posta normalize edilmiş yansıtılır, id (ve başka hiçbir kullanıcı verisi) yok
+  expect(await res.json()).toEqual(created)
+
+  // Sessizlik kanıtı: sonradan gönderilen bir kanarya kaydın maili gelince, yinelenen için ikinci mailin gelmediği görülür
+  const canary = uniqueEmail('canary')
+  await registerViaApi(request, { firstName: 'Ada', lastName: null, email: canary, password: PASSWORD })
+  await waitForMail(canary)
+  expect(await waitForMail(email)).toHaveLength(1)
+
+  // Mevcut hesap değişmedi: eski parola hâlâ geçerli, yinelenen isteğin parolası geçersiz
+  await login(request, email)
+  const bad = await request.post('/api/auth/login', { data: { email, password: 'another-long-password-123' } })
+  expect(bad.status()).toBe(401)
 })
 
 test('login sets the refresh cookie with the expected attributes', async ({ request }) => {

@@ -33,7 +33,7 @@ export default function Login() {
     <AuthShell headline="Kaldığın yerden devam et.">
       <h1>Giriş yap</h1>
       <p className="sub">Yeni misin? <Link to="/register">Hesap oluştur</Link></p>
-      {state?.registered && !error && <Alert kind="ok">Hesap oluşturuldu. Devam etmek için giriş yap.</Alert>}
+      {state?.registered && !error && <Alert kind="ok">Kayıt isteğin alındı. E-posta adresini kontrol et; doğrulama bağlantısı gelmediyse bu adresle zaten bir hesabın olabilir, giriş yapmayı dene.</Alert>}
       {notice && !error && <Alert kind="info">{notice}</Alert>}
       {error && <Alert>{error}</Alert>}
       <form onSubmit={submit} noValidate>

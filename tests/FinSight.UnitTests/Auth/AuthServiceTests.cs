@@ -85,8 +85,7 @@ public class AuthServiceTests
 
         var response = await _authService.RegisterAsync(new RegisterRequest("Mehmet", "Yılmaz", Email, Password));
 
-        response.Id.Should().Be(UserId);
-        response.Email.Should().Be(Email);
+        response.Should().Be(new RegisterResponse(Email));
         Received.InOrder(() =>
         {
             _identities.Add(Arg.Any<UserIdentity>());
@@ -115,18 +114,50 @@ public class AuthServiceTests
     }
 
     [Fact]
-    public async Task Register_emailAlreadyExists_throwsAndDoesNothingElse()
+    public async Task Register_emailAlreadyExists_returnsSameResponseSilently_andStillHashes()
     {
-        _userService.ExistsByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns(true);
+        _userService.ExistsByEmailAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        _hasher.Hash(Password).Returns(Hash);
 
-        var act = () => _authService.RegisterAsync(new RegisterRequest("Mehmet", "Yılmaz", Email, Password));
+        var response = await _authService.RegisterAsync(new RegisterRequest("Mehmet", "Yılmaz", "  Mehmet@Example.com ", Password));
 
-        (await act.Should().ThrowAsync<EmailAlreadyExistsException>()).Which.Message.Should().Be("Bu email zaten kullanılıyor: mehmet@example.com");
+        response.Should().Be(new RegisterResponse(Email));
         await _userService.DidNotReceiveWithAnyArgs().CreateUserAsync(default!, default, default!, default);
         _identities.ReceivedCalls().Should().BeEmpty();
         _emailVerification.ReceivedCalls().Should().BeEmpty();
         _events.ReceivedCalls().Should().BeEmpty();
-        _hasher.ReceivedCalls().Should().BeEmpty();
+        // Zamanlama kanalı: mevcut e-posta yolu da yeni kayıt kadar BCrypt hash'i hesaplar
+        _hasher.Received(1).Hash(Password);
+    }
+
+    [Fact]
+    public async Task Register_newEmail_andExistingEmail_bothCallTheHasherExactlyOnce()
+    {
+        _userService.ExistsByEmailAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(false, true);
+        _userService.CreateUserAsync("Mehmet", "Yılmaz", Email, Arg.Any<CancellationToken>()).Returns(new CreatedUser(UserId, Email));
+        _hasher.Hash(Password).Returns(Hash);
+
+        await _authService.RegisterAsync(new RegisterRequest("Mehmet", "Yılmaz", Email, Password));
+        _hasher.Received(1).Hash(Password);
+        _hasher.ClearReceivedCalls();
+        await _authService.RegisterAsync(new RegisterRequest("Mehmet", "Yılmaz", Email, Password));
+
+        _hasher.Received(1).Hash(Password);
+    }
+
+    [Fact]
+    public async Task Register_uniqueViolationRace_returnsSameResponseInsteadOfThrowing()
+    {
+        _userService.ExistsByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns(false);
+        _userService.CreateUserAsync("Mehmet", "Yılmaz", Email, Arg.Any<CancellationToken>()).ThrowsAsync(new EmailAlreadyExistsException(Email));
+        _hasher.Hash(Password).Returns(Hash);
+
+        var response = await _authService.RegisterAsync(new RegisterRequest("Mehmet", "Yılmaz", Email, Password));
+
+        response.Should().Be(new RegisterResponse(Email));
+        _identities.ReceivedCalls().Should().BeEmpty();
+        _events.ReceivedCalls().Should().BeEmpty();
+        _hasher.Received(1).Hash(Password);
     }
 
     // ---------- Login ----------
