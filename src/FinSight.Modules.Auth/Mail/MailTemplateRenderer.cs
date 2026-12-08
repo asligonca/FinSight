@@ -18,7 +18,6 @@ internal interface IMailTemplateRenderer
 internal sealed class MailTemplateRenderer : IMailTemplateRenderer, IAsyncDisposable
 {
     private readonly ServiceProvider _provider;
-    private readonly HtmlRenderer _renderer;
 
     public MailTemplateRenderer()
     {
@@ -28,23 +27,21 @@ internal sealed class MailTemplateRenderer : IMailTemplateRenderer, IAsyncDispos
         var services = new ServiceCollection();
         services.AddSingleton(HtmlEncoder.Create(UnicodeRanges.All));
         _provider = services.BuildServiceProvider();
-        _renderer = new HtmlRenderer(_provider, NullLoggerFactory.Instance);
     }
 
-    public Task<string> RenderAsync<TComponent>(IDictionary<string, object?> parameters)
+    public async Task<string> RenderAsync<TComponent>(IDictionary<string, object?> parameters)
         where TComponent : IComponent
     {
-        // HtmlRenderer tek iş parçacıklı bir Dispatcher'a sahip: eşzamanlı mail gönderimleri bunun üzerinden sıraya girer
-        return _renderer.Dispatcher.InvokeAsync(async () =>
+        // HtmlRenderer kök bileşen durumunu kendisi atılana kadar tutar: tek ömürlük renderer her mail için bellek biriktirirdi.
+        // Bu yüzden HER render'da yeni bir renderer kurulur ve atılır; yalnız ağır/sabit parçalar (ServiceProvider, HtmlEncoder) tekildir.
+        // Her renderer kendi Dispatcher'ına sahiptir, eşzamanlı mail gönderimleri birbirini beklemez.
+        await using var renderer = new HtmlRenderer(_provider, NullLoggerFactory.Instance);
+        return await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            var output = await _renderer.RenderComponentAsync<TComponent>(ParameterView.FromDictionary(parameters));
+            var output = await renderer.RenderComponentAsync<TComponent>(ParameterView.FromDictionary(parameters));
             return output.ToHtmlString();
         });
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        await _renderer.DisposeAsync();
-        await _provider.DisposeAsync();
-    }
+    public async ValueTask DisposeAsync() => await _provider.DisposeAsync();
 }
