@@ -24,12 +24,14 @@ builder.Services.AddAuthModule();
 builder.Services.AddFinSightControllers();
 builder.Services.AddFrameworkErrorMappings();
 builder.Services.AddCurrentUser();
+builder.Services.AddFinSightAuthentication();
 
 var app = builder.Build();
 
 await app.Services.RunStartupDatabaseTasksAsync(settings.Database);
 
 app.UseFinSightProblemDetails();
+app.UseFinSightAuthentication();
 app.MapControllers();
 app.MapHealth();
 
