@@ -108,4 +108,25 @@ public class JdbcUrlConverterTests
 
         act.Should().Throw<SettingsException>();
     }
+
+    // ---- Opus bulgusu 5: pgjdbc ssl/sslmode önceliği ----
+
+    [Theory]
+    [InlineData("ssl=true", SslMode.VerifyFull)]
+    [InlineData("ssl=TRUE", SslMode.VerifyFull)]
+    [InlineData("ssl=", SslMode.VerifyFull)]
+    [InlineData("ssl", SslMode.VerifyFull)]
+    [InlineData("ssl=false", SslMode.Disable)]
+    [InlineData("ssl=true&sslmode=require", SslMode.Require)]
+    [InlineData("sslmode=require&ssl=true", SslMode.Require)]
+    [InlineData("sslmode=disable&ssl=true", SslMode.Disable)]
+    [InlineData("ssl=true&sslmode=verify-ca", SslMode.VerifyCA)]
+    [InlineData("ssl=false&sslmode=verify-full", SslMode.VerifyFull)]
+    [InlineData("sslmode=prefer", SslMode.Prefer)]
+    public void ToNpgsql_sslParameters_followPgjdbcPrecedence_regardlessOfOrder(string query, SslMode expected)
+        => Convert($"jdbc:postgresql://h/db?{query}").SslMode.Should().Be(expected);
+
+    [Fact]
+    public void ToNpgsql_noSslParameter_leavesNpgsqlDefault()
+        => Convert("jdbc:postgresql://h/db").SslMode.Should().Be(new NpgsqlConnectionStringBuilder().SslMode);
 }

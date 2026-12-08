@@ -77,12 +77,57 @@ public static class JdbcUrlConverter
             builder.Database = database;
         }
 
+        // ssl ve sslmode birbirini etkiler ve sırası önemsizdir: önce hepsi toplanır, sonra pgjdbc önceliğiyle çözülür
+        string? ssl = null;
+        string? sslMode = null;
         foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
         {
             var eq = pair.IndexOf('=');
             var key = Uri.UnescapeDataString(eq >= 0 ? pair[..eq] : pair);
             var value = eq >= 0 ? Uri.UnescapeDataString(pair[(eq + 1)..]) : string.Empty;
-            ApplyParameter(builder, key, value);
+            switch (key.ToLowerInvariant())
+            {
+                case "ssl":
+                    ssl = value;
+                    break;
+                case "sslmode":
+                    sslMode = value;
+                    break;
+                default:
+                    ApplyParameter(builder, key, value);
+                    break;
+            }
+        }
+        ApplySsl(builder, ssl, sslMode);
+    }
+
+    // pgjdbc SslMode.of: sslmode verilmişse O geçerlidir (ssl yok sayılır); yoksa ssl=true ya da boş "ssl=" -> VERIFY_FULL
+    // (Npgsql'in Require'ı sertifikayı doğrulamaz, yani sessizce zayıflardı); ssl=false -> kapalı. İkisi de yoksa Npgsql varsayılanı kalır
+    private static void ApplySsl(NpgsqlConnectionStringBuilder builder, string? ssl, string? sslMode)
+    {
+        if (sslMode is not null)
+        {
+            builder.SslMode = sslMode.ToLowerInvariant() switch
+            {
+                "disable" => SslMode.Disable,
+                "allow" => SslMode.Allow,
+                "prefer" => SslMode.Prefer,
+                "require" => SslMode.Require,
+                "verify-ca" => SslMode.VerifyCA,
+                "verify-full" => SslMode.VerifyFull,
+                _ => throw new SettingsException("Database URL contains an unsupported sslmode"),
+            };
+        }
+        else if (ssl is not null)
+        {
+            if (ssl.Length == 0 || ssl.Equals("true", StringComparison.OrdinalIgnoreCase))
+            {
+                builder.SslMode = SslMode.VerifyFull;
+            }
+            else if (ssl.Equals("false", StringComparison.OrdinalIgnoreCase))
+            {
+                builder.SslMode = SslMode.Disable;
+            }
         }
     }
 
@@ -130,24 +175,6 @@ public static class JdbcUrlConverter
                 {
                     builder.Timeout = seconds;
                 }
-                break;
-            case "ssl":
-                if (value.Equals("true", StringComparison.OrdinalIgnoreCase))
-                {
-                    builder.SslMode = SslMode.Require;
-                }
-                break;
-            case "sslmode":
-                builder.SslMode = value.ToLowerInvariant() switch
-                {
-                    "disable" => SslMode.Disable,
-                    "allow" => SslMode.Allow,
-                    "prefer" => SslMode.Prefer,
-                    "require" => SslMode.Require,
-                    "verify-ca" => SslMode.VerifyCA,
-                    "verify-full" => SslMode.VerifyFull,
-                    _ => throw new SettingsException("Database URL contains an unsupported sslmode"),
-                };
                 break;
         }
     }
