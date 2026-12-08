@@ -17,6 +17,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\..\src\FinSight.SharedKernel\FinSight.SharedKernel.csproj" />
     <ProjectReference Include="..\..\src\FinSight.Api\FinSight.Api.csproj" />
+    <ProjectReference Include="..\..\src\FinSight.Modules.User\FinSight.Modules.User.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

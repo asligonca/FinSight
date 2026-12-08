@@ -24,4 +24,16 @@ public static class ArchitectureFixture
     public const string DtosNs = @"^FinSight\.Modules\.[A-Za-z]+\.Dtos(\..*)?$";
     public const string RepositoriesNs = @"^FinSight\.Modules\.[A-Za-z]+\.Repositories(\..*)?$";
     public const string ControllersNs = @"^FinSight\.Modules\.[A-Za-z]+\.Controllers(\..*)?$";
+
+    // Modüle özel katman kalıpları (dolu/boş takibi için)
+    public const string UserEntitiesNs = @"^FinSight\.Modules\.User\.Entities(\..*)?$";
+    public const string UserDtosNs = @"^FinSight\.Modules\.User\.Dtos(\..*)?$";
+    public const string UserRepositoriesNs = @"^FinSight\.Modules\.User\.Repositories(\..*)?$";
+    public const string UserControllersNs = @"^FinSight\.Modules\.User\.Controllers(\..*)?$";
+    public const string UserServicesNs = @"^FinSight\.Modules\.User\.Services(\..*)?$";
+    public const string UserExceptionsNs = @"^FinSight\.Modules\.User\.Exceptions(\..*)?$";
+    public const string AuthEntitiesNs = @"^FinSight\.Modules\.Auth\.Entities(\..*)?$";
+    public const string AuthDtosNs = @"^FinSight\.Modules\.Auth\.Dtos(\..*)?$";
+    public const string AuthRepositoriesNs = @"^FinSight\.Modules\.Auth\.Repositories(\..*)?$";
+    public const string AuthControllersNs = @"^FinSight\.Modules\.Auth\.Controllers(\..*)?$";
 }

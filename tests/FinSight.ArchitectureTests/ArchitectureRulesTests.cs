@@ -6,15 +6,10 @@ using static FinSight.ArchitectureTests.ArchitectureFixture;
 
 namespace FinSight.ArchitectureTests;
 
-// MİMARİ KURALLAR (OPUS-ARCH). Modül kodu (entity, controller, DTO...) sonraki adımlarda eklenir; kurallar ŞİMDİDEN gerçektir.
-//
-// BOŞ KÜME NOTU: ArchUnitNET kuralı, konu kümesi boşsa varsayılan olarak başarısız sayar ("sahte yeşil" yerine kırmızı).
-// Bu yüzden iki tür kural var:
-//  (a) konu kümesi bugün DOLU olanlar (modül kayıt sınıfları, SharedKernel): `Check` doğrudan, pozitif sonuç zorunlu.
-//  (b) konu kümesi modül kodu gelince dolacaklar (Entities/Dtos/Controllers/Repositories): `.WithoutRequiringPositiveResults()` ile
-//      yazıldı ve her biri için aşağıdaki "..._subjectSetIsTrackedUntilModuleCodeArrives" testi konu sayısını RAPORLAR: modül kodu
-//      gelip kümenin dolması beklenir; dolduğunda test, kuralın artık gerçek tipleri denetlediğini doğrulayıp kırmızıya döner ve
-//      geliştiriciyi `.WithoutRequiringPositiveResults()`'i kaldırmaya zorlar (adım 3-5'te yapılacak).
+// MİMARİ KURALLAR (OPUS-ARCH). User modülü dolu olduğundan katman kuralları (Entities/Dtos/Repositories/Controllers) GERÇEK tipleri denetler:
+// ArchUnitNET'te konu kümesi boşsa kural başarısız sayılır (sahte yeşil yok), bu yüzden `.WithoutRequiringPositiveResults()` kullanılmaz.
+// Auth modülü henüz boş: kurallar Auth kodu geldiğinde ona da kendiliğinden uygulanır; `LayerRules_subjectSetIsTrackedUntilModuleCodeArrives`
+// Auth katmanlarının boş olduğunu izler ve Auth kodu (adım 5, 7) gelince kırılıp bu notun/testin silinmesini hatırlatır.
 public class ArchitectureRulesTests
 {
     // ---------- modül sınırları (konu kümesi bugün dolu: modül ModuleRegistration sınıfları) ----------
@@ -75,7 +70,6 @@ public class ArchitectureRulesTests
             .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(RepositoriesNs)
             .AndShould().NotDependOnAnyTypesThat().ResideInNamespaceMatching(@"^Microsoft\.EntityFrameworkCore(\..*)?$")
             .AndShould().NotDependOnAnyTypesThat().Are(typeof(FinSight.SharedKernel.Persistence.FinSightDbContext))
-            .WithoutRequiringPositiveResults()
             .Check(Loaded);
     }
 
@@ -85,7 +79,6 @@ public class ArchitectureRulesTests
         // Java'da entity'de @Setter yok (User'da yalnız phone/birthday için kontrollü setter vardı: C#'ta bunlar da iş metodu olur)
         PropertyMembers().That().AreDeclaredIn(Classes().That().ResideInNamespaceMatching(EntitiesNs))
             .Should().NotHavePublicSetter()
-            .WithoutRequiringPositiveResults()
             .Check(Loaded);
     }
 
@@ -94,7 +87,6 @@ public class ArchitectureRulesTests
     {
         Types().That().ResideInNamespaceMatching(EntitiesNs).Or().ResideInNamespaceMatching(RepositoriesNs)
             .Should().BeInternal()
-            .WithoutRequiringPositiveResults()
             .Check(Loaded);
     }
 
@@ -103,7 +95,6 @@ public class ArchitectureRulesTests
     {
         Types().That().ResideInNamespaceMatching(DtosNs)
             .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(EntitiesNs)
-            .WithoutRequiringPositiveResults()
             .Check(Loaded);
     }
 
@@ -112,27 +103,42 @@ public class ArchitectureRulesTests
     {
         Types().That().ResideInNamespaceMatching(EntitiesNs)
             .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(@"^FinSight\.Modules\.[A-Za-z]+\.(Services|Controllers|Repositories)(\..*)?$")
-            .WithoutRequiringPositiveResults()
             .Check(Loaded);
     }
 
-    // ---------- boş küme takibi ----------
+    // ---------- User dolu mu (kurallar sahte yeşil değil) + Auth takibi ----------
+
+    [Fact]
+    public void UserModule_hasTypesInEveryLayerSoTheRulesCheckRealTypes()
+    {
+        var counts = new Dictionary<string, int>
+        {
+            ["Entities"] = Count(UserEntitiesNs),
+            ["Dtos"] = Count(UserDtosNs),
+            ["Repositories"] = Count(UserRepositoriesNs),
+            ["Controllers"] = Count(UserControllersNs),
+            ["Services"] = Count(UserServicesNs),
+            ["Exceptions"] = Count(UserExceptionsNs),
+        };
+
+        counts.Values.Should().AllSatisfy(c => c.Should().BeGreaterThan(0));
+    }
 
     [Fact]
     public void LayerRules_subjectSetIsTrackedUntilModuleCodeArrives()
     {
+        // Yalnız AUTH kısmı: Auth henüz boş. Auth kodu (adım 5, 7) eklendiği anda bu test kırılır ve silinir
+        // (katman kuralları zaten tüm modüllere uygulanıyor; Auth tipleri de otomatik denetlenir).
         var counts = new Dictionary<string, int>
         {
-            ["Entities"] = Count(EntitiesNs),
-            ["Dtos"] = Count(DtosNs),
-            ["Repositories"] = Count(RepositoriesNs),
-            ["Controllers"] = Count(ControllersNs),
+            ["Entities"] = Count(AuthEntitiesNs),
+            ["Dtos"] = Count(AuthDtosNs),
+            ["Repositories"] = Count(AuthRepositoriesNs),
+            ["Controllers"] = Count(AuthControllersNs),
         };
 
-        // Modül kodu henüz yok: bu yüzden katman kuralları şu an KONU BULAMADAN geçiyor. Modül kodu (adım 3-5, 7) eklendiği anda
-        // bu test kırılır: o zaman yukarıdaki kurallardan `.WithoutRequiringPositiveResults()` kaldırılır ve bu test silinir.
         counts.Values.Should().AllSatisfy(c => c.Should().Be(0,
-            "katman kuralları artık gerçek tipleri denetliyor: ilgili kurallardan .WithoutRequiringPositiveResults() kaldırılmalı ve bu takip testi silinmeli"));
+            "Auth katmanları artık dolu: bu takip testi silinmeli (katman kuralları Auth'a da kendiliğinden uygulanır)"));
     }
 
     private static int Count(string pattern)
