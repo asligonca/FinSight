@@ -1,4 +1,5 @@
 using FinSight.Api.Errors;
+using FinSight.Api.Security;
 using FinSight.Api.Startup;
 using FinSight.Modules.Auth;
 using FinSight.Modules.User;
@@ -22,6 +23,7 @@ builder.Services.AddUserModule();
 builder.Services.AddAuthModule();
 builder.Services.AddFinSightControllers();
 builder.Services.AddFrameworkErrorMappings();
+builder.Services.AddCurrentUser();
 
 var app = builder.Build();
 
