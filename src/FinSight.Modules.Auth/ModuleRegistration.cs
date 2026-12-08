@@ -1,5 +1,7 @@
 using FinSight.Modules.Auth.Exceptions;
+using FinSight.Modules.Auth.Repositories;
 using FinSight.Modules.Auth.Security;
+using FinSight.Modules.Auth.Services;
 using FinSight.SharedKernel.Configuration;
 using FinSight.SharedKernel.Errors;
 using FinSight.SharedKernel.Persistence;
@@ -15,11 +17,27 @@ public static class ModuleRegistration
 {
     public static IServiceCollection AddAuthModule(this IServiceCollection services)
     {
-        // Modülün internal IEntityTypeConfiguration sınıfları tek DbContext modeline katılır (şimdilik boş: entity adım 5'te gelir)
+        // Modülün internal IEntityTypeConfiguration sınıfları tek DbContext modeline katılır
         services.AddEntityConfigurations(typeof(ModuleRegistration).Assembly);
 
         services.AddAuthSecurityServices();
+        services.AddAuthDomainServices();
         return services.AddAuthExceptionMappings();
+    }
+
+    // Repository'ler ve servisler (istek başına): Java @Service/@Repository. Ayarlar (EmailVerificationOptions, RefreshTokenOptions)
+    // ve User modülünün IUserService / AccountDeletionPolicy kaydı önceden yapılmış olmalı (Program: AddUserModule önce).
+    internal static IServiceCollection AddAuthDomainServices(this IServiceCollection services)
+    {
+        services.TryAddScoped<IUserIdentityRepository, UserIdentityRepository>();
+        services.TryAddScoped<IEmailVerificationTokenRepository, EmailVerificationTokenRepository>();
+        services.TryAddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+
+        services.TryAddScoped<IRefreshTokenService, RefreshTokenService>();
+        services.TryAddScoped<IEmailVerificationService, EmailVerificationService>();
+        services.TryAddScoped<IAuthService, AuthService>();
+        services.TryAddScoped<IGoogleAuthService, GoogleAuthService>();
+        return services;
     }
 
     // Güvenlik parçaları. Ayarlar (JwtOptions, RefreshCookieOptions, GoogleOptions) AddFinSightSettings ile önceden kaydedilmiş olmalı.
