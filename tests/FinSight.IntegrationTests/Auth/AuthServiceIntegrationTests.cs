@@ -345,4 +345,130 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
         (await db.ScalarAsync<long>("SELECT count(*) FROM user_identities WHERE provider = 'LOCAL'")).Should().Be(1);
         (await db.ScalarAsync<string>("SELECT password_hash FROM user_identities WHERE provider = 'LOCAL'")).Should().StartWith("$2a$10$");
     }
+
+    // ---- Opus K9#1: login/restore kimliği okumadan ÖNCE kullanıcı kilidini alır (eski şifreyle açılan oturum iptalden kaçmasın) ----
+
+    private static async Task<(Npgsql.NpgsqlConnection Connection, Npgsql.NpgsqlTransaction Tx)> HoldUserLockAsync(TestDatabase db, long userId)
+    {
+        var connection = await db.OpenAsync();
+        var tx = await connection.BeginTransactionAsync();
+        await using var cmd = new Npgsql.NpgsqlCommand("SELECT pg_advisory_xact_lock(@ns, @id)", connection, tx);
+        cmd.Parameters.AddWithValue("ns", Modules.Auth.Repositories.RefreshTokenRepository.LockNamespace);
+        cmd.Parameters.AddWithValue("id", (int)userId);
+        await cmd.ExecuteNonQueryAsync();
+        return (connection, tx);
+    }
+
+    [Fact]
+    public async Task Login_waitsForTheUsersLock_butAnUnknownEmailDoesNot()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var harness = Harness(db);
+        var registered = await Register(harness);
+        var (connection, tx) = await HoldUserLockAsync(db, registered.Id);
+        await using var _ = connection;
+        await using var __ = tx;
+
+        var unknown = () => Auth(harness, s => s.LoginAsync(new LoginRequest("yok@example.com", Password)));
+        await unknown.Should().ThrowAsync<BadCredentialsException>();   // kullanıcı yok: kilit yok, beklemez
+
+        var pending = Task.Run(() => Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", Password))));
+        (await Task.WhenAny(pending, Task.Delay(TimeSpan.FromMilliseconds(800)))).Should().NotBe(pending, "login kullanıcı kilidini beklemeli");
+        await tx.CommitAsync();
+        (await pending.WaitAsync(TimeSpan.FromSeconds(10))).Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task RestoreAccount_waitsForTheUsersLock()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var harness = Harness(db);
+        var registered = await Register(harness);
+        await Auth(harness, s => s.RequestAccountDeletionAsync(registered.Id, new ConfirmPasswordRequest(Password, null)));
+        var (connection, tx) = await HoldUserLockAsync(db, registered.Id);
+        await using var _ = connection;
+        await using var __ = tx;
+
+        var pending = Task.Run(() => Auth(harness, s => s.RestoreAccountAsync(new LoginRequest("ayse@example.com", Password))));
+        (await Task.WhenAny(pending, Task.Delay(TimeSpan.FromMilliseconds(800)))).Should().NotBe(pending, "restore kullanıcı kilidini beklemeli");
+        await tx.CommitAsync();
+        await pending.WaitAsync(TimeSpan.FromSeconds(10));
+        (await db.ScalarAsync<long>("SELECT count(*) FROM users WHERE deleted_at IS NULL")).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Login_racingWithChangePassword_neverLeavesAnActiveSessionOpenedWithTheOldPassword()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var harness = Harness(db);
+
+        for (var i = 0; i < 25; i++)
+        {
+            var email = $"race{i}@example.com";
+            var registered = await Register(harness, email);
+            var delay = TimeSpan.FromMilliseconds((i % 10) * 15);   // login'in bcrypt'i change-password'ün commit'iyle farklı noktalarda kesişsin
+
+            var results = await Task.WhenAll(
+                Task.Run(async () =>
+                {
+                    try
+                    {
+                        await Auth(harness, s => s.ChangePasswordAsync(registered.Id, new ChangePasswordRequest(Password, null, "yeni-cok-uzun-sifre-456")));
+                        return true;
+                    }
+                    catch (Exception)
+                    {
+                        return false;
+                    }
+                }),
+                Task.Run(async () =>
+                {
+                    await Task.Delay(delay);
+                    try
+                    {
+                        await Auth(harness, s => s.LoginAsync(new LoginRequest(email, Password)));
+                        return true;
+                    }
+                    catch (BadCredentialsException)
+                    {
+                        return false;
+                    }
+                }));
+
+            results[0].Should().BeTrue($"yineleme {i}: şifre değişmeli");
+            (await db.ScalarAsync<long>("SELECT count(*) FROM refresh_tokens WHERE user_id = @u AND revoked_at IS NULL", ("u", registered.Id)))
+                .Should().Be(0, $"yineleme {i}: eski şifreyle açılan oturum (login 200 = {results[1]}) iptalden kaçmamalı");
+        }
+    }
+
+    [Fact]
+    public async Task Login_racingWithAccountDeletion_neverLeavesAnActiveSession()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var harness = Harness(db);
+
+        for (var i = 0; i < 25; i++)
+        {
+            var email = $"del{i}@example.com";
+            var registered = await Register(harness, email);
+            var delay = TimeSpan.FromMilliseconds((i % 10) * 15);
+
+            await Task.WhenAll(
+                Task.Run(() => Auth(harness, s => s.RequestAccountDeletionAsync(registered.Id, new ConfirmPasswordRequest(Password, null)))),
+                Task.Run(async () =>
+                {
+                    await Task.Delay(delay);
+                    try
+                    {
+                        await Auth(harness, s => s.LoginAsync(new LoginRequest(email, Password)));
+                    }
+                    catch (Exception e) when (e is BadCredentialsException or AccountPendingDeletionException)
+                    {
+                    }
+                }));
+
+            (await db.ScalarAsync<long>("SELECT count(*) FROM refresh_tokens WHERE user_id = @u AND revoked_at IS NULL", ("u", registered.Id)))
+                .Should().Be(0, $"yineleme {i}: silinme bekleyen hesapta aktif oturum kalmamalı");
+        }
+    }
 }

@@ -373,9 +373,9 @@ public class UserServiceTests
     [Fact]
     public async Task FindIdByEmail_usesNormalizedEmailAndReturnsIdOrNull()
     {
-        _users.FindByEmailAsync("ayse@example.com", Arg.Any<CancellationToken>()).Returns(NewUser());
+        _users.FindIdByEmailAsync("ayse@example.com", Arg.Any<CancellationToken>()).Returns(7L);
 
-        (await _userService.FindIdByEmailAsync(" Ayse@Example.com")).Should().Be(0);   // kaydedilmemiş entity: id henüz atanmadı
+        (await _userService.FindIdByEmailAsync(" Ayse@Example.com")).Should().Be(7);
         (await _userService.FindIdByEmailAsync("yok@example.com")).Should().BeNull();
     }
 

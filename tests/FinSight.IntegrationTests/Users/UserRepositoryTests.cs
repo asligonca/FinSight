@@ -90,6 +90,8 @@ public class UserRepositoryTests(PostgresTemplateFixture fixture)
             (await repo.ExistsByEmailAsync("AYSE@example.com", default)).Should().BeFalse();
             (await repo.FindByEmailAsync("ayse@example.com", default))!.Id.Should().Be(id);
             (await repo.FindByEmailAsync("yok@example.com", default)).Should().BeNull();
+            (await repo.FindIdByEmailAsync("ayse@example.com", default)).Should().Be(id);
+            (await repo.FindIdByEmailAsync("yok@example.com", default)).Should().BeNull();
             return 0;
         });
     }

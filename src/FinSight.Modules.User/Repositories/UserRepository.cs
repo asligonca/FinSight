@@ -14,6 +14,9 @@ internal sealed class UserRepository(FinSightDbContext db) : IUserRepository
     public Task<UserEntity?> FindByEmailAsync(string email, CancellationToken cancellationToken)
         => Users.FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
 
+    public async Task<long?> FindIdByEmailAsync(string email, CancellationToken cancellationToken)
+        => await Users.AsNoTracking().Where(u => u.Email == email).Select(u => (long?)u.Id).FirstOrDefaultAsync(cancellationToken);
+
     public async Task<UserEntity?> FindByIdAsync(long id, CancellationToken cancellationToken)
         => await Users.FindAsync([id], cancellationToken);
 

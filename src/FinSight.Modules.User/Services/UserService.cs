@@ -34,8 +34,8 @@ internal sealed class UserService(IUserRepository users, IUnitOfWork unitOfWork)
             return new CreatedUser(user.Id, user.Email);
         }, cancellationToken);
 
-    public async Task<long?> FindIdByEmailAsync(string email, CancellationToken cancellationToken = default)
-        => (await users.FindByEmailAsync(Normalize(email), cancellationToken))?.Id;
+    public Task<long?> FindIdByEmailAsync(string email, CancellationToken cancellationToken = default)
+        => users.FindIdByEmailAsync(Normalize(email), cancellationToken);
 
     // Java: email.trim().toLowerCase(Locale.ROOT). 'İ' -> "i̇" gibi Java'ya özgü büyük/küçük harf kuralı JavaCase'te (karar #2)
     private static string Normalize(string email) => JavaCase.Lower(JavaString.Trim(email));

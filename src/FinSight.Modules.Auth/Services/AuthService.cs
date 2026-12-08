@@ -24,7 +24,8 @@ internal sealed class AuthService(
     AccountDeletionPolicy deletionPolicy,
     IRefreshTokenService refreshTokenService,
     IGoogleIdTokenVerifier googleVerifier,
-    IUnitOfWork unitOfWork) : IAuthService
+    IUnitOfWork unitOfWork,
+    IRefreshTokenRepository refreshTokenRepository) : IAuthService
 {
     public Task<RegisterResponse> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
         => unitOfWork.ExecuteAsync(async ct =>
@@ -208,6 +209,15 @@ internal sealed class AuthService(
         var raw = password ?? string.Empty;
 
         var userId = await userService.FindIdByEmailAsync(email, ct);
+        if (userId is not null)
+        {
+            // Kullanıcı kilidi, LOCAL kimlik okunup bcrypt doğrulanmadan ÖNCE: change-password / hesap silme (RevokeAllForUser) aynı
+            // kilidi alır. Kilitsizken login eski hash'i okuyup (yavaş) doğrularken şifre değişir ve tüm oturumlar iptal edilir;
+            // ardından login yeni bir refresh token yazar ve eski şifreyle açılan oturum iptalden kaçardı. Kilitle login ya
+            // değişimden sonra yeni hash'i görüp 401 alır ya da token'ı iptalden önce yazılmış olur. Kullanıcı yoksa kilit yok
+            // (sahte-hash zamanlaması korunur). Çağıranlar UoW içindedir: kilit commit'e kadar tutulur
+            await refreshTokenRepository.LockUserAsync(userId.Value, ct);
+        }
         var identity = userId is null ? null : await identities.FindByUserIdAndProviderAsync(userId.Value, AuthProvider.LOCAL, ct);
         if (userId is null || identity is null)
         {

@@ -9,6 +9,10 @@ internal interface IUserRepository
 
     Task<UserEntity?> FindByEmailAsync(string email, CancellationToken cancellationToken);
 
+    // Yalnız id, entity İZLENMEZ: giriş akışı kullanıcı kilidinden ÖNCE bunu çağırır; izlenen bayat entity kilitten sonra
+    // FindByIdAsync'ten dönse eşzamanlı silme/geri alma isteğini göremezdi
+    Task<long?> FindIdByEmailAsync(string email, CancellationToken cancellationToken);
+
     // JPA findById gibi önce izlenen (tracked) nesneye bakar; bulunan entity izlenir (dirty checking)
     Task<UserEntity?> FindByIdAsync(long id, CancellationToken cancellationToken);
 

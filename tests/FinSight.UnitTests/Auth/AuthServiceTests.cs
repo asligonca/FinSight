@@ -35,13 +35,14 @@ public class AuthServiceTests
     private readonly IDomainEvents _events = Substitute.For<IDomainEvents>();
     private readonly IRefreshTokenService _refreshTokens = Substitute.For<IRefreshTokenService>();
     private readonly IGoogleIdTokenVerifier _google = Substitute.For<IGoogleIdTokenVerifier>();
+    private readonly IRefreshTokenRepository _refreshTokenRepository = Substitute.For<IRefreshTokenRepository>();
     private readonly AuthService _authService;
 
     public AuthServiceTests()
     {
         _authService = new AuthService(_userService, _identities, _hasher, new FakeTimeProvider(FixedNow), _jwt,
             _emailVerification, _events, new AccountDeletionPolicy(TimeSpan.FromDays(30)), _refreshTokens, _google,
-            new PassThroughUnitOfWork());
+            new PassThroughUnitOfWork(), _refreshTokenRepository);
     }
 
     // Başarılı kimlik doğrulama: kullanıcı var, LOCAL kimlik var, şifre eşleşir
@@ -257,6 +258,51 @@ public class AuthServiceTests
     }
 
     // ---------- Şifre değiştirme ----------
+
+    // ---------- Login/Restore: kullanıcı kilidi (Opus K9#1) ----------
+
+    [Fact]
+    public async Task Login_locksTheUserBeforeReadingTheIdentityAndVerifyingThePassword()
+    {
+        StubSuccessfulAuthentication();
+        GivenStatus(true);
+
+        await _authService.LoginAsync(new LoginRequest(Email, Password));
+
+        Received.InOrder(() =>
+        {
+            _refreshTokenRepository.LockUserAsync(UserId, Arg.Any<CancellationToken>());
+            _identities.FindByUserIdAndProviderAsync(UserId, AuthProvider.LOCAL, Arg.Any<CancellationToken>());
+            _hasher.Verify(Password, Hash);
+        });
+    }
+
+    [Fact]
+    public async Task Login_unknownEmail_takesNoLockButStillVerifiesDummyHash()
+    {
+        _userService.FindIdByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns((long?)null);
+
+        var act = () => _authService.LoginAsync(new LoginRequest(Email, Password));
+
+        await act.Should().ThrowAsync<BadCredentialsException>();
+        await _refreshTokenRepository.DidNotReceiveWithAnyArgs().LockUserAsync(default, default);
+        _hasher.Received(1).Verify(Password, null);
+    }
+
+    [Fact]
+    public async Task RestoreAccount_locksTheUserBeforeReadingTheIdentity()
+    {
+        StubSuccessfulAuthentication();
+        _userService.FindDeletionRequestedAtAsync(UserId, Arg.Any<CancellationToken>()).Returns((DateTimeOffset?)null);
+
+        await _authService.RestoreAccountAsync(new LoginRequest(Email, Password));
+
+        Received.InOrder(() =>
+        {
+            _refreshTokenRepository.LockUserAsync(UserId, Arg.Any<CancellationToken>());
+            _identities.FindByUserIdAndProviderAsync(UserId, AuthProvider.LOCAL, Arg.Any<CancellationToken>());
+        });
+    }
 
     [Fact]
     public async Task ChangePassword_correctCurrentPassword_storesNewHash()
