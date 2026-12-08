@@ -1,6 +1,6 @@
 namespace FinSight.SharedKernel.Errors;
 
-// Spring ProblemDetail + (gerekirse) yanıt başlıkları. Alan SIRASI sabittir: type, title, status, detail, instance, ek alanlar.
+// Spring ProblemDetail + (gerekirse) yanıt başlıkları. Yazım sırası ProblemDetailWriter'da: detail, instance, status, title, type (alfabetik), sonra ek alanlar.
 public sealed class ProblemResponse
 {
     private readonly List<KeyValuePair<string, object?>> _extensions = [];
@@ -22,7 +22,7 @@ public sealed class ProblemResponse
 
     public string? Detail { get; }
 
-    // null ise yazıcı istek yolunu koyar (Spring HttpEntityMethodProcessor)
+    // Java uygulaması instance'ı doldurmuyor (ölçüldü): yalnız açıkça verilirse yazılır
     public string? Instance { get; set; }
 
     public IReadOnlyList<KeyValuePair<string, object?>> Extensions => _extensions;

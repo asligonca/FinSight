@@ -27,7 +27,7 @@ public sealed class ValidationFilter : IAsyncActionFilter, IEndpointFilter
             var errors = ObjectValidator.Validate(argument);
             if (errors.Count > 0)
             {
-                context.Result = ProblemResult(ValidationProblem.Create(errors));
+                context.Result = ProblemResult(ValidationProblem.CreateFromBeanValidation(errors));
                 return;
             }
         }
@@ -41,7 +41,7 @@ public sealed class ValidationFilter : IAsyncActionFilter, IEndpointFilter
             var errors = ObjectValidator.Validate(argument);
             if (errors.Count > 0)
             {
-                return new ProblemHttpResult(ValidationProblem.Create(errors));
+                return new ProblemHttpResult(ValidationProblem.CreateFromBeanValidation(errors));
             }
         }
         return await next(context);

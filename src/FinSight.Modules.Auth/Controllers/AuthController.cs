@@ -49,7 +49,7 @@ public sealed class AuthController(
     }
 
     // Bağlı giriş yöntemleri: hassas işlemde şifre mi Google token'ı mı isteneceğini frontend buradan öğrenir
-    [HttpGet("providers")]
+    [AcceptVerbs("GET", "HEAD", Route = "providers")]
     public async Task<ActionResult<ProvidersResponse>> Providers(CancellationToken cancellationToken)
         => new ProvidersResponse(await authService.LinkedProvidersAsync(currentUser.UserId, cancellationToken));
 

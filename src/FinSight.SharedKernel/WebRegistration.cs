@@ -45,7 +45,13 @@ public static class WebRegistration
             services.AddSingleton(new ExceptionProblemRegistry());
         }
 
-        return services.AddControllers(o => { o.Filters.Add(new ValidationFilter()); o.Filters.Add(new JsonContentTypeFilter()); })
+        return services.AddControllers(o =>
+            {
+                o.Filters.Add(new ValidationFilter());
+                o.Filters.Add(new JsonContentTypeFilter());
+                // Eksik/null alan "okunamayan gövde" DEĞİL, Bean Validation hatasıdır (@NotBlank): MVC'nin örtük [Required]'ı ModelState'i bozmasın
+                o.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+            })
             .AddJsonOptions(o => FinSightJson.Configure(o.JsonSerializerOptions))
             .ConfigureApiBehaviorOptions(o =>
             {

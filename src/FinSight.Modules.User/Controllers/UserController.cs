@@ -11,7 +11,7 @@ namespace FinSight.Modules.User.Controllers;
 public sealed class UserController(IUserService userService, ProfilePatchParser profilePatchParser, ICurrentUser currentUser) : ControllerBase
 {
     // Kim olduğun SADECE imzalı token'dan gelir, URL'den/gövdeden değil (Ders 41)
-    [HttpGet("me")]
+    [AcceptVerbs("GET", "HEAD", Route = "me")]
     public async Task<ActionResult<UserProfile>> Me(CancellationToken cancellationToken)
         => await userService.GetProfileAsync(currentUser.UserId, cancellationToken);
 

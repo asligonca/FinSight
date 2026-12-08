@@ -35,6 +35,14 @@ public sealed class ProblemDetailsMiddleware(
             return;
         }
 
+        // Spring DispatcherServlet: bilinen yola OPTIONS, 405 yerine 200 + Allow ile otomatik yanıtlanır
+        if (!context.Response.HasStarted && context.Response.StatusCode == 405 && HttpMethods.IsOptions(context.Request.Method)
+            && context.Response.ContentType is null && !string.IsNullOrEmpty(context.Response.Headers.Allow.ToString()))
+        {
+            FrameworkProblems.WriteOptionsResponse(context.Response);
+            return;
+        }
+
         if (!context.Response.HasStarted && IsEmptyFrameworkError(context.Response))
         {
             await ProblemDetailWriter.WriteAsync(context, BuildFrameworkProblem(context));
@@ -79,17 +87,17 @@ public sealed class ProblemDetailsMiddleware(
         return context.Response.StatusCode switch
         {
             405 => FrameworkProblems.MethodNotAllowed(request.Method, context.Response.Headers.Allow.ToString()),
-            415 => FrameworkProblems.UnsupportedMediaType(request.ContentType),
+            415 => FrameworkProblems.UnsupportedMediaType(request.ContentType, request.Method),
             _ => FrameworkProblems.NotFound(request.Path.Value ?? string.Empty),
         };
     }
 
-    // Spring Boot BasicErrorController (JSON): timestamp Jackson Date ISO biçimi, mesaj/iz YOK (server.error.include-* varsayılanı)
+    // Spring Boot BasicErrorController (JSON): timestamp ISO-8601 (ölçüldü: 2026-12-08T04:05:35.342Z), mesaj/iz YOK (server.error.include-* varsayılanı)
     private async Task WriteErrorBodyAsync(HttpContext context)
     {
         var body = new
         {
-            timestamp = timeProvider.GetUtcNow().UtcDateTime.ToString("yyyy'-'MM'-'dd'T'HH':'mm':'ss.fff'+00:00'", CultureInfo.InvariantCulture),
+            timestamp = timeProvider.GetUtcNow().UtcDateTime.ToString("yyyy'-'MM'-'dd'T'HH':'mm':'ss.fff'Z'", CultureInfo.InvariantCulture),
             status = 500,
             error = ReasonPhrases.GetReasonPhrase(500),
             path = context.Request.PathBase.Add(context.Request.Path).ToUriComponent(),

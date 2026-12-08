@@ -7,7 +7,8 @@ namespace FinSight.SharedKernel.Validation;
 
 // Bean Validation (@Valid) karşılığı. Çıktı: alan -> mesaj listesi.
 // Alan adı JSON adıdır (camelCase; [JsonPropertyName] varsa o) — Java'da FieldError.getField() de JSON/record adıdır.
-// Sıra: alanlar bildirim sırasında, bir alanın mesajları attribute sırasında (Java'da HashMap'ten dolayı belirsizdi; sabitledik).
+// Sıra: burada alanlar bildirim sırasında, bir alanın mesajları attribute sırasında. JSON'daki alan sırası ise Java HashMap sırasıdır:
+// ValidationProblem.CreateFromBeanValidation uygular (Java'da groupingBy HashMap'e toplar; çalışan uygulamadan ölçüldü).
 public static class ObjectValidator
 {
     private sealed record FieldInfo(string JsonName, PropertyInfo Property, FieldRuleAttribute[] Rules);

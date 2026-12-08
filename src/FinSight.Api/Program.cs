@@ -6,6 +6,7 @@ using FinSight.Modules.User;
 using FinSight.SharedKernel;
 using FinSight.SharedKernel.Configuration;
 using FinSight.SharedKernel.Persistence;
+using FinSight.SharedKernel.Web;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -30,7 +31,10 @@ var app = builder.Build();
 
 await app.Services.RunStartupDatabaseTasksAsync(settings.Database);
 
+app.UseFinSightPathFirewall();
+app.UseFinSightSecurityHeaders();
 app.UseFinSightProblemDetails();
+app.UseFinSightJsonRequestCharset();
 app.UseFinSightAuthentication();
 app.MapControllers();
 app.MapHealth();

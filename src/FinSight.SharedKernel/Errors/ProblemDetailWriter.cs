@@ -6,7 +6,7 @@ using FinSight.SharedKernel.Web;
 
 namespace FinSight.SharedKernel.Errors;
 
-// Spring ProblemDetail JSON biçimi. AddProblemDetails/traceId KULLANILMAZ: gövde Java ile birebir olmalı.
+// Spring 7 / Jackson 3 ProblemDetail JSON biçimi. AddProblemDetails/traceId KULLANILMAZ: gövde Java ile birebir olmalı.
 // Jackson @JsonInclude(NON_EMPTY): null, boş metin, boş koleksiyon/harita YAZILMAZ.
 public static class ProblemDetailWriter
 {
@@ -21,13 +21,6 @@ public static class ProblemDetailWriter
         {
             // Tekrarlı ad varsa (örn. iki Allow) birleştirmek yerine sonuncusu; başlıklar küçük küme
             response.Headers[name] = value;
-        }
-
-        // Spring: instance boşsa istek yolu (ham, kodlu hâliyle)
-        if (problem.Instance is null)
-        {
-            var path = context.Request.PathBase.Add(context.Request.Path).ToUriComponent();
-            problem.Instance = path.Length > 0 ? path : null;
         }
 
         await using var stream = new MemoryStream();
@@ -48,11 +41,16 @@ public static class ProblemDetailWriter
     {
         using var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Encoder = FinSightJson.Default.Encoder });
         writer.WriteStartObject();
-        WriteIfNotEmpty(writer, "type", problem.Type);
-        WriteIfNotEmpty(writer, "title", problem.Title ?? ReasonPhrases.GetReasonPhrase(problem.Status));
-        writer.WriteNumber("status", problem.Status);
+        // Java'nın GERÇEK çıktısı (çalışan uygulamadan ölçüldü): Jackson 3 özellikleri alfabetik yazar (detail, instance, status, title, type),
+        // "about:blank" türü ve Spring'in doldurmadığı instance YAZILMAZ; ek alanlar (errors, code...) sonda gelir.
         WriteIfNotEmpty(writer, "detail", problem.Detail);
         WriteIfNotEmpty(writer, "instance", problem.Instance);
+        writer.WriteNumber("status", problem.Status);
+        WriteIfNotEmpty(writer, "title", problem.Title ?? ReasonPhrases.GetReasonPhrase(problem.Status));
+        if (problem.Type != "about:blank")
+        {
+            WriteIfNotEmpty(writer, "type", problem.Type);
+        }
         foreach (var (name, value) in problem.Extensions)
         {
             if (IsEmpty(value))
