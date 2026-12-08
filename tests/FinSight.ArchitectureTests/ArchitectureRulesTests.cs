@@ -8,9 +8,8 @@ namespace FinSight.ArchitectureTests;
 
 // MİMARİ KURALLAR (OPUS-ARCH). User modülü dolu olduğundan katman kuralları (Entities/Dtos/Repositories/Controllers) GERÇEK tipleri denetler:
 // ArchUnitNET'te konu kümesi boşsa kural başarısız sayılır (sahte yeşil yok), bu yüzden `.WithoutRequiringPositiveResults()` kullanılmaz.
-// Auth modülünde Security, Dtos, Exceptions, Entities, Repositories, Services artık dolu (adım 4-5): kurallar bu tipleri GERÇEKTEN denetler.
-// Yalnız Controllers henüz boş (adım 7): kural o katmanda kod geldiğinde kendiliğinden uygulanır; `AuthModule_emptyLayersAreTracked...`
-// hangi Auth katmanının hâlâ boş olduğunu izler ve katman dolunca kırılıp listeden çıkarılmasını hatırlatır.
+// Auth modülünde Security, Dtos, Exceptions, Entities, Repositories, Services ve Controllers dolu (adım 4-7): TÜM katmanlar gerçek denetimde,
+// hiçbir kural boş konu kümesiyle sahte yeşil olmaz (`AuthModule_hasTypesInEveryLayer...` her katmanın dolu olduğunu ayrıca kanıtlar).
 public class ArchitectureRulesTests
 {
     // ---------- modül sınırları (konu kümesi bugün dolu: modül ModuleRegistration sınıfları) ----------
@@ -62,7 +61,7 @@ public class ArchitectureRulesTests
         Loaded.Types.Count(t => t.Namespace.FullName.StartsWith("FinSight.SharedKernel")).Should().BeGreaterThan(10);
     }
 
-    // ---------- katman kuralları (konu kümesi modül kodu gelince dolar) ----------
+    // ---------- katman kuralları ----------
 
     [Fact]
     public void Controllers_doNotTouchDbContextOrRepositories()
@@ -146,6 +145,27 @@ public class ArchitectureRulesTests
             .Check(Loaded);
     }
 
+    [Fact]
+    public void AuthControllers_areThePublicWebSurface_andSeeOnlyServiceInterfaces()
+    {
+        // Controller yalnız servis ARAYÜZLERİNİ görür (uygulama sınıfları internal ve Services ad alanında): iş mantığı controller'a sızmaz
+        Classes().That().ResideInNamespaceMatching(AuthControllersNs).And().AreNotNested()
+            .Should().BePublic().AndShould().HaveNameEndingWith("Controller")
+            .Check(Loaded);
+        Types().That().ResideInNamespaceMatching(AuthControllersNs)
+            .Should().NotDependOnAnyTypesThat().Are(Classes().That().ResideInNamespaceMatching(AuthServicesNs))
+            .Check(Loaded);
+    }
+
+    [Fact]
+    public void Controllers_doNotDependOnEntities()
+    {
+        // Entity dışarı sızmaz: controller yalnız DTO ile konuşur
+        Types().That().ResideInNamespaceMatching(ControllersNs)
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(EntitiesNs)
+            .Check(Loaded);
+    }
+
     // ---------- User dolu mu (kurallar sahte yeşil değil) + Auth takibi ----------
 
     [Fact]
@@ -165,7 +185,7 @@ public class ArchitectureRulesTests
     }
 
     [Fact]
-    public void AuthModule_hasTypesInTheLayersImplementedSoFar_soTheRulesCheckRealTypes()
+    public void AuthModule_hasTypesInEveryLayer_soTheRulesCheckRealTypes()
     {
         var counts = new Dictionary<string, int>
         {
@@ -175,23 +195,10 @@ public class ArchitectureRulesTests
             ["Entities"] = Count(AuthEntitiesNs),
             ["Repositories"] = Count(AuthRepositoriesNs),
             ["Services"] = Count(AuthServicesNs),
-        };
-
-        counts.Values.Should().AllSatisfy(c => c.Should().BeGreaterThan(0));
-    }
-
-    [Fact]
-    public void AuthModule_emptyLayersAreTrackedUntilTheirCodeArrives()
-    {
-        // Auth'un henüz boş katmanı: Controllers (adım 7). Katman dolduğu anda bu test kırılır: o katmanı buradan çıkarıp
-        // yukarıdaki "hasTypes" testine taşı (katman kuralları zaten Auth'a da uygulanıyor).
-        var counts = new Dictionary<string, int>
-        {
             ["Controllers"] = Count(AuthControllersNs),
         };
 
-        counts.Values.Should().AllSatisfy(c => c.Should().Be(0,
-            "bu Auth katmanı artık dolu: takip listesinden çıkarılıp AuthModule_hasTypes... testine taşınmalı"));
+        counts.Values.Should().AllSatisfy(c => c.Should().BeGreaterThan(0));
     }
 
     private static int Count(string pattern)
