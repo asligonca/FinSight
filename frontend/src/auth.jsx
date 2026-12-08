@@ -3,6 +3,7 @@ import { api, ApiError } from './api.js'
 import { SESSION_EXPIRED } from './errors.js'
 
 const KEY = 'finsight.session'
+const REFRESH_LEAD_MS = 15_000
 const AuthContext = createContext(null)
 
 function loadSession() {
@@ -14,8 +15,8 @@ function loadSession() {
   return null
 }
 
-// Backend kısa ömürlü access token verir ve arayüz yenileme çağırmaz; token bitince oturum biter.
-// sessionStorage oturumu sekme başına tutar. Profil (üst menüdeki ad için) burada tek yerde çekilir.
+// Backend kısa ömürlü access token (5 dk) ve httpOnly cookie'de yenileme token'ı verir. Süre dolmadan sessizce yenilenir;
+// yenileme olmazsa oturum biter. Çıkış sunucudaki oturumu da kapatır. sessionStorage oturumu sekme başına tutar. Profil (üst menüdeki ad için) burada tek yerde çekilir.
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(loadSession)
   const [notice, setNotice] = useState('')
@@ -25,6 +26,8 @@ export function AuthProvider({ children }) {
   const token = session?.token ?? null
 
   const logout = useCallback((message = '') => {
+    // Sunucudaki oturum ailesini ve cookie'yi kapat (yanıt beklenmez; ağ hatasında istemci yine de çıkar)
+    api.logout().catch(() => {})
     sessionStorage.removeItem(KEY)
     setSession(null)
     setProfile(null)
@@ -32,13 +35,29 @@ export function AuthProvider({ children }) {
     setNotice(message)
   }, [])
 
+  const start = useCallback((res) => {
+    const next = { token: res.accessToken, expiresAt: Date.now() + res.expiresIn * 1000, ttlMs: res.expiresIn * 1000 }
+    sessionStorage.setItem(KEY, JSON.stringify(next))
+    setNotice('')
+    setSession(next)
+  }, [])
+
+  // Süre dolmadan 15 sn önce yenile; başarısızsa (cookie yok/geçersiz) oturumu bitir
   useEffect(() => {
     clearTimeout(timer.current)
     if (!session) return
-    const ms = session.expiresAt - Date.now()
-    timer.current = setTimeout(() => logout(SESSION_EXPIRED), Math.max(ms, 0))
+    const ms = session.expiresAt - Date.now() - REFRESH_LEAD_MS
+    timer.current = setTimeout(async () => {
+      try {
+        start(await api.refresh())
+      } catch (err) {
+        // Ağ hatasında (status 0) token bitene kadar bekle; asıl geçersizlik 401'dir
+        if (err instanceof ApiError && err.status === 0 && session.expiresAt > Date.now()) return
+        logout(SESSION_EXPIRED)
+      }
+    }, Math.max(ms, 0))
     return () => clearTimeout(timer.current)
-  }, [session, logout])
+  }, [session, logout, start])
 
   const loadProfile = useCallback(async () => {
     if (!token) return null
@@ -55,14 +74,6 @@ export function AuthProvider({ children }) {
   }, [token, logout])
 
   useEffect(() => { loadProfile() }, [loadProfile])
-
-  const start = useCallback((res) => {
-    const next = { token: res.accessToken, expiresAt: Date.now() + res.expiresIn * 1000, ttlMs: res.expiresIn * 1000 }
-    sessionStorage.setItem(KEY, JSON.stringify(next))
-    setNotice('')
-    setProfile(null)
-    setSession(next)
-  }, [])
 
   const login = useCallback(async (email, password) => start(await api.login({ email, password })), [start])
   const loginWithGoogle = useCallback(async (idToken) => start(await api.google({ idToken })), [start])

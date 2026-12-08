@@ -12,8 +12,10 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, { method = 'GET', body, token } = {}) {
+async function request(path, { method = 'GET', body, token, csrf } = {}) {
   const headers = {}
+  // Refresh/logout cookie ile çalışır; özel başlık cross-site formla gönderilemez (CSRF savunması, backend zorunlu kılar)
+  if (csrf) headers['X-Requested-With'] = 'fetch'
   if (body) headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = `Bearer ${token}`
 
@@ -39,5 +41,7 @@ export const api = {
   login: (payload) => request('/api/auth/login', { method: 'POST', body: payload }),
   me: (token) => request('/api/users/me', { token }),
   google: (payload) => request('/api/auth/google', { method: 'POST', body: payload }),
+  refresh: () => request('/api/auth/refresh', { method: 'POST', csrf: true }),
+  logout: () => request('/api/auth/logout', { method: 'POST', csrf: true }),
   resendVerification: (token) => request('/api/auth/resend-verification', { method: 'POST', token }),
 }

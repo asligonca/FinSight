@@ -32,8 +32,8 @@ function SessionCard({ expiresAt, ttlMs, onLogout }) {
           <circle cx="32" cy="32" r="26" fill="none" stroke="#2f5bff" strokeWidth="6" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - Math.min(1, left / total))} transform="rotate(-90 32 32)" />
         </svg>
         <div>
-          <p className="session-left">{minutes} dk kaldı</p>
-          <p className="muted">Güvenliğin için her oturum {Math.round(total / 60000)} dakika sürer. Bittiğinde tekrar giriş yapman yeterli.</p>
+          <p className="session-left">Oturum açık</p>
+          <p className="muted">Güvenliğin için oturum anahtarın her {Math.round(total / 60000)} dakikada bir sessizce yenilenir (sonraki yenileme ~{minutes} dk). Çıkış yapınca oturum sunucuda da kapanır.</p>
         </div>
       </div>
       <button type="button" className="btn btn-line btn-block" onClick={onLogout}><Icon name="logout" />Çıkış yap</button>

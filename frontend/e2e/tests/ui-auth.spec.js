@@ -246,3 +246,41 @@ test('mobil genişlikte menü hamburgerle açılır', async ({ page }) => {
   await menu.getByRole('link', { name: 'Giriş yap' }).click()
   await expect(page).toHaveURL(/\/login$/)
 })
+
+test('çıkış yap: sunucudaki oturum da kapanır, eski refresh cookie artık işe yaramaz', async ({ page, request, context }) => {
+  const email = uniqueEmail('logout')
+  await registerViaApi(request, { firstName: 'Ada', lastName: 'Lovelace', email, password: PASSWORD })
+  await page.goto('/login')
+  await loginViaUi(page, email)
+  await expect(page).toHaveURL(/\/account/)
+
+  const before = (await context.cookies()).find((c) => c.name === 'refresh_token')
+  expect(before?.value).toBeTruthy()
+
+  const logoutCall = page.waitForResponse((r) => r.url().endsWith('/api/auth/logout') && r.request().method() === 'POST')
+  await page.getByRole('button', { name: 'Çıkış yap' }).first().click()
+  expect((await logoutCall).status()).toBe(204)
+  await expect(page.getByRole('link', { name: 'Giriş yap' }).first()).toBeVisible()
+  expect((await context.cookies()).find((c) => c.name === 'refresh_token')).toBeUndefined()
+
+  // Çalınmış/eski cookie ile yenileme denemesi reddedilir (oturum ailesi sunucuda iptal edildi)
+  const stale = await request.post('/api/auth/refresh', { headers: { Cookie: `refresh_token=${before.value}`, 'X-Requested-With': 'e2e' } })
+  expect(stale.status()).toBe(401)
+  expect((await stale.json()).code).toBe('REFRESH_TOKEN_INVALID')
+})
+
+test('access token süresi dolmadan sessizce yenilenir ve oturum açık kalır', async ({ page, request }) => {
+  const email = uniqueEmail('silent')
+  await registerViaApi(request, { firstName: 'Ada', lastName: 'Lovelace', email, password: PASSWORD })
+  await page.clock.install()
+  await page.goto('/login')
+  await loginViaUi(page, email)
+  await expect(page).toHaveURL(/\/account/)
+
+  const refreshed = page.waitForResponse((r) => r.url().endsWith('/api/auth/refresh') && r.request().method() === 'POST')
+  await page.clock.fastForward('04:50') // 5 dk'lık token'ın bitmesine 10 sn kala yenileme zamanı gelir
+  expect((await refreshed).status()).toBe(200)
+
+  await expect(page.getByRole('heading', { name: /Merhaba/ })).toBeVisible()
+  await expect(page.getByText('Oturumun sona erdi')).toHaveCount(0)
+})
