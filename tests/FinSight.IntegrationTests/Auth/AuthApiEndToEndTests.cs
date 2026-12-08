@@ -589,6 +589,45 @@ public class AuthApiEndToEndTests(PostgresTemplateFixture fixture)
     }
 
     [Fact]
+    public async Task Google_preHijackThenDeleteAccount_victimStillGetsInWithGoogle_andTheAttackerIsLockedOut()
+    {
+        // Opus bulgusu 7: saldırgan kurbanın e-postasıyla kayıt olur, giriş yapar ve hesabı SİLMEYE ALIR; amaç kurbanın Google ile girişini
+        // 403 ACCOUNT_PENDING_DELETION'a düşürmek. Hesap doğrulanmamış olduğundan Google girişi devralır ve silinme isteği kalkar.
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var app = AuthApp.Create(db);
+        var (id, email) = await app.RegisterAsync();
+        var attacker = await app.LoginAsync(email);
+        var delete = await app.PostAsync("/api/auth/delete-account", new { currentPassword = AuthApp.Password }, bearer: attacker.AccessToken);
+        delete.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await db.ScalarAsync<DateTimeOffset?>("SELECT deleted_at FROM users WHERE id = @id", ("id", id))).Should().NotBeNull();
+
+        var victim = await app.GoogleLoginAsync(app.GoogleToken("g-sub-victim", email));
+
+        (await app.MeAsync(victim.AccessToken)).GetProperty("id").GetInt64().Should().Be(id);
+        (await db.ScalarAsync<DateTimeOffset?>("SELECT deleted_at FROM users WHERE id = @id", ("id", id))).Should().BeNull();
+        // saldırganın şifresi ve oturumu gitti
+        (await app.PostAsync("/api/auth/login", new { email, password = AuthApp.Password })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await app.RefreshAsync(attacker.RefreshToken)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await ProvidersJsonAsync(app, victim.AccessToken)).Should().Be("{\"providers\":[\"GOOGLE\"]}");
+    }
+
+    [Fact]
+    public async Task Google_verifiedAccountPendingDeletion_stays403AccountPendingDeletion()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var app = AuthApp.Create(db);
+        var (_, email) = await app.RegisterVerifiedAsync();
+        var session = await app.LoginAsync(email);
+        (await app.PostAsync("/api/auth/delete-account", new { currentPassword = AuthApp.Password }, bearer: session.AccessToken))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var response = await app.PostAsync("/api/auth/google", new { idToken = app.GoogleToken("g-sub-owner", email) });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await AuthApp.JsonAsync(response)).GetProperty("code").GetString().Should().Be("ACCOUNT_PENDING_DELETION");
+    }
+
+    [Fact]
     public async Task Google_invalidTokens_return401WithCode()
     {
         await using var db = await fixture.CreateDatabaseAsync();

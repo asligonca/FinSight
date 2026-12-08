@@ -29,22 +29,26 @@ internal sealed class RefreshTokenService(
 
     // Eski token tüketilir, aynı ailede yenisi çıkar. null = geçersiz (sebep dışarı sızmaz).
     // DİKKAT: reuse tespitinde exception FIRLATILMAZ: exception transaction'ı geri alır, aile iptali kaybolurdu
-    public Task<RotatedSession?> RotateAsync(string? rawToken, CancellationToken cancellationToken = default)
+    public Task<RotationResult> RotateAsync(string? rawToken, CancellationToken cancellationToken = default)
     {
         if (rawToken is null || JavaString.IsBlank(rawToken))
         {
-            return Task.FromResult<RotatedSession?>(null);
+            return Task.FromResult(RotationResult.Invalid);
         }
 
-        return unitOfWork.ExecuteAsync<RotatedSession?>(async ct =>
+        return unitOfWork.ExecuteAsync(async ct =>
         {
             var now = timeProvider.GetUtcNow();
 
             var token = await repository.FindByTokenHashAsync(tokenGenerator.Hash(rawToken), ct);
             if (token is null)
             {
-                return null;
+                return RotationResult.Invalid;
             }
+
+            // Kullanıcı kilidi: revoke-all/logout ile yarışta yeni token iptalden kaçmasın. Okuma kilitten ÖNCE yapıldı (userId'yi
+            // bilmek için); bayat okuma güvenli, çünkü MarkUsedIfUnusedAsync kilit alındıktan sonra revoked_at/used_at'i taze görür
+            await repository.LockUserAsync(token.UserId, ct);
 
             // Kullanılmış token TEKRAR geldi: biri kopyalamış olabilir. Tüm aile iptal, kullanıcı yeniden giriş yapar
             if (token.IsUsed)
@@ -52,11 +56,11 @@ internal sealed class RefreshTokenService(
                 await repository.RevokeFamilyAsync(token.FamilyId, now, ct);
                 logger.LogWarning("Refresh token yeniden kullanıldı, aile iptal edildi: userId={UserId}, familyId={FamilyId}",
                     token.UserId, token.FamilyId);
-                return null;
+                return RotationResult.Invalid;
             }
             if (!token.IsActive(now))
             {
-                return null;
+                return RotationResult.Invalid;
             }
 
             // Kullanıcı artık yoksa ya da silinme bekliyorsa oturum devam etmez
@@ -65,7 +69,7 @@ internal sealed class RefreshTokenService(
             if (status is null || pendingDeletion)
             {
                 await repository.RevokeFamilyAsync(token.FamilyId, now, ct);
-                return null;
+                return RotationResult.Invalid;
             }
 
             // Java hatası #3: Java'da "oku -> kontrol et -> işaretle" ayrı adımlardı; aynı token'la iki eşzamanlı istek ikisi de
@@ -73,13 +77,13 @@ internal sealed class RefreshTokenService(
             // Kaybeden boş döner ve AİLE İPTAL EDİLMEZ: bu çalıntı değil, aynı istemcinin çift isteği (iki sekme) olabilir
             if (await repository.MarkUsedIfUnusedAsync(token.Id, now, ct) == 0)
             {
-                return null;
+                return RotationResult.LostRace;
             }
             // Bellekteki nesne de aynı durumda olsun (kalıcı yazım yukarıdaki UPDATE ile yapıldı; entity izlenmediği için ikinci yazım yok)
             token.MarkUsed(now);
 
             var next = Issue(token.UserId, token.FamilyId, now, token.FamilyExpiresAt);
-            return new RotatedSession(token.UserId, status.Verified, next);
+            return RotationResult.Rotated(new RotatedSession(token.UserId, status.Verified, next));
         }, cancellationToken);
     }
 
@@ -96,6 +100,7 @@ internal sealed class RefreshTokenService(
             var token = await repository.FindByTokenHashAsync(tokenGenerator.Hash(rawToken), ct);
             if (token is not null)
             {
+                await repository.LockUserAsync(token.UserId, ct);
                 await repository.RevokeFamilyAsync(token.FamilyId, timeProvider.GetUtcNow(), ct);
             }
         }, cancellationToken);
@@ -104,7 +109,11 @@ internal sealed class RefreshTokenService(
     // Şifre değişti / hesap silme istendi / "tüm cihazlardan çık"
     public Task RevokeAllForUserAsync(long userId, CancellationToken cancellationToken = default)
         => unitOfWork.ExecuteAsync(
-            async ct => await repository.RevokeAllForUserAsync(userId, timeProvider.GetUtcNow(), ct), cancellationToken);
+            async ct =>
+            {
+                await repository.LockUserAsync(userId, ct);
+                await repository.RevokeAllForUserAsync(userId, timeProvider.GetUtcNow(), ct);
+            }, cancellationToken);
 
     public Task<int> PurgeExpiredAsync(CancellationToken cancellationToken = default)
         => unitOfWork.ExecuteAsync(ct => repository.DeleteExpiredAsync(timeProvider.GetUtcNow(), ct), cancellationToken);

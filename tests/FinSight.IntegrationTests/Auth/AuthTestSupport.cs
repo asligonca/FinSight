@@ -1,4 +1,5 @@
 using FinSight.IntegrationTests.Support;
+using FinSight.Modules.Auth.Dtos;
 using FinSight.IntegrationTests.Users;
 using FinSight.Modules.Auth.Repositories;
 using FinSight.Modules.Auth.Security;
@@ -55,6 +56,11 @@ public static class AuthTestSupport
 
             configure?.Invoke(services);
         });
+
+    // Eski "oturum ya da null" okunuşu: Invalid ve LostRace ayrımına bakmayan testler için
+    public static async Task<RotatedSession?> SessionAsync(this Task<RotationResult> result) => (await result).Session;
+
+    public static async Task<AuthSession?> SessionAsync(this Task<RefreshResult> result) => (await result).Session;
 
     public static async Task<T> WithScopeAsync<T>(TestHarness harness, Func<IServiceProvider, Task<T>> action)
     {

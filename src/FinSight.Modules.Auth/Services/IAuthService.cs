@@ -13,8 +13,8 @@ public interface IAuthService
     // Doğrulanmamış kullanıcı da giriş yapar (resend-verification Bearer ister); kısıt token'daki claim ile uygulanır
     Task<AuthSession> IssueSessionAsync(long userId, CancellationToken cancellationToken = default);
 
-    // Cookie'deki refresh token ile yeni access token + yeni refresh token (rotation). null = geçersiz
-    Task<AuthSession?> RefreshAsync(string? rawRefreshToken, CancellationToken cancellationToken = default);
+    // Cookie'deki refresh token ile yeni access token + yeni refresh token (rotation). Invalid = geçersiz, LostRace = eşzamanlı istek kazandı
+    Task<RefreshResult> RefreshAsync(string? rawRefreshToken, CancellationToken cancellationToken = default);
 
     // Bu cihazdan çıkış. Token geçersizse de sorun değil (idempotent)
     Task LogoutAsync(string? rawRefreshToken, CancellationToken cancellationToken = default);

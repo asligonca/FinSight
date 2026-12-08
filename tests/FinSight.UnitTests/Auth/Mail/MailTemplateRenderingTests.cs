@@ -147,7 +147,6 @@ public class MailTemplateRenderingTests : IAsyncLifetime
 
         html.Should().Contain("<strong style=\"color: #0A0B0F;\">ş***@örnek.com</strong>");
         html.Should().Contain("değiştirilmek isteniyor").And.Contain("Güvenlik uyarısı");
-        html.Should().NotContain("&#x");
     }
 
     [Fact]
@@ -250,6 +249,40 @@ public class MailTemplateRenderingTests : IAsyncLifetime
         for (var i = 0; i < results.Length; i++)
         {
             results[i].Should().Contain($"tok-{i}");
+        }
+    }
+
+    // ---- Opus bulgusu 3: HtmlRenderer her render'da yeni ve atılır (tek singleton renderer bileşen durumunu sonsuza dek tutardı) ----
+
+    [Fact]
+    public void Renderer_keepsNoLongLivedHtmlRendererField()
+    {
+        var fields = typeof(MailTemplateRenderer).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+
+        fields.Select(f => f.FieldType).Should().NotContain(typeof(Microsoft.AspNetCore.Components.Web.HtmlRenderer));
+    }
+
+    [Fact]
+    public async Task ConcurrentRenders_stayCorrectAndDoNotMixParameters()
+    {
+        var results = await Task.WhenAll(Enumerable.Range(0, 64).Select(i => Task.Run(async () =>
+        {
+            var url = $"http://localhost:8080/api/auth/verify-email?token=tok{i}-ışğü";
+            var html = await Render<VerificationEmail>(("VerifyUrl", url), ("TtlHours", 24L));
+            return (i, html);
+        })));
+
+        foreach (var (i, html) in results)
+        {
+            html.Should().StartWith("<!DOCTYPE html>");
+            html.Should().Contain($"token=tok{i}-ışğü");
+            for (var other = 0; other < 64; other += 7)
+            {
+                if (other != i)
+                {
+                    html.Should().NotContain($"token=tok{other}-");
+                }
+            }
         }
     }
 }

@@ -1,3 +1,4 @@
+using FinSight.Modules.Auth.Dtos;
 using FinSight.Modules.Auth.Entities;
 using FinSight.Modules.Auth.Repositories;
 using FinSight.Modules.User.Dtos;
@@ -59,6 +60,8 @@ internal sealed class BarrierRefreshTokenRepository(IRefreshTokenRepository inne
     }
 
     public void Add(RefreshToken token) => inner.Add(token);
+
+    public Task LockUserAsync(long userId, CancellationToken cancellationToken) => inner.LockUserAsync(userId, cancellationToken);
 
     public Task<int> MarkUsedIfUnusedAsync(long id, DateTimeOffset now, CancellationToken cancellationToken) => inner.MarkUsedIfUnusedAsync(id, now, cancellationToken);
 
@@ -140,4 +143,47 @@ internal sealed class RacingUserService(IUserService inner, Func<Task> afterConf
 
     public Task<int> PurgeDeletedBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken = default)
         => inner.PurgeDeletedBeforeAsync(cutoff, cancellationToken);
+}
+
+// İlk `participants` çağrıyı bariyerde bekletir; sonraki (yeniden deneme) çağrılar beklemeden geçer
+public sealed class BarrierGate(int participants)
+{
+    private readonly AsyncBarrier _barrier = new(participants);
+    private int _calls;
+
+    public Task PassAsync() => Interlocked.Increment(ref _calls) <= participants ? _barrier.SignalAndWaitAsync() : Task.CompletedTask;
+}
+
+// Yarışı deterministik kurar: iki istek de "kayıt yok" okuyup birlikte yazmaya geçer.
+// waitOnGoogleLookup: Google sub araması sonrası bekle (ilk Google girişi); waitOnLocalLookup: LOCAL kimlik araması sonrası bekle (şifre belirleme)
+internal sealed class BarrierUserIdentityRepository(
+    IUserIdentityRepository inner, BarrierGate gate, bool waitOnGoogleLookup = false, bool waitOnLocalLookup = false) : IUserIdentityRepository
+{
+    public async Task<UserIdentity?> FindByUserIdAndProviderAsync(long userId, AuthProvider provider, CancellationToken cancellationToken)
+    {
+        var identity = await inner.FindByUserIdAndProviderAsync(userId, provider, cancellationToken);
+        if (waitOnLocalLookup && provider == AuthProvider.LOCAL)
+        {
+            await gate.PassAsync();
+        }
+        return identity;
+    }
+
+    public async Task<UserIdentity?> FindByProviderAndProviderUserIdAsync(AuthProvider provider, string providerUserId, CancellationToken cancellationToken)
+    {
+        var identity = await inner.FindByProviderAndProviderUserIdAsync(provider, providerUserId, cancellationToken);
+        if (waitOnGoogleLookup)
+        {
+            await gate.PassAsync();
+        }
+        return identity;
+    }
+
+    public Task<IReadOnlyList<UserIdentity>> FindAllByUserIdAsync(long userId, CancellationToken cancellationToken)
+        => inner.FindAllByUserIdAsync(userId, cancellationToken);
+
+    public void Add(UserIdentity identity) => inner.Add(identity);
+
+    public Task<int> DeleteByUserIdAndProviderAsync(long userId, AuthProvider provider, CancellationToken cancellationToken)
+        => inner.DeleteByUserIdAndProviderAsync(userId, provider, cancellationToken);
 }

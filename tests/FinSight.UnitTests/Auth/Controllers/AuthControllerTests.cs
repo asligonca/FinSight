@@ -335,7 +335,7 @@ public class AuthControllerTests
     [Fact]
     public async Task Refresh_validCookie_returnsNewAccessTokenAndRotatedCookie()
     {
-        _h.AuthService.RefreshAsync("old-refresh", Arg.Any<CancellationToken>()).Returns(Session("new-access", "new-refresh"));
+        _h.AuthService.RefreshAsync("old-refresh", Arg.Any<CancellationToken>()).Returns(RefreshResult.Rotated(Session("new-access", "new-refresh")));
         await using var app = await _h.StartAsync();
 
         var response = await app.Client.SendAsync(Post(app, "/api/auth/refresh", cookie: "refresh_token=old-refresh", requestedWith: "FinSight"));
@@ -348,7 +348,7 @@ public class AuthControllerTests
     [Fact]
     public async Task Refresh_invalidToken_returns401ClearsCookieAndGivesCode()
     {
-        _h.AuthService.RefreshAsync("bad", Arg.Any<CancellationToken>()).Returns((AuthSession?)null);
+        _h.AuthService.RefreshAsync("bad", Arg.Any<CancellationToken>()).Returns(RefreshResult.Invalid);
         await using var app = await _h.StartAsync();
 
         var response = await app.Client.SendAsync(Post(app, "/api/auth/refresh", cookie: "refresh_token=bad", requestedWith: "FinSight"));
@@ -364,9 +364,27 @@ public class AuthControllerTests
     }
 
     [Fact]
+    public async Task Refresh_lostTheRace_returnsTheSame401BodyButDoesNotTouchTheCookie()
+    {
+        // Opus bulgusu 9: kaybeden istek geçerli bir istemcidir; cookie'yi silmek kazananın yeni cookie'sini ezerdi
+        _h.AuthService.RefreshAsync("dup", Arg.Any<CancellationToken>()).Returns(RefreshResult.LostRace);
+        await using var app = await _h.StartAsync();
+
+        var response = await app.Client.SendAsync(Post(app, "/api/auth/refresh", cookie: "refresh_token=dup", requestedWith: "FinSight"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+        (await response.Content.ReadAsStringAsync()).Should().Be(
+            "{\"detail\":\"Refresh token is missing, invalid or expired\",\"status\":401,\"title\":\"Unauthorized\","
+            + "\"code\":\"REFRESH_TOKEN_INVALID\"}");
+        response.Headers.Contains("Set-Cookie").Should().BeFalse();
+        response.Headers.Contains("WWW-Authenticate").Should().BeFalse();
+    }
+
+    [Fact]
     public async Task Refresh_noCookie_returns401()
     {
-        _h.AuthService.RefreshAsync(null, Arg.Any<CancellationToken>()).Returns((AuthSession?)null);
+        _h.AuthService.RefreshAsync(null, Arg.Any<CancellationToken>()).Returns(RefreshResult.Invalid);
         await using var app = await _h.StartAsync();
 
         var response = await app.Client.SendAsync(Post(app, "/api/auth/refresh", requestedWith: "FinSight"));
@@ -724,7 +742,7 @@ public class AuthControllerTests
     public async Task Refresh_emptyCookieValue_isTreatedAsNoToken()
     {
         // ASP.NET boş değerli cookie'yi hiç sunmaz (Spring "" verirdi); servis ikisini de aynı (geçersiz) sayar
-        _h.AuthService.RefreshAsync(Arg.Is<string?>(t => string.IsNullOrEmpty(t)), Arg.Any<CancellationToken>()).Returns((AuthSession?)null);
+        _h.AuthService.RefreshAsync(Arg.Is<string?>(t => string.IsNullOrEmpty(t)), Arg.Any<CancellationToken>()).Returns(RefreshResult.Invalid);
         await using var app = await _h.StartAsync();
 
         var response = await app.Client.SendAsync(Post(app, "/api/auth/refresh", cookie: "refresh_token=", requestedWith: "FinSight"));
@@ -736,7 +754,7 @@ public class AuthControllerTests
     [Fact]
     public async Task Refresh_otherCookiesAreIgnored()
     {
-        _h.AuthService.RefreshAsync(null, Arg.Any<CancellationToken>()).Returns((AuthSession?)null);
+        _h.AuthService.RefreshAsync(null, Arg.Any<CancellationToken>()).Returns(RefreshResult.Invalid);
         await using var app = await _h.StartAsync();
 
         var response = await app.Client.SendAsync(Post(app, "/api/auth/refresh", cookie: "other=1; refresh_tokens=x", requestedWith: "FinSight"));

@@ -6,10 +6,23 @@ namespace FinSight.Modules.Auth.Repositories;
 
 internal sealed class RefreshTokenRepository(FinSightDbContext db) : IRefreshTokenRepository
 {
+    // pg_advisory_xact_lock(ns, userId) için ad alanı. EmailVerification kilidi tek argümanlı (bigint) biçimdedir; iki argümanlı
+    // biçim ayrı anahtar uzayıdır, yani birbirleriyle çakışmaz. 0x52544B4E = "RTKN"
+    internal const int LockNamespace = 0x52544B4E;
+
     private DbSet<RefreshToken> Tokens => db.Set<RefreshToken>();
 
     public Task<RefreshToken?> FindByTokenHashAsync(string tokenHash, CancellationToken cancellationToken)
         => Tokens.AsNoTracking().FirstOrDefaultAsync(t => t.TokenHash == tokenHash, cancellationToken);
+
+    // Kullanıcı başına transaction kapsamlı kilit: rotate ile revoke-all/logout SIRAYA girer. Yoksa rotate yeni token'ı eklerken
+    // revoke-all onu göremez, iptalden kaçan aktif token kalırdı. userId bigint; iki argümanlı biçim int ister, üst/alt 32 bit
+    // katlanır (çakışma yalnız gereksiz bir sıralama demektir, doğruluğu bozmaz)
+    public async Task LockUserAsync(long userId, CancellationToken cancellationToken)
+    {
+        var key = unchecked((int)(userId ^ (userId >> 32)));
+        _ = await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({LockNamespace}, {key})", cancellationToken);
+    }
 
     public void Add(RefreshToken token) => Tokens.Add(token);
 

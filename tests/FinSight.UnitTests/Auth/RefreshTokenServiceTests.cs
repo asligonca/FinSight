@@ -91,7 +91,7 @@ public class RefreshTokenServiceTests
         GivenGeneratedToken();
         GivenUser(verified: true);
 
-        var result = await _service.RotateAsync("old-raw");
+        var result = (await _service.RotateAsync("old-raw")).Session;
 
         old.IsUsed.Should().BeTrue();
         result.Should().NotBeNull();
@@ -114,7 +114,7 @@ public class RefreshTokenServiceTests
         GivenGeneratedToken();
         GivenUser(verified: false);
 
-        var result = await _service.RotateAsync("old-raw");
+        var result = (await _service.RotateAsync("old-raw")).Session;
 
         result!.RefreshToken.ExpiresAt.Should().Be(familyLimit);
         result.EmailVerified.Should().BeFalse();
@@ -123,8 +123,8 @@ public class RefreshTokenServiceTests
     [Fact]
     public async Task Rotate_blankOrNullToken_returnsNullWithoutTouchingDb()
     {
-        (await _service.RotateAsync(null)).Should().BeNull();
-        (await _service.RotateAsync("  ")).Should().BeNull();
+        (await _service.RotateAsync(null)).Should().Be(RotationResult.Invalid);
+        (await _service.RotateAsync("  ")).Should().Be(RotationResult.Invalid);
 
         await _repository.DidNotReceiveWithAnyArgs().FindByTokenHashAsync(default!, default);
     }
@@ -135,7 +135,7 @@ public class RefreshTokenServiceTests
         _generator.Hash("old-raw").Returns("hash-old");
         _repository.FindByTokenHashAsync("hash-old", Arg.Any<CancellationToken>()).Returns((RefreshToken?)null);
 
-        (await _service.RotateAsync("old-raw")).Should().BeNull();
+        (await _service.RotateAsync("old-raw")).Should().Be(RotationResult.Invalid);
         _repository.DidNotReceiveWithAnyArgs().Add(default!);
     }
 
@@ -148,7 +148,7 @@ public class RefreshTokenServiceTests
 
         var result = await _service.RotateAsync("old-raw");
 
-        result.Should().BeNull();
+        result.Should().Be(RotationResult.Invalid);   // yarış kaybı DEĞİL: gerçek yeniden kullanım, istemci cookie'si temizlenmeli
         await _repository.Received(1).RevokeFamilyAsync(Family, Now, Arg.Any<CancellationToken>());
         _repository.DidNotReceiveWithAnyArgs().Add(default!);
     }
@@ -158,7 +158,7 @@ public class RefreshTokenServiceTests
     {
         StoredToken(Now.AddSeconds(-1), Now.AddDays(10));
 
-        (await _service.RotateAsync("old-raw")).Should().BeNull();
+        (await _service.RotateAsync("old-raw")).Should().Be(RotationResult.Invalid);
         _repository.DidNotReceiveWithAnyArgs().Add(default!);
     }
 
@@ -167,7 +167,7 @@ public class RefreshTokenServiceTests
     {
         StoredToken(Now.AddDays(5), Now.AddSeconds(-1));
 
-        (await _service.RotateAsync("old-raw")).Should().BeNull();
+        (await _service.RotateAsync("old-raw")).Should().Be(RotationResult.Invalid);
     }
 
     [Fact]
@@ -176,7 +176,7 @@ public class RefreshTokenServiceTests
         var old = ActiveToken();
         typeof(RefreshToken).GetProperty(nameof(RefreshToken.RevokedAt))!.SetValue(old, Now.AddSeconds(-5));
 
-        (await _service.RotateAsync("old-raw")).Should().BeNull();
+        (await _service.RotateAsync("old-raw")).Should().Be(RotationResult.Invalid);
         _repository.DidNotReceiveWithAnyArgs().Add(default!);
     }
 
@@ -186,7 +186,7 @@ public class RefreshTokenServiceTests
         ActiveToken();
         GivenUser(verified: true, deletionRequestedAt: Now.AddSeconds(-60));
 
-        (await _service.RotateAsync("old-raw")).Should().BeNull();
+        (await _service.RotateAsync("old-raw")).Should().Be(RotationResult.Invalid);
         await _repository.Received(1).RevokeFamilyAsync(Family, Now, Arg.Any<CancellationToken>());
         _repository.DidNotReceiveWithAnyArgs().Add(default!);
     }
@@ -197,21 +197,21 @@ public class RefreshTokenServiceTests
         ActiveToken();
         _userService.FindEmailStatusAsync(UserId, Arg.Any<CancellationToken>()).Returns((EmailStatus?)null);
 
-        (await _service.RotateAsync("old-raw")).Should().BeNull();
+        (await _service.RotateAsync("old-raw")).Should().Be(RotationResult.Invalid);
         await _repository.Received(1).RevokeFamilyAsync(Family, Now, Arg.Any<CancellationToken>());
     }
 
     // ---------- C# ek: Java hatası #3 (refresh yarışı) ----------
 
     [Fact]
-    public async Task Rotate_lostTheAtomicUpdateRace_returnsNullWithoutRevokingFamilyOrIssuing()
+    public async Task Rotate_lostTheAtomicUpdateRace_returnsLostRaceWithoutRevokingFamilyOrIssuing()
     {
         ActiveToken();
         GivenGeneratedToken();
         GivenUser(verified: true);
         _repository.MarkUsedIfUnusedAsync(Arg.Any<long>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns(0);
 
-        (await _service.RotateAsync("old-raw")).Should().BeNull();
+        (await _service.RotateAsync("old-raw")).Should().Be(RotationResult.LostRace);
 
         // çift istek çalıntı sayılmaz: aile iptal edilmez, yeni token çıkmaz
         await _repository.DidNotReceiveWithAnyArgs().RevokeFamilyAsync(default, default, default);

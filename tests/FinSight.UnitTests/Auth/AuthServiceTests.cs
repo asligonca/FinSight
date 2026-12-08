@@ -415,21 +415,30 @@ public class AuthServiceTests
     public async Task Refresh_validToken_issuesAccessTokenWithFreshVerifiedClaim()
     {
         var next = new IssuedRefreshToken("next-refresh", FixedNow.AddDays(14));
-        _refreshTokens.RotateAsync("old-refresh", Arg.Any<CancellationToken>()).Returns(new RotatedSession(UserId, true, next));
+        _refreshTokens.RotateAsync("old-refresh", Arg.Any<CancellationToken>()).Returns(RotationResult.Rotated(new RotatedSession(UserId, true, next)));
         _jwt.GenerateAccessToken(UserId, true).Returns("new-access");
         _jwt.AccessTokenTtlSeconds.Returns(300L);
 
-        var session = await _authService.RefreshAsync("old-refresh");
+        var result = await _authService.RefreshAsync("old-refresh");
 
-        session.Should().Be(new AuthSession("new-access", 300L, next));
+        result.Should().Be(RefreshResult.Rotated(new AuthSession("new-access", 300L, next)));
     }
 
     [Fact]
-    public async Task Refresh_invalidToken_returnsNullAndIssuesNothing()
+    public async Task Refresh_invalidToken_returnsInvalidAndIssuesNothing()
     {
-        _refreshTokens.RotateAsync("bad", Arg.Any<CancellationToken>()).Returns((RotatedSession?)null);
+        _refreshTokens.RotateAsync("bad", Arg.Any<CancellationToken>()).Returns(RotationResult.Invalid);
 
-        (await _authService.RefreshAsync("bad")).Should().BeNull();
+        (await _authService.RefreshAsync("bad")).Should().Be(RefreshResult.Invalid);
+        _jwt.DidNotReceiveWithAnyArgs().GenerateAccessToken(default, default);
+    }
+
+    [Fact]
+    public async Task Refresh_lostTheRotationRace_returnsLostRaceDistinctFromInvalid()
+    {
+        _refreshTokens.RotateAsync("dup", Arg.Any<CancellationToken>()).Returns(RotationResult.LostRace);
+
+        (await _authService.RefreshAsync("dup")).Should().Be(RefreshResult.LostRace);
         _jwt.DidNotReceiveWithAnyArgs().GenerateAccessToken(default, default);
     }
 
@@ -532,6 +541,40 @@ public class AuthServiceTests
         saved.Provider.Should().Be(AuthProvider.LOCAL);
         saved.PasswordHash.Should().Be("new-hash");
         await _refreshTokens.Received(1).RevokeAllForUserAsync(UserId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ChangePassword_googleOnlyConcurrentFirstPassword_uniqueViolationRetriesAndUpdatesTheWinnersIdentity()
+    {
+        // Opus bulgusu 8: iki eşzamanlı "şifre belirleme" ikisi de LOCAL kimliği yok görür, ikincisinin INSERT'i uk_user_identities_user_provider'a çarpar
+        _google.VerifyAsync("google-token", Arg.Any<CancellationToken>()).Returns(OwnGoogle);
+        GivenLinkedGoogleIdentity();
+        var winners = UserIdentity.Local(UserId, "winner-hash");
+        _identities.FindByUserIdAndProviderAsync(UserId, AuthProvider.LOCAL, Arg.Any<CancellationToken>()).Returns((UserIdentity?)null, winners);
+        _hasher.Hash("yeni-cok-uzun-sifre-456").Returns("new-hash");
+        _identities.When(i => i.Add(Arg.Any<UserIdentity>())).Do(_ => throw new Microsoft.EntityFrameworkCore.DbUpdateException("save failed",
+            new Npgsql.PostgresException("duplicate", "ERROR", "ERROR", "23505", constraintName: "uk_user_identities_user_provider")));
+
+        await _authService.ChangePasswordAsync(UserId, new ChangePasswordRequest(null, "google-token", "yeni-cok-uzun-sifre-456"));
+
+        winners.PasswordHash.Should().Be("new-hash");   // ikinci deneme mevcut kimliği buldu ve hash'i güncelledi
+        _identities.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IUserIdentityRepository.Add)).Should().Be(1);
+        await _refreshTokens.Received(1).RevokeAllForUserAsync(UserId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ChangePassword_uniqueViolationOnAnotherConstraint_isNotRetried()
+    {
+        _google.VerifyAsync("google-token", Arg.Any<CancellationToken>()).Returns(OwnGoogle);
+        GivenLinkedGoogleIdentity();
+        _identities.FindByUserIdAndProviderAsync(UserId, AuthProvider.LOCAL, Arg.Any<CancellationToken>()).Returns((UserIdentity?)null);
+        _hasher.Hash("yeni-cok-uzun-sifre-456").Returns("new-hash");
+        _identities.When(i => i.Add(Arg.Any<UserIdentity>())).Do(_ => throw new Microsoft.EntityFrameworkCore.DbUpdateException("save failed",
+            new Npgsql.PostgresException("duplicate", "ERROR", "ERROR", "23505", constraintName: "uk_users_email")));
+
+        var act = () => _authService.ChangePasswordAsync(UserId, new ChangePasswordRequest(null, "google-token", "yeni-cok-uzun-sifre-456"));
+
+        await act.Should().ThrowAsync<Microsoft.EntityFrameworkCore.DbUpdateException>();
     }
 
     [Fact]

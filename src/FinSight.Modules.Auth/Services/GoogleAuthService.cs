@@ -7,6 +7,7 @@ using FinSight.Modules.User.Dtos;
 using FinSight.Modules.User.Exceptions;
 using FinSight.Modules.User.Services;
 using FinSight.SharedKernel.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace FinSight.Modules.Auth.Services;
 
@@ -20,15 +21,37 @@ internal sealed class GoogleAuthService(
     TimeProvider timeProvider,
     IUnitOfWork unitOfWork) : IGoogleAuthService
 {
-    public Task<AuthSession> LoginAsync(GoogleLoginRequest request, CancellationToken cancellationToken = default)
+    // Google ID token BİR kez doğrulanır. Aynı Google hesabıyla eşzamanlı ilk girişler (iki sekme, çift tıklama) ikisi de "kayıt yok"
+    // görüp birlikte yazar; kaybeden tarafın yazımı benzersizlik kısıtına çarpar (500/409 olurdu). Kaybeden işlem geri alınır
+    // (izleyici de temizlenir) ve AYNI profille bir kez daha denenir: bu kez kazananın bağlı kimliğini bulur.
+    public async Task<AuthSession> LoginAsync(GoogleLoginRequest request, CancellationToken cancellationToken = default)
+    {
+        var profile = await verifier.VerifyAsync(request.IdToken, cancellationToken);
+        try
+        {
+            return await LoginOnceAsync(profile, cancellationToken);
+        }
+        catch (Exception e) when (!unitOfWork.InTransaction && IsConcurrentFirstLogin(e))
+        {
+            return await LoginOnceAsync(profile, cancellationToken);
+        }
+    }
+
+    private Task<AuthSession> LoginOnceAsync(GoogleProfile profile, CancellationToken cancellationToken)
         => unitOfWork.ExecuteAsync(async ct =>
         {
-            var profile = await verifier.VerifyAsync(request.IdToken, ct);
             var userId = await ResolveUserAsync(profile, ct);
 
             await authService.RejectIfPendingDeletionAsync(userId, ct);
             return await authService.IssueSessionAsync(userId, ct);
         }, cancellationToken);
+
+    // Yeni kullanıcı dalında e-posta kısıtı (EmailAlreadyExists), kimlik yazımında iki kimlik kısıtından biri
+    private static bool IsConcurrentFirstLogin(Exception e)
+        => e is EmailAlreadyExistsException
+           || (e is DbUpdateException
+               && (PostgresErrors.IsUniqueViolation(e, "uk_user_identities_provider_puid")
+                   || PostgresErrors.IsUniqueViolation(e, "uk_user_identities_user_provider")));
 
     // Silinme bekleyen hesabı Google ile geri alır (şifresi olmayan hesaplar /restore'u kullanamaz)
     public Task RestoreAsync(GoogleLoginRequest request, CancellationToken cancellationToken = default)
@@ -70,7 +93,9 @@ internal sealed class GoogleAuthService(
     // Aynı email'de yerel hesap var. Google email'in sahibini kanıtladı.
     // Yerel hesabın emaili DOĞRULANMAMIŞSA şifresi saldırganın koyduğu şifre olabilir (önceden kayıt, "pre-hijacking"):
     // o şifreyle giriş silinir, eldeki oturumlar kapanır, profil verisi sıfırlanır, hesap Google sahibine geçer.
-    // Doğrulanmışsa sadece bağlanır. (Silinme bekleyen hesapta deleted_at'e DOKUNULMAZ: Java paritesi, karar #10)
+    // Doğrulanmışsa sadece bağlanır. Doğrulanmamış hesap silinme bekliyorsa (deleted_at) o istek de saldırganındır: kullanıcı geri alınır,
+    // yoksa saldırgan "hesabı sil" diyerek gerçek sahibi 403 ACCOUNT_PENDING_DELETION ile dışarıda bırakırdı (pre-hijack kilitleme).
+    // Doğrulanmış hesapta deleted_at'e DOKUNULMAZ: o silme isteği gerçek sahibinindir (403 davranışı Java gibi kalır).
     private async Task<long> ClaimExistingAccountAsync(long userId, GoogleProfile profile, CancellationToken ct)
     {
         // Bu hesaba zaten BAŞKA bir Google hesabı bağlı (aynı email'li farklı Google kimliği): sessizce ikinciyi bağlama
@@ -88,6 +113,10 @@ internal sealed class GoogleAuthService(
             await userService.UpdateProfileAsync(userId, new ProfileUpdate(
                 new ProfileUpdate.Change<string?>(profile.FirstName), new ProfileUpdate.Change<string?>(profile.LastName),
                 new ProfileUpdate.Change<string?>(null), new ProfileUpdate.Change<DateOnly?>(null)), ct);
+            if (await userService.FindDeletionRequestedAtAsync(userId, ct) is not null)
+            {
+                await userService.RestoreAsync(userId, ct);
+            }
         }
         return userId;
     }

@@ -7,6 +7,7 @@ using FinSight.Modules.Auth.Security;
 using FinSight.Modules.User.Exceptions;
 using FinSight.Modules.User.Services;
 using FinSight.SharedKernel.Persistence;
+using Microsoft.EntityFrameworkCore;
 using FinSight.SharedKernel.Text;
 using FinSight.SharedKernel.Web;
 
@@ -72,18 +73,18 @@ internal sealed class AuthService(
         }, cancellationToken);
 
     // Cookie'deki refresh token ile yeni access token + yeni refresh token (rotation). null = geçersiz
-    public Task<AuthSession?> RefreshAsync(string? rawRefreshToken, CancellationToken cancellationToken = default)
-        => unitOfWork.ExecuteAsync<AuthSession?>(async ct =>
+    public Task<RefreshResult> RefreshAsync(string? rawRefreshToken, CancellationToken cancellationToken = default)
+        => unitOfWork.ExecuteAsync(async ct =>
         {
-            var session = await refreshTokenService.RotateAsync(rawRefreshToken, ct);
-            if (session is null)
+            var result = await refreshTokenService.RotateAsync(rawRefreshToken, ct);
+            if (result.Session is not { } session)
             {
-                return null;
+                return result.Outcome == RefreshOutcome.LostRace ? RefreshResult.LostRace : RefreshResult.Invalid;
             }
-            return new AuthSession(
+            return RefreshResult.Rotated(new AuthSession(
                 jwtService.GenerateAccessToken(session.UserId, session.EmailVerified),
                 jwtService.AccessTokenTtlSeconds,
-                session.RefreshToken);
+                session.RefreshToken));
         }, cancellationToken);
 
     // Bu cihazdan çıkış. Token geçersizse de sorun değil (idempotent)
@@ -98,7 +99,21 @@ internal sealed class AuthService(
     // henüz şifresi olmayan hesapta bu "şifre belirleme" olur (LOCAL kimlik ilk kez oluşur).
     // TÜM oturumlar kapanır (çalınmış oturum şifreyle birlikte düşsün): kullanıcı yeniden giriş yapar.
     // Eldeki access token en çok TTL (5 dk) kadar çalışır
-    public Task ChangePasswordAsync(long userId, ChangePasswordRequest request, CancellationToken cancellationToken = default)
+    public async Task ChangePasswordAsync(long userId, ChangePasswordRequest request, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await ChangePasswordOnceAsync(userId, request, cancellationToken);
+        }
+        catch (DbUpdateException e) when (!unitOfWork.InTransaction && PostgresErrors.IsUniqueViolation(e, "uk_user_identities_user_provider"))
+        {
+            // Google-only hesapta iki eşzamanlı "şifre belirleme" ikisi de LOCAL kimliği yok görüp ekledi; kaybeden geri alındı.
+            // İkinci denemede kazananın kimliği bulunur ve hash'i güncellenir (son yazan kazanır)
+            await ChangePasswordOnceAsync(userId, request, cancellationToken);
+        }
+    }
+
+    private Task ChangePasswordOnceAsync(long userId, ChangePasswordRequest request, CancellationToken cancellationToken)
         => unitOfWork.ExecuteAsync(async ct =>
         {
             await ConfirmIdentityAsync(userId, request.CurrentPassword, request.GoogleIdToken, ct);

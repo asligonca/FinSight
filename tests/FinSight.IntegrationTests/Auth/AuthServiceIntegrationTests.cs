@@ -129,24 +129,24 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
         var s1 = await Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", Password)));
         var s2 = await Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", Password)));
 
-        var refreshed = await Auth(harness, s => s.RefreshAsync(s1.RefreshToken.RawToken));
+        var refreshed = await Auth(harness, s => s.RefreshAsync(s1.RefreshToken.RawToken).SessionAsync());
         refreshed.Should().NotBeNull();
-        (await Auth(harness, s => s.RefreshAsync(s1.RefreshToken.RawToken))).Should().BeNull();   // reuse
-        (await Auth(harness, s => s.RefreshAsync(refreshed!.RefreshToken.RawToken))).Should().BeNull();   // aile iptal
+        (await Auth(harness, s => s.RefreshAsync(s1.RefreshToken.RawToken).SessionAsync())).Should().BeNull();   // reuse
+        (await Auth(harness, s => s.RefreshAsync(refreshed!.RefreshToken.RawToken).SessionAsync())).Should().BeNull();   // aile iptal
 
         await Auth(harness, async s => { await s.LogoutAsync(s2.RefreshToken.RawToken); return 0; });
-        (await Auth(harness, s => s.RefreshAsync(s2.RefreshToken.RawToken))).Should().BeNull();
+        (await Auth(harness, s => s.RefreshAsync(s2.RefreshToken.RawToken).SessionAsync())).Should().BeNull();
 
         var s3 = await Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", Password)));
         await Auth(harness, async s => { await s.ChangePasswordAsync(registered.Id, new ChangePasswordRequest(Password, null, "yeni-cok-uzun-sifre-456")); return 0; });
-        (await Auth(harness, s => s.RefreshAsync(s3.RefreshToken.RawToken))).Should().BeNull();
+        (await Auth(harness, s => s.RefreshAsync(s3.RefreshToken.RawToken).SessionAsync())).Should().BeNull();
         (await Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", "yeni-cok-uzun-sifre-456")))).Should().NotBeNull();
         var old = () => Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", Password)));
         await old.Should().ThrowAsync<BadCredentialsException>();
 
         var s4 = await Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", "yeni-cok-uzun-sifre-456")));
         await Auth(harness, async s => { await s.LogoutAllAsync(registered.Id); return 0; });
-        (await Auth(harness, s => s.RefreshAsync(s4.RefreshToken.RawToken))).Should().BeNull();
+        (await Auth(harness, s => s.RefreshAsync(s4.RefreshToken.RawToken).SessionAsync())).Should().BeNull();
     }
 
     [Fact]
@@ -223,7 +223,7 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
         (await db.StringsAsync("SELECT provider FROM user_identities ORDER BY provider")).Should().Equal("GOOGLE");   // LOCAL şifre silindi
         (await db.StringsAsync("SELECT first_name || '|' || last_name || '|' || COALESCE(phone, '-') || '|' || COALESCE(birthday::text, '-') || '|' || email_verified FROM users"))
             .Should().Equal("Gerçek|Sahip|-|-|true");
-        (await Auth(harness, s => s.RefreshAsync(attackerSession.RefreshToken.RawToken))).Should().BeNull();
+        (await Auth(harness, s => s.RefreshAsync(attackerSession.RefreshToken.RawToken).SessionAsync())).Should().BeNull();
         var attackerLogin = () => Auth(harness, s => s.LoginAsync(new LoginRequest("kurban@example.com", Password)));
         await attackerLogin.Should().ThrowAsync<BadCredentialsException>();
     }
@@ -245,13 +245,30 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
     }
 
     [Fact]
-    public async Task GoogleLogin_takeoverKeepsDeletedAt_javaParity_andRestoreWorksWithGoogle()
+    public async Task GoogleLogin_unverifiedTakeoverOfAccountPendingDeletion_restoresTheUserAndLogsIn()
     {
-        // Karar #10: Java takeover'da deleted_at'i temizlemez. Silinme bekleyen hesapta Google login 403, /google/restore ile geri alınır
+        // Opus bulgusu 7: saldırgan kurbanın e-postasıyla kayıt olup hesap silme istedi; kurban Google ile girince hesap geri gelir
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var harness = Harness(db);
+        var registered = await Register(harness, "kurban@example.com");
+        await db.ExecuteAsync("UPDATE users SET deleted_at = @d", ("d", Now.AddDays(-1)));
+        GivenGoogle(harness, new GoogleProfile("sub-victim", "kurban@example.com", true, "Gerçek", "Sahip"));
+
+        var session = await GoogleService(harness, s => s.LoginAsync(new GoogleLoginRequest("token")));
+
+        session.AccessToken.Should().Be($"access-{registered.Id}-True");
+        (await db.ScalarAsync<DateTimeOffset?>("SELECT deleted_at FROM users")).Should().BeNull();
+        (await db.StringsAsync("SELECT provider FROM user_identities ORDER BY provider")).Should().Equal("GOOGLE");
+    }
+
+    [Fact]
+    public async Task GoogleLogin_verifiedAccountPendingDeletion_stays403_andRestoreWorksWithGoogle()
+    {
+        // Doğrulanmış hesabın silme isteği Google girişiyle sessizce kalkmaz (Java paritesi); /google/restore ile bilinçli geri alınır
         await using var db = await fixture.CreateDatabaseAsync();
         await using var harness = Harness(db);
         var registered = await Register(harness, "ayse@example.com");
-        await db.ExecuteAsync("UPDATE users SET deleted_at = @d", ("d", Now.AddDays(-1)));
+        await db.ExecuteAsync("UPDATE users SET email_verified = TRUE, deleted_at = @d", ("d", Now.AddDays(-1)));
         GivenGoogle(harness, new GoogleProfile("sub-1", "ayse@example.com", true, "Ayşe", null));
 
         var login = () => GoogleService(harness, s => s.LoginAsync(new GoogleLoginRequest("token")));
@@ -263,5 +280,69 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
         await db.ExecuteAsync("INSERT INTO user_identities (user_id, provider, provider_user_id) VALUES (@u, 'GOOGLE', 'sub-1')", ("u", registered.Id));
         await GoogleService(harness, async s => { await s.RestoreAsync(new GoogleLoginRequest("token")); return 0; });
         (await db.ScalarAsync<DateTimeOffset?>("SELECT deleted_at FROM users")).Should().BeNull();
+    }
+
+    // ---- Opus bulgusu 6: eşzamanlı ilk Google girişi ----
+
+    private TestHarness RacingHarness(TestDatabase db, bool waitOnGoogleLookup = false, bool waitOnLocalLookup = false)
+    {
+        var gate = new BarrierGate(2);
+        return Harness(db, services => services.AddScoped<FinSight.Modules.Auth.Repositories.IUserIdentityRepository>(sp =>
+            new BarrierUserIdentityRepository(
+                ActivatorUtilities.CreateInstance<FinSight.Modules.Auth.Repositories.UserIdentityRepository>(sp), gate, waitOnGoogleLookup, waitOnLocalLookup)));
+    }
+
+    [Fact]
+    public async Task GoogleLogin_twoParallelFirstLoginsWithTheSameProfile_bothSucceedWithOneUserAndOneIdentity()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var harness = RacingHarness(db, waitOnGoogleLookup: true);
+        GivenGoogle(harness, new GoogleProfile("sub-race", "yeni@example.com", true, "Ayşe", null));
+
+        var sessions = await Task.WhenAll(
+            Task.Run(() => GoogleService(harness, s => s.LoginAsync(new GoogleLoginRequest("token")))),
+            Task.Run(() => GoogleService(harness, s => s.LoginAsync(new GoogleLoginRequest("token")))));
+
+        sessions.Should().AllSatisfy(s => s.AccessToken.Should().EndWith("-True"));
+        sessions.Select(s => s.AccessToken).Distinct().Should().ContainSingle("ikisi de aynı kullanıcıya girdi");
+        (await db.ScalarAsync<long>("SELECT count(*) FROM users")).Should().Be(1);
+        (await db.StringsAsync("SELECT provider || '|' || provider_user_id FROM user_identities")).Should().Equal("GOOGLE|sub-race");
+    }
+
+    [Fact]
+    public async Task GoogleLogin_twoParallelFirstLoginsLinkingTheSameVerifiedLocalAccount_bothSucceedWithOneIdentity()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var harness = RacingHarness(db, waitOnGoogleLookup: true);
+        await Register(harness, "ayse@example.com");
+        await db.ExecuteAsync("UPDATE users SET email_verified = TRUE");
+        GivenGoogle(harness, new GoogleProfile("sub-race-2", "ayse@example.com", true, "Ayşe", null));
+
+        var sessions = await Task.WhenAll(
+            Task.Run(() => GoogleService(harness, s => s.LoginAsync(new GoogleLoginRequest("token")))),
+            Task.Run(() => GoogleService(harness, s => s.LoginAsync(new GoogleLoginRequest("token")))));
+
+        sessions.Should().HaveCount(2);
+        (await db.StringsAsync("SELECT provider FROM user_identities ORDER BY provider")).Should().Equal("GOOGLE", "LOCAL");
+    }
+
+    // ---- Opus bulgusu 8: Google-only hesapta eşzamanlı şifre belirleme ----
+
+    [Fact]
+    public async Task ChangePassword_twoParallelFirstPasswordsOnAGoogleOnlyAccount_bothSucceedAndLeaveOneLocalIdentity()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var harness = RacingHarness(db, waitOnLocalLookup: true);
+        var userId = await InsertUserAsync(db, "g@example.com", verified: true);
+        await db.ExecuteAsync("INSERT INTO user_identities (user_id, provider, provider_user_id) VALUES (@u, 'GOOGLE', 'sub-g')", ("u", userId));
+        harness.CreateScope().ServiceProvider.GetRequiredService<IGoogleIdTokenVerifier>()
+            .VerifyAsync("token", Arg.Any<CancellationToken>()).Returns(new GoogleProfile("sub-g", "g@example.com", true, "G", null));
+
+        await Task.WhenAll(
+            Task.Run(() => Auth(harness, s => s.ChangePasswordAsync(userId, new ChangePasswordRequest(null, "token", "yeni-cok-uzun-sifre-456")))),
+            Task.Run(() => Auth(harness, s => s.ChangePasswordAsync(userId, new ChangePasswordRequest(null, "token", "baska-cok-uzun-sifre-789")))));
+
+        (await db.ScalarAsync<long>("SELECT count(*) FROM user_identities WHERE provider = 'LOCAL'")).Should().Be(1);
+        (await db.ScalarAsync<string>("SELECT password_hash FROM user_identities WHERE provider = 'LOCAL'")).Should().StartWith("$2a$10$");
     }
 }

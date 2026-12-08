@@ -60,14 +60,16 @@ public sealed class AuthController(
     {
         RequireCsrfHeader();
 
-        var session = await authService.RefreshAsync(RefreshTokenFromCookie(), cancellationToken);
-        if (session is null)
+        var result = await authService.RefreshAsync(RefreshTokenFromCookie(), cancellationToken);
+        if (result.Session is not { } session)
         {
-            // Geçersiz cookie'yi de temizle: tarayıcı her seferinde ölü token göndermesin
             var problem = new ProblemResponse(401, "Unauthorized", "Refresh token is missing, invalid or expired")
-                .WithProperty("code", "REFRESH_TOKEN_INVALID")
-                .WithHeader("Set-Cookie", refreshCookieFactory.Clear().ToSetCookieHeader());
-            return new ProblemActionResult(problem);
+                .WithProperty("code", "REFRESH_TOKEN_INVALID");
+            // Geçersiz cookie'yi de temizle: tarayıcı her seferinde ölü token göndermesin. Yarışı KAYBEDEN istek hariç: o, aynı
+            // token'ı eşzamanlı gönderen geçerli bir istemcidir (iki sekme); silmek kazananın yeni cookie'sini ezerdi
+            return new ProblemActionResult(result.Outcome == RefreshOutcome.LostRace
+                ? problem
+                : problem.WithHeader("Set-Cookie", refreshCookieFactory.Clear().ToSetCookieHeader()));
         }
         return SessionResponse(session).Result!;
     }

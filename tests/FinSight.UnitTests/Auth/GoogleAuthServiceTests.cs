@@ -8,6 +8,9 @@ using FinSight.Modules.User.Dtos;
 using FinSight.Modules.User.Services;
 using FinSight.UnitTests.Support;
 using Microsoft.Extensions.Time.Testing;
+using Microsoft.EntityFrameworkCore;
+using FinSight.Modules.User.Exceptions;
+using Npgsql;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 
@@ -155,19 +158,142 @@ public class GoogleAuthServiceTests
     }
 
     [Fact]
-    public async Task Login_unverifiedTakeover_doesNotTouchDeletedAt_javaParity()
+    public async Task Login_unverifiedTakeoverOfAccountPendingDeletion_restoresTheUser()
     {
-        // Karar #10: Java takeover'da silinme isteğini (deleted_at) temizlemez; parite korunur
+        // Opus bulgusu 7 (pre-hijack kilitleme): saldırgan kurbanın e-postasıyla kayıt olup hesap silme isteği verdiyse, gerçek sahip
+        // Google ile girince hesap devralınır VE silinme isteği kalkar; yoksa kurban 403 ile dışarıda kalırdı
         GivenProfile(Profile);
         GivenNotLinkedYet();
         GivenEmailOwnedBy(UserId);
         GivenNoGoogleIdentityOnUser();
         _userService.FindEmailStatusAsync(UserId, Arg.Any<CancellationToken>()).Returns(new EmailStatus("ayse@example.com", false));
+        _userService.FindDeletionRequestedAtAsync(UserId, Arg.Any<CancellationToken>()).Returns(Now.AddDays(-1));
+        _authService.IssueSessionAsync(UserId, Arg.Any<CancellationToken>()).Returns(Session);
+
+        var session = await _service.LoginAsync(Request);
+
+        session.Should().Be(Session);
+        await _userService.Received(1).RestoreAsync(UserId, Arg.Any<CancellationToken>());
+        Received.InOrder(() =>
+        {
+            _userService.RestoreAsync(UserId, Arg.Any<CancellationToken>());
+            _authService.RejectIfPendingDeletionAsync(UserId, Arg.Any<CancellationToken>());
+            _authService.IssueSessionAsync(UserId, Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact]
+    public async Task Login_unverifiedTakeoverWithoutDeletionRequest_doesNotRestoreAnything()
+    {
+        GivenProfile(Profile);
+        GivenNotLinkedYet();
+        GivenEmailOwnedBy(UserId);
+        GivenNoGoogleIdentityOnUser();
+        _userService.FindEmailStatusAsync(UserId, Arg.Any<CancellationToken>()).Returns(new EmailStatus("ayse@example.com", false));
+        _userService.FindDeletionRequestedAtAsync(UserId, Arg.Any<CancellationToken>()).Returns((DateTimeOffset?)null);
         _authService.IssueSessionAsync(UserId, Arg.Any<CancellationToken>()).Returns(Session);
 
         await _service.LoginAsync(Request);
 
         await _userService.DidNotReceiveWithAnyArgs().RestoreAsync(default, default);
+    }
+
+    [Fact]
+    public async Task Login_verifiedAccountPendingDeletion_isNotRestored_andStill403s()
+    {
+        // Doğrulanmış (gerçek) hesabın sahibi silme istemiştir: Google girişi onu GERİ ALMAZ, 403 ACCOUNT_PENDING_DELETION (Java paritesi)
+        GivenProfile(Profile);
+        GivenNotLinkedYet();
+        GivenEmailOwnedBy(UserId);
+        GivenNoGoogleIdentityOnUser();
+        _userService.FindEmailStatusAsync(UserId, Arg.Any<CancellationToken>()).Returns(new EmailStatus("ayse@example.com", true));
+        _userService.FindDeletionRequestedAtAsync(UserId, Arg.Any<CancellationToken>()).Returns(Now.AddDays(-1));
+        _authService.RejectIfPendingDeletionAsync(UserId, Arg.Any<CancellationToken>())
+            .Throws(new AccountPendingDeletionException(Now.AddDays(29)));
+
+        var act = () => _service.LoginAsync(Request);
+
+        await act.Should().ThrowAsync<AccountPendingDeletionException>();
+        await _userService.DidNotReceiveWithAnyArgs().RestoreAsync(default, default);
+        await _authService.DidNotReceiveWithAnyArgs().IssueSessionAsync(default, default);
+    }
+
+    // ---- Opus bulgusu 6: eşzamanlı ilk giriş ----
+
+    private static DbUpdateException UniqueViolation(string constraint)
+        => new("save failed", new PostgresException("duplicate", "ERROR", "ERROR", "23505", constraintName: constraint));
+
+    private void GivenFirstLoginRacesAndThenFindsTheLinkedIdentity()
+    {
+        var linked = UserIdentity.External(UserId, AuthProvider.GOOGLE, "google-sub-1");
+        // 1. deneme: bağlı kimlik yok; 2. deneme (yeniden deneme): yarışı kazanan kimliği görür
+        _identities.FindByProviderAndProviderUserIdAsync(AuthProvider.GOOGLE, "google-sub-1", Arg.Any<CancellationToken>())
+            .Returns((UserIdentity?)null, linked);
+        _authService.IssueSessionAsync(UserId, Arg.Any<CancellationToken>()).Returns(Session);
+    }
+
+    [Fact]
+    public async Task Login_concurrentFirstLogin_emailAlreadyExistsOnCreate_retriesOnceAndLogsInTheWinnersUser()
+    {
+        GivenProfile(Profile);
+        GivenFirstLoginRacesAndThenFindsTheLinkedIdentity();
+        _userService.FindIdByEmailAsync("ayse@example.com", Arg.Any<CancellationToken>()).Returns((long?)null);
+        _userService.CreateUserAsync("Ayşe", "Yılmaz", "ayse@example.com", Arg.Any<CancellationToken>())
+            .Throws(new EmailAlreadyExistsException("ayse@example.com"));
+
+        var session = await _service.LoginAsync(Request);
+
+        session.Should().Be(Session);
+        // token YENİDEN doğrulanmaz: aynı profille tek yeniden deneme
+        await _verifier.Received(1).VerifyAsync("google-id-token", Arg.Any<CancellationToken>());
+        await _userService.ReceivedWithAnyArgs(1).CreateUserAsync(default!, default, default!, default);
+    }
+
+    [Theory]
+    [InlineData("uk_user_identities_provider_puid")]
+    [InlineData("uk_user_identities_user_provider")]
+    public async Task Login_concurrentFirstLogin_identityUniqueViolation_retriesOnce(string constraint)
+    {
+        GivenProfile(Profile);
+        GivenFirstLoginRacesAndThenFindsTheLinkedIdentity();
+        _userService.FindIdByEmailAsync("ayse@example.com", Arg.Any<CancellationToken>()).Returns((long?)null);
+        _userService.CreateUserAsync("Ayşe", "Yılmaz", "ayse@example.com", Arg.Any<CancellationToken>()).Returns(new CreatedUser(UserId, "ayse@example.com"));
+        _identities.When(i => i.Add(Arg.Any<UserIdentity>())).Do(_ => throw UniqueViolation(constraint));
+
+        var session = await _service.LoginAsync(Request);
+
+        session.Should().Be(Session);
+        await _verifier.Received(1).VerifyAsync("google-id-token", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Login_concurrentFirstLogin_persistentConflict_isRetriedOnlyOnce()
+    {
+        GivenProfile(Profile);
+        GivenNotLinkedYet();
+        _userService.FindIdByEmailAsync("ayse@example.com", Arg.Any<CancellationToken>()).Returns((long?)null);
+        _userService.CreateUserAsync("Ayşe", "Yılmaz", "ayse@example.com", Arg.Any<CancellationToken>())
+            .Throws(new EmailAlreadyExistsException("ayse@example.com"));
+
+        var act = () => _service.LoginAsync(Request);
+
+        await act.Should().ThrowAsync<EmailAlreadyExistsException>();
+        await _userService.ReceivedWithAnyArgs(2).CreateUserAsync(default!, default, default!, default);
+    }
+
+    [Fact]
+    public async Task Login_otherUniqueViolation_isNotRetried()
+    {
+        GivenProfile(Profile);
+        GivenNotLinkedYet();
+        _userService.FindIdByEmailAsync("ayse@example.com", Arg.Any<CancellationToken>()).Returns((long?)null);
+        _userService.CreateUserAsync("Ayşe", "Yılmaz", "ayse@example.com", Arg.Any<CancellationToken>()).Returns(new CreatedUser(UserId, "ayse@example.com"));
+        _identities.When(i => i.Add(Arg.Any<UserIdentity>())).Do(_ => throw UniqueViolation("uk_users_phone"));
+
+        var act = () => _service.LoginAsync(Request);
+
+        await act.Should().ThrowAsync<DbUpdateException>();
+        await _userService.ReceivedWithAnyArgs(1).CreateUserAsync(default!, default, default!, default);
     }
 
     [Fact]

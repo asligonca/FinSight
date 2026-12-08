@@ -9,6 +9,10 @@ internal interface IRefreshTokenRepository
 
     void Add(RefreshToken token);
 
+    // Kullanıcının refresh token işlemlerini (rotate, logout, tümünü iptal) sıraya sokan pg_advisory_xact_lock(ns, userId);
+    // çağıran transaction içinde olmalı, commit/rollback'te kendiliğinden düşer
+    Task LockUserAsync(long userId, CancellationToken cancellationToken);
+
     // Aşağıdakiler TEK SQL ile çalışır; çağıran transaction içinde olmalı. Dönüş: etkilenen satır sayısı
 
     // Java hatası #3: UPDATE refresh_tokens SET used_at = @now WHERE id = @id AND used_at IS NULL (+ revoked_at IS NULL: araya giren logout'u ezmesin).
