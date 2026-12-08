@@ -58,4 +58,17 @@ public class AuthModuleRegistrationTests
         enabled.GetRequiredService<IGoogleIdTokenVerifier>().IsConfigured.Should().BeTrue();
         enabled.GetRequiredService<IGoogleSigningKeySource>().Should().BeOfType<HttpGoogleSigningKeySource>();
     }
+
+    [Fact]
+    public void RefreshTokenCleanup_isRegisteredAsHostedService_andJobResolvesPerScope()
+    {
+        using var provider = Build();
+
+        provider.GetServices<Microsoft.Extensions.Hosting.IHostedService>()
+            .Should().ContainSingle(h => h.GetType().Name == "RefreshTokenCleanupBackgroundService");
+        // İş gövdesi DbContext'e bağlı servise dayanır: kapsam başına (scoped) kayıtlı, singleton değil
+        var services = new ServiceCollection();
+        services.AddAuthModule();
+        services.Should().ContainSingle(d => d.ServiceType.Name == "RefreshTokenCleanupJob" && d.Lifetime == ServiceLifetime.Scoped);
+    }
 }

@@ -153,7 +153,7 @@ public class MailTemplateRenderingTests : IAsyncLifetime
     [Fact]
     public async Task Rendering_turkishCharactersInTitleAndMessage_areNotEntityEncoded()
     {
-        var html = await Render<VerifyEmailResultPage>(("Title", "ĞÜŞİÖÇ ğüşıöç"), ("Message", "İstanbul’da çalışıyor"));
+        var html = VerifyEmailPages.ResultHtml("ĞÜŞİÖÇ ğüşıöç", "İstanbul’da çalışıyor");
 
         html.Should().Contain("<h2>ĞÜŞİÖÇ ğüşıöç</h2>").And.Contain("<p>İstanbul’da çalışıyor</p>");
     }
@@ -184,7 +184,7 @@ public class MailTemplateRenderingTests : IAsyncLifetime
     [Fact]
     public async Task Rendering_scriptInPageToken_isEscapedInHiddenInput()
     {
-        var html = await Render<VerifyEmailPage>(("Token", "\"><script>alert(1)</script>"));
+        var html = VerifyEmailPages.PageHtml("\"><script>alert(1)</script>");
 
         html.Should().NotContain("<script>");
         html.Should().Contain("value=\"&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;\"");
@@ -193,7 +193,7 @@ public class MailTemplateRenderingTests : IAsyncLifetime
     [Fact]
     public async Task Rendering_scriptInResultTitleAndMessage_isEscaped()
     {
-        var html = await Render<VerifyEmailResultPage>(("Title", "<b>x</b>"), ("Message", "<script>1</script>"));
+        var html = VerifyEmailPages.ResultHtml("<b>x</b>", "<script>1</script>");
 
         html.Should().NotContain("<b>").And.NotContain("<script>");
         html.Should().Contain("<h2>&lt;b&gt;x&lt;/b&gt;</h2>").And.Contain("<p>&lt;script&gt;1&lt;/script&gt;</p>");
@@ -204,7 +204,7 @@ public class MailTemplateRenderingTests : IAsyncLifetime
     [Fact]
     public async Task VerifyEmailPage_hasPostFormWithHiddenToken()
     {
-        var html = Norm(await Render<VerifyEmailPage>(("Token", "abc-123")));
+        var html = Norm(VerifyEmailPages.PageHtml("abc-123"));
 
         html.Should().StartWith("<!DOCTYPE html>");
         html.Should().Contain("<html lang=\"tr\">");
@@ -223,7 +223,7 @@ public class MailTemplateRenderingTests : IAsyncLifetime
     [Fact]
     public async Task VerifyEmailPage_emptyToken_rendersEmptyValue()
     {
-        var html = await Render<VerifyEmailPage>(("Token", ""));
+        var html = VerifyEmailPages.PageHtml("");
 
         html.Should().Contain("name=\"token\" value=\"\"");
     }
@@ -231,7 +231,7 @@ public class MailTemplateRenderingTests : IAsyncLifetime
     [Fact]
     public async Task VerifyEmailResultPage_showsTitleAndMessageWithoutForm()
     {
-        var html = await Render<VerifyEmailResultPage>(("Title", "Sonuç"), ("Message", "Mesaj"));
+        var html = VerifyEmailPages.ResultHtml("Sonuç", "Mesaj");
 
         html.Should().Contain("<meta name=\"referrer\" content=\"no-referrer\">");
         html.Should().Contain("<title>Email doğrulama</title>");
@@ -243,13 +243,13 @@ public class MailTemplateRenderingTests : IAsyncLifetime
     public async Task Rendering_concurrentRenders_doNotInterfere()
     {
         var tasks = Enumerable.Range(0, 30).Select(i =>
-            Render<VerifyEmailPage>(("Token", $"tok-{i}")));
+            Render<VerificationEmail>(("VerifyUrl", $"http://x/?t=tok-{i}"), ("TtlHours", 24L)));
 
         var results = await Task.WhenAll(tasks);
 
         for (var i = 0; i < results.Length; i++)
         {
-            results[i].Should().Contain($"value=\"tok-{i}\"");
+            results[i].Should().Contain($"tok-{i}");
         }
     }
 }

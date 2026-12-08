@@ -31,12 +31,12 @@ public class ValidationFilterTests
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
         (await response.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Validation failed\",\"status\":400,\"detail\":\"One or more fields are invalid.\"," +
-            "\"instance\":\"/test/register\",\"errors\":{" +
+            "{\"detail\":\"One or more fields are invalid.\",\"status\":400,\"title\":\"Validation failed\"," +
+            "\"errors\":{" +
             "\"firstName\":[\"First name is required\"]," +
             "\"lastName\":[\"Last name must be between 1 and 100 characters\"]," +
-            "\"email\":[\"Email format is invalid\"]," +
-            "\"password\":[\"Password must be between 15 and 72 characters\"]}}");
+            "\"password\":[\"Password must be between 15 and 72 characters\"]," +
+            "\"email\":[\"Email format is invalid\"]}}");   // Java HashMap sırası: firstName, lastName, password, email
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public class ValidationFilterTests
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var errors = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("errors");
-        errors.EnumerateObject().Select(p => p.Name).Should().Equal("firstName", "email", "password");
+        errors.EnumerateObject().Select(p => p.Name).Should().Equal("firstName", "password", "email");   // Java HashMap yineleme sırası (bildirim sırası değil)
     }
 
     [Fact]

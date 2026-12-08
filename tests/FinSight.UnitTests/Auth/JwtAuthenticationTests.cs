@@ -18,10 +18,9 @@ namespace FinSight.UnitTests.Auth;
 // JWT middleware (Spring SecurityConfig: oauth2ResourceServer + authorizeHttpRequests + SecurityErrorHandler) gerçek TestServer hattında
 public class JwtAuthenticationTests
 {
-    // Java GlobalExceptionHandler.handleAuthentication gövdesi; instance = istek yolu
-    private static string Unauthorized(string path) =>
-        "{\"type\":\"about:blank\",\"title\":\"Unauthorized\",\"status\":401,"
-        + "\"detail\":\"Authentication required: token is missing, invalid or expired\",\"instance\":\"" + path + "\"}";
+    // Java GlobalExceptionHandler.handleAuthentication gövdesi (çalışan uygulamadan: type/instance YOK). path parametresi çağıranları sadeleştirmez, kullanılmaz
+    private static string Unauthorized(string _) =>
+        "{\"detail\":\"Authentication required: token is missing, invalid or expired\",\"status\":401,\"title\":\"Unauthorized\"}";
 
     private static Task<TestApp> StartAsync(FakeTimeProvider? clock = null) => JwtTestSupport.StartAsync(
         services => services.AddAuthorizationBuilder().AddPolicy("Never", p => p.RequireAssertion(_ => false)),
@@ -353,7 +352,7 @@ public class JwtAuthenticationTests
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         response.Content.Headers.ContentType!.ToString().Should().Be("application/problem+json");
         (await response.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Not Found\",\"status\":404,\"detail\":\"No static resource api/does-not-exist.\",\"instance\":\"/api/does-not-exist\"}");
+            "{\"detail\":\"No static resource api/does-not-exist.\",\"status\":404,\"title\":\"Not Found\"}");
     }
 
     [Fact]
@@ -399,8 +398,7 @@ public class JwtAuthenticationTests
         response.Content.Headers.ContentType!.ToString().Should().Be("application/problem+json");
         response.Headers.Contains("WWW-Authenticate").Should().BeFalse();
         (await response.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Forbidden\",\"status\":403,"
-            + "\"detail\":\"You do not have permission to access this resource\",\"instance\":\"/api/never\"}");
+            "{\"detail\":\"You do not have permission to access this resource\",\"status\":403,\"title\":\"Forbidden\"}");
     }
 
     [Fact]

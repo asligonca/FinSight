@@ -43,6 +43,7 @@ internal sealed class AuthApp : IAsyncDisposable
             b.UseSetting("DB_PASSWORD", db.Password);
             b.UseSetting("FINSIGHT_SCHEMA_VALIDATE", "true");
             b.UseSetting("ACCOUNT_PURGE_CRON", "-");
+            b.UseSetting("REFRESH_TOKEN_CLEANUP_CRON", "-");
             if (googleConfigured)
             {
                 b.UseSetting("GOOGLE_CLIENT_ID", GoogleClientId);

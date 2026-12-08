@@ -15,6 +15,8 @@ public class AuthRoutesTests
         "POST /api/auth/refresh", "POST /api/auth/logout", "POST /api/auth/logout-all", "POST /api/auth/restore", "POST /api/auth/change-password",
         "POST /api/auth/change-email", "POST /api/auth/delete-account", "POST /api/auth/resend-verification",
         "GET /api/auth/verify-email", "POST /api/auth/verify-email",
+        // Spring GET eşlemesine HEAD'i otomatik ekler (yanıtın gövdesini kesen sunucu); POST/diğerlerine eklenmez
+        "HEAD /api/auth/providers", "HEAD /api/auth/verify-email",
     ];
 
     [Fact]

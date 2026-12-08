@@ -110,8 +110,8 @@ public class UserApiIntegrationTests(PostgresTemplateFixture fixture)
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await response.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Phone Conflict\",\"status\":409,\"detail\":\"Phone already exists\","
-            + "\"instance\":\"/api/users/me\",\"code\":\"PHONE_ALREADY_EXISTS\"}");
+            "{\"detail\":\"Phone already exists\",\"status\":409,\"title\":\"Phone Conflict\","
+            + "\"code\":\"PHONE_ALREADY_EXISTS\"}");
     }
 
     [Fact]
@@ -142,8 +142,7 @@ public class UserApiIntegrationTests(PostgresTemplateFixture fixture)
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         response.Headers.WwwAuthenticate.ToString().Should().Be("Bearer");
         (await response.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Unauthorized\",\"status\":401,"
-            + "\"detail\":\"Authentication required: token is missing, invalid or expired\",\"instance\":\"/api/users/me\"}");
+            "{\"detail\":\"Authentication required: token is missing, invalid or expired\",\"status\":401,\"title\":\"Unauthorized\"}");
     }
 
     [Fact]

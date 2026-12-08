@@ -72,6 +72,21 @@ public class UserControllerTests
             + "\"phone\":null,\"birthday\":null,\"emailVerified\":false,\"createdAt\":\"2026-12-05T21:03:38Z\"}");
     }
 
+    // Spring GET eşlemesi HEAD'i de karşılar (Java ölçümü: HEAD /api/users/me -> 200); ASP.NET'te [AcceptVerbs("GET", "HEAD")] gerekir
+    [Fact]
+    public async Task Me_head_isAnsweredLikeGet_withEmptyBody()
+    {
+        _userService.GetProfileAsync(2, Arg.Any<CancellationToken>())
+            .Returns(new UserProfile(2, "Mehmet", null, "mehmet@example.com", null, null, null, false, CreatedAt));
+        await using var app = await StartAsync();
+        var request = new HttpRequestMessage(HttpMethod.Head, "/api/users/me").WithBearer(TokenFor("2"));
+
+        var response = await app.Client.SendAsync(request);
+
+        // Gövdeyi HEAD'de Kestrel keser (TestServer kesmez): burada yönlendirmenin HEAD'i GET eylemine verdiği doğrulanır
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
     // Java me_withoutToken_returns401ProblemDetail
     [Fact]
     public async Task Me_withoutToken_returns401ProblemDetail()
@@ -152,7 +167,7 @@ public class UserControllerTests
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
         (await response.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Not Found\",\"status\":404,\"detail\":\"User not found\",\"instance\":\"/api/users/me\"}");
+            "{\"detail\":\"User not found\",\"status\":404,\"title\":\"Not Found\"}");
     }
 
     // ---------- PATCH /me ----------
@@ -184,8 +199,8 @@ public class UserControllerTests
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await response.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Validation failed\",\"status\":400,\"detail\":\"One or more fields are invalid.\","
-            + "\"instance\":\"/api/users/me\",\"errors\":{\"email\":[\"Field is unknown or cannot be updated here\"]}}");
+            "{\"detail\":\"One or more fields are invalid.\",\"status\":400,\"title\":\"Validation failed\","
+            + "\"errors\":{\"email\":[\"Field is unknown or cannot be updated here\"]}}");
         _userService.ReceivedCalls().Should().BeEmpty();
     }
 
@@ -210,8 +225,8 @@ public class UserControllerTests
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await response.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Phone Conflict\",\"status\":409,\"detail\":\"Phone already exists\","
-            + "\"instance\":\"/api/users/me\",\"code\":\"PHONE_ALREADY_EXISTS\"}");
+            "{\"detail\":\"Phone already exists\",\"status\":409,\"title\":\"Phone Conflict\","
+            + "\"code\":\"PHONE_ALREADY_EXISTS\"}");
     }
 
     [Fact]

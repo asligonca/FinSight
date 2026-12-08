@@ -189,6 +189,80 @@ public class EmailVerificationControllerTests
         _h.EmailVerificationService.ReceivedCalls().Should().BeEmpty();
     }
 
+    // Content-Type'ı olduğu gibi (charset eklemeden) gönderen istek: StringContent kurucusu charset eklerdi
+    private static HttpRequestMessage RawFormType(string contentType, string body = "token=abc-123")
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/verify-email") { Content = new StringContent(body) };
+        request.Content.Headers.Remove("Content-Type");
+        request.Content.Headers.TryAddWithoutValidation("Content-Type", contentType);
+        return request;
+    }
+
+    // Java ölçümü: consumes koşulu ham başlığı yazar (charset EKLENMEZ), başlık yoksa 'null'; Accept = form türü
+    [Theory]
+    [InlineData("application/json", "Content-Type 'application/json' is not supported.")]
+    [InlineData("application/xml", "Content-Type 'application/xml' is not supported.")]
+    [InlineData("text/plain", "Content-Type 'text/plain' is not supported.")]
+    public async Task PostVerify_415_hasSpringDetailAndFormAcceptHeader(string contentType, string detail)
+    {
+        await using var app = await _h.StartAsync();
+
+        var response = await app.Client.SendAsync(RawFormType(contentType));
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
+        (await response.Content.ReadAsStringAsync()).Should().Be($"{{\"detail\":\"{detail}\",\"status\":415,\"title\":\"Unsupported Media Type\"}}");
+        response.Headers.GetValues("Accept").Should().Equal("application/x-www-form-urlencoded");
+    }
+
+    [Fact]
+    public async Task PostVerify_withoutContentType_415DetailSaysNull()
+    {
+        await using var app = await _h.StartAsync();
+
+        var response = await app.Client.SendAsync(Form("/api/auth/verify-email", body: null));
+
+        (await response.Content.ReadAsStringAsync()).Should().Contain("Content-Type 'null' is not supported.");
+    }
+
+    [Fact]
+    public async Task PostVerify_multipartIsNotFormUrlEncoded_returns415()
+    {
+        await using var app = await _h.StartAsync();
+
+        var response = await app.Client.SendAsync(RawFormType("multipart/form-data; boundary=b", "--b\r\nContent-Disposition: form-data; name=\"token\"\r\n\r\nabc\r\n--b--\r\n"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
+        _h.EmailVerificationService.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(null, "en-US")]
+    [InlineData("tr-TR,tr;q=0.9", "tr-TR")]
+    public async Task GetPage_sendsContentLanguageFromAcceptLanguage(string? acceptLanguage, string expected)
+    {
+        await using var app = await _h.StartAsync();
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/verify-email");
+        if (acceptLanguage is not null)
+        {
+            request.Headers.TryAddWithoutValidation("Accept-Language", acceptLanguage);
+        }
+
+        var response = await app.Client.SendAsync(request);
+
+        response.Content.Headers.ContentLanguage.Should().Equal(expected);
+    }
+
+    [Fact]
+    public async Task GetPage_head_isAnsweredLikeGet()
+    {
+        await using var app = await _h.StartAsync();
+
+        var response = await app.Client.SendAsync(new HttpRequestMessage(HttpMethod.Head, "/api/auth/verify-email"));
+
+        // İzin listesi yalnız GET/POST: HEAD token'sız Java'da 401 (Spring requestMatchers(GET) HEAD'i eşlemez)
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
     [Fact]
     public async Task PostVerify_withoutContentType_returns415()
     {

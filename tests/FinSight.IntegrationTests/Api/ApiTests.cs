@@ -28,7 +28,10 @@ public class ApiTests(PostgresTemplateFixture fixture)
         var response = await factory.CreateClient().GetAsync("/api/health");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        response.Content.Headers.ContentType!.ToString().Should().Be("text/plain; charset=utf-8");
+        // Spring: "text/plain;charset=UTF-8" (HttpClient başlığı yeniden biçimlendirdiği için ham değere bakılır)
+        response.Content.Headers.NonValidated["Content-Type"].ToString().Should().Be("text/plain;charset=UTF-8");
+        response.Headers.GetValues("X-Frame-Options").Should().Equal("DENY");
+        response.Headers.GetValues("X-Content-Type-Options").Should().Equal("nosniff");
         (await response.Content.ReadAsStringAsync()).Should().Be("Finsight API is running");
     }
 
@@ -76,7 +79,7 @@ public class ApiTests(PostgresTemplateFixture fixture)
         response.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
         (await response.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Method Not Allowed\",\"status\":405,\"detail\":\"Method 'POST' is not supported.\",\"instance\":\"/api/health\"}");
+            "{\"detail\":\"Method 'POST' is not supported.\",\"status\":405,\"title\":\"Method Not Allowed\"}");
         response.Content.Headers.Allow.Should().Contain("GET");
     }
 
@@ -89,7 +92,7 @@ public class ApiTests(PostgresTemplateFixture fixture)
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await response.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Not Found\",\"status\":404,\"detail\":\"No static resource api/nope.\",\"instance\":\"/api/nope\"}");
+            "{\"detail\":\"No static resource api/nope.\",\"status\":404,\"title\":\"Not Found\"}");
     }
 
     [Fact]
@@ -176,5 +179,51 @@ public class ApiTests(PostgresTemplateFixture fixture)
 
         (await factory.CreateClient().GetAsync("/api/health")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await db.ScalarAsync<long>("SELECT count(*) FROM flyway_schema_history")).Should().Be(5);
+    }
+
+    // Java FinSightApplicationTests.contextLoads (@SpringBootTest + ddl-auto=validate): gerçek Program, TÜM modüller, migrate + şema doğrulaması
+    [Fact]
+    public async Task ContextLoads_wholeApplicationStartsAgainstRealDatabaseWithSchemaValidation()
+    {
+        await using var db = await fixture.CreateEmptyDatabaseAsync();
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        {
+            b.UseSetting("JWT_SECRET", JwtSecret);
+            b.UseSetting("DB_URL", db.JdbcUrl);
+            b.UseSetting("DB_USERNAME", db.Username);
+            b.UseSetting("DB_PASSWORD", db.Password);
+            b.UseSetting("FINSIGHT_SCHEMA_VALIDATE", "true");
+            b.UseSetting("ACCOUNT_PURGE_CRON", "-");
+            b.UseSetting("REFRESH_TOKEN_CLEANUP_CRON", "-");
+        });
+
+        using var client = factory.CreateClient();
+
+        (await client.GetAsync("/api/health")).StatusCode.Should().Be(HttpStatusCode.OK);
+        // Zamanlanmış işler (varsayılan cron'larla) açılışta ayağa kalkar: iki arka plan servisi kayıtlı
+        factory.Services.GetServices<Microsoft.Extensions.Hosting.IHostedService>()
+            .Select(h => h.GetType().Name).Should().Contain(["AccountPurgeBackgroundService", "RefreshTokenCleanupBackgroundService"]);
+    }
+
+    // ddl-auto=validate'in olumsuz yönü: model ile şema ayrışırsa uygulama AÇILMAZ (Spring bağlamı başlatmaz)
+    [Fact]
+    public async Task ContextLoads_schemaDriftedFromModel_stopsTheApplication()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await db.ExecuteAsync("ALTER TABLE refresh_tokens DROP COLUMN used_at");
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        {
+            b.UseSetting("JWT_SECRET", JwtSecret);
+            b.UseSetting("DB_URL", db.JdbcUrl);
+            b.UseSetting("DB_USERNAME", db.Username);
+            b.UseSetting("DB_PASSWORD", db.Password);
+            b.UseSetting("FINSIGHT_SCHEMA_VALIDATE", "true");
+            b.UseSetting("ACCOUNT_PURGE_CRON", "-");
+            b.UseSetting("REFRESH_TOKEN_CLEANUP_CRON", "-");
+        });
+
+        var act = () => factory.CreateClient();
+
+        act.Should().Throw<Exception>().Which.ToString().Should().Contain("used_at");
     }
 }

@@ -105,8 +105,8 @@ public class AuthApiEndToEndTests(PostgresTemplateFixture fixture)
         var reuse = await app.RefreshAsync(login.RefreshToken);
         reuse.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await reuse.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Unauthorized\",\"status\":401,\"detail\":\"Refresh token is missing, invalid or expired\","
-            + "\"instance\":\"/api/auth/refresh\",\"code\":\"REFRESH_TOKEN_INVALID\"}");
+            "{\"detail\":\"Refresh token is missing, invalid or expired\",\"status\":401,\"title\":\"Unauthorized\","
+            + "\"code\":\"REFRESH_TOKEN_INVALID\"}");
         reuse.Headers.GetValues("Set-Cookie").Should().ContainSingle().Which.Should().Be(ClearedCookie);
         (await app.RefreshAsync(rotated.RefreshToken)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await db.ScalarAsync<long>(
@@ -226,8 +226,8 @@ public class AuthApiEndToEndTests(PostgresTemplateFixture fixture)
         wrong.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         wrong.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
         (await wrong.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Invalid Current Password\",\"status\":400,\"detail\":\"Current password is incorrect\","
-            + "\"instance\":\"/api/auth/change-password\",\"code\":\"INVALID_CURRENT_PASSWORD\"}");
+            "{\"detail\":\"Current password is incorrect\",\"status\":400,\"title\":\"Invalid Current Password\","
+            + "\"code\":\"INVALID_CURRENT_PASSWORD\"}");
         (await app.RefreshAsync(b.RefreshToken)).StatusCode.Should().Be(HttpStatusCode.OK);   // yanlış denemede oturumlar durur
 
         var ok = await app.PostAsync("/api/auth/change-password",
@@ -343,8 +343,7 @@ public class AuthApiEndToEndTests(PostgresTemplateFixture fixture)
         resend429.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
         resend429.Headers.GetValues("Retry-After").Should().Equal("40");
         (await resend429.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Too Many Requests\",\"status\":429,"
-            + "\"detail\":\"Verification email was requested too recently, please try again later\",\"instance\":\"/api/auth/resend-verification\"}");
+            "{\"detail\":\"Verification email was requested too recently, please try again later\",\"status\":429,\"title\":\"Too Many Requests\"}");
 
         // bekleme bitince resend: mail yine BEKLEYEN yeni adrese gider, eski token geçersizleşir
         var firstToken = app.Mails.LastTokenFor(newEmail);
@@ -382,8 +381,8 @@ public class AuthApiEndToEndTests(PostgresTemplateFixture fixture)
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await response.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Email Conflict\",\"status\":409,\"detail\":\"Email already exists\","
-            + "\"instance\":\"/api/auth/register\",\"code\":\"EMAIL_ALREADY_EXISTS\"}");
+            "{\"detail\":\"Email already exists\",\"status\":409,\"title\":\"Email Conflict\","
+            + "\"code\":\"EMAIL_ALREADY_EXISTS\"}");
         (await db.ScalarAsync<long>("SELECT count(*) FROM users")).Should().Be(1);
     }
 
@@ -402,8 +401,8 @@ public class AuthApiEndToEndTests(PostgresTemplateFixture fixture)
 
         conflict.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await conflict.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Phone Conflict\",\"status\":409,\"detail\":\"Phone already exists\","
-            + "\"instance\":\"/api/users/me\",\"code\":\"PHONE_ALREADY_EXISTS\"}");
+            "{\"detail\":\"Phone already exists\",\"status\":409,\"title\":\"Phone Conflict\","
+            + "\"code\":\"PHONE_ALREADY_EXISTS\"}");
     }
 
     [Fact]
@@ -419,8 +418,7 @@ public class AuthApiEndToEndTests(PostgresTemplateFixture fixture)
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await response.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Email Not Verified\",\"status\":403,"
-            + "\"detail\":\"Email address must be verified to perform this action\",\"instance\":\"/api/auth/change-email\",\"code\":\"EMAIL_NOT_VERIFIED\"}");
+            "{\"detail\":\"Email address must be verified to perform this action\",\"status\":403,\"title\":\"Email Not Verified\",\"code\":\"EMAIL_NOT_VERIFIED\"}");
     }
 
     [Fact]
@@ -609,8 +607,8 @@ public class AuthApiEndToEndTests(PostgresTemplateFixture fixture)
             var response = await app.PostAsync("/api/auth/google", new { idToken = token });
             response.StatusCode.Should().Be(HttpStatusCode.Unauthorized, name);
             (await response.Content.ReadAsStringAsync()).Should().Be(
-                "{\"type\":\"about:blank\",\"title\":\"Authentication Failed\",\"status\":401,\"detail\":\"Google sign-in failed\","
-                + "\"instance\":\"/api/auth/google\",\"code\":\"GOOGLE_TOKEN_INVALID\"}", name);
+                "{\"detail\":\"Google sign-in failed\",\"status\":401,\"title\":\"Authentication Failed\","
+                + "\"code\":\"GOOGLE_TOKEN_INVALID\"}", name);
             response.Headers.Contains("Set-Cookie").Should().BeFalse(name);
         }
         (await db.ScalarAsync<long>("SELECT count(*) FROM users")).Should().Be(0);
@@ -625,8 +623,8 @@ public class AuthApiEndToEndTests(PostgresTemplateFixture fixture)
         var response = await app.PostAsync("/api/auth/google", new { idToken = app.GoogleToken("s", "x@example.com") });
         response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
         (await response.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Service Unavailable\",\"status\":503,\"detail\":\"Google sign-in is not available\","
-            + "\"instance\":\"/api/auth/google\",\"code\":\"GOOGLE_SIGN_IN_UNAVAILABLE\"}");
+            "{\"detail\":\"Google sign-in is not available\",\"status\":503,\"title\":\"Service Unavailable\","
+            + "\"code\":\"GOOGLE_SIGN_IN_UNAVAILABLE\"}");
         (await app.PostAsync("/api/auth/google/restore", new { idToken = "x" })).StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
 
         var (_, email) = await app.RegisterVerifiedAsync();

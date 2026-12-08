@@ -356,8 +356,8 @@ public class AuthControllerTests
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
         (await response.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Unauthorized\",\"status\":401,\"detail\":\"Refresh token is missing, invalid or expired\","
-            + "\"instance\":\"/api/auth/refresh\",\"code\":\"REFRESH_TOKEN_INVALID\"}");
+            "{\"detail\":\"Refresh token is missing, invalid or expired\",\"status\":401,\"title\":\"Unauthorized\","
+            + "\"code\":\"REFRESH_TOKEN_INVALID\"}");
         response.Headers.GetValues("Set-Cookie").Should().ContainSingle().Which.Should().Be(ClearedCookie);
         // Java refresh 401'inde WWW-Authenticate yok (ResponseEntity gövdesi), cookie temizleme var
         response.Headers.Contains("WWW-Authenticate").Should().BeFalse();
@@ -525,6 +525,17 @@ public class AuthControllerTests
         providers[0].GetString().Should().Be("LOCAL");
         providers[1].GetString().Should().Be("GOOGLE");
         (await response.Content.ReadAsStringAsync()).Should().Be("{\"providers\":[\"LOCAL\",\"GOOGLE\"]}");
+    }
+
+    [Fact]
+    public async Task Providers_head_isAnsweredLikeGet()
+    {
+        _h.AuthService.LinkedProvidersAsync(2, Arg.Any<CancellationToken>()).Returns([AuthProvider.LOCAL]);
+        await using var app = await _h.StartAsync();
+
+        var response = await app.Client.SendAsync(JwtTestSupport.Request(HttpMethod.Head, "/api/auth/providers", app.AccessToken(2)));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);   // gövdeyi HEAD'de Kestrel keser (TestServer kesmez)
     }
 
     [Fact]

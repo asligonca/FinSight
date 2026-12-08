@@ -24,10 +24,13 @@ public sealed class TestApp : IAsyncDisposable
 
     public IServiceProvider Services => _app.Services;
 
+    public TestServer Server => _app.GetTestServer();
+
     public static async Task<TestApp> StartAsync(
         Action<IServiceCollection>? configureServices = null,
         Action<WebApplication>? configureApp = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        Action<WebApplication>? configureEarly = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -40,6 +43,7 @@ public sealed class TestApp : IAsyncDisposable
         configureServices?.Invoke(builder.Services);
 
         var app = builder.Build();
+        configureEarly?.Invoke(app);   // Program.cs ile aynı sıra: güvenlik duvarı ve başlıklar ProblemDetails'ten ÖNCE
         app.UseFinSightProblemDetails();
         configureApp?.Invoke(app);
         app.MapControllers();

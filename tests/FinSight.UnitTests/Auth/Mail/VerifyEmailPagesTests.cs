@@ -4,15 +4,42 @@ using FinSight.Modules.Auth.Mail;
 namespace FinSight.UnitTests.Auth.Mail;
 
 // Java EmailVerificationController'ın görünüm kısmı: durum kodu + başlık/mesaj eşlemesi
-public class VerifyEmailPagesTests : IAsyncLifetime
+public class VerifyEmailPagesTests
 {
-    private readonly MailTemplateRenderer _renderer = new();
+    private static VerifyEmailPages Pages() => new();
 
-    public Task InitializeAsync() => Task.CompletedTask;
+    // Java verify-email-page.html'in Thymeleaf çıktısı (çalışan Java uygulamasından alındı): BAYT BAYT aynı olmalı
+    private const string JavaPage = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n    <meta charset=\"UTF-8\">\n"
+        + "    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <meta name=\"referrer\" content=\"no-referrer\">\n"
+        + "    <title>Email doğrulama</title>\n</head>\n"
+        + "<body style=\"font-family: Arial, sans-serif; max-width: 480px; margin: 48px auto; padding: 0 16px; color: #222;\">\n"
+        + "    <h2>Email adresinizi doğrulayın</h2>\n    <p>Doğrulamayı tamamlamak için aşağıdaki düğmeye basın.</p>\n"
+        + "    <form method=\"post\" action=\"/api/auth/verify-email\">\n"
+        + "        <input type=\"hidden\" name=\"token\" value=\"TOKEN\">\n        <button type=\"submit\"\n"
+        + "                style=\"padding: 12px 24px; background: #2563eb; color: #fff; border: 0; border-radius: 6px; font-size: 16px; cursor: pointer;\">\n"
+        + "            Email adresimi doğrula\n        </button>\n    </form>\n</body>\n</html>\n";
 
-    public async Task DisposeAsync() => await _renderer.DisposeAsync();
+    [Fact]
+    public async Task RenderPage_isByteForByteTheJavaThymeleafOutput()
+    {
+        (await Pages().RenderPageAsync("abc-123")).Should().Be(JavaPage.Replace("TOKEN", "abc-123"));
+    }
 
-    private VerifyEmailPages Pages() => new(_renderer);
+    [Fact]
+    public async Task RenderPage_escapesTokenLikeThymeleaf()
+    {
+        // Java çıktısı: value="a&#39;&lt;&gt;&amp;&quot;b ç"
+        (await Pages().RenderPageAsync("a'<>&\"b ç")).Should().Contain("value=\"a&#39;&lt;&gt;&amp;&quot;b ç\">");
+    }
+
+    [Fact]
+    public async Task RenderResult_isByteForByteTheJavaThymeleafOutput()
+    {
+        var page = await Pages().RenderResultAsync(EmailVerificationResult.VERIFIED);
+
+        page.Html.Should().Be(JavaPage[..JavaPage.IndexOf("    <h2>", StringComparison.Ordinal)]
+            + "    <h2>Email adresiniz doğrulandı</h2>\n    <p>Teşekkürler, hesabınız artık doğrulanmış durumda.</p>\n</body>\n</html>\n");
+    }
 
     [Fact]
     public async Task RenderPage_showsFormWithTokenAndPostMethod()

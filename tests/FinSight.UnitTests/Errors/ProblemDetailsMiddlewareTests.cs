@@ -30,7 +30,7 @@ public class ProblemDetailsMiddlewareTests
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
         (await response.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Bad Request\",\"status\":400,\"detail\":\"Failed to read request\",\"instance\":\"/test/register\"}");
+            "{\"detail\":\"Failed to read request\",\"status\":400,\"title\":\"Bad Request\"}");
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public class ProblemDetailsMiddlewareTests
         response.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
         (await response.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Method Not Allowed\",\"status\":405,\"detail\":\"Method 'GET' is not supported.\",\"instance\":\"/test/register\"}");
+            "{\"detail\":\"Method 'GET' is not supported.\",\"status\":405,\"title\":\"Method Not Allowed\"}");
         response.Content.Headers.Allow.Should().Contain("POST");
     }
 
@@ -69,7 +69,7 @@ public class ProblemDetailsMiddlewareTests
         var response = await app.Client.PostAsync("/test/register", Json("email=a", "text/plain"));
 
         response.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
-        (await ReadAsync(response)).GetProperty("detail").GetString().Should().Be("Content-Type 'text/plain; charset=utf-8' is not supported.");
+        (await ReadAsync(response)).GetProperty("detail").GetString().Should().Be("Content-Type 'text/plain;charset=utf-8' is not supported.");
         response.Headers.NonValidated["Accept"].ToString().Should().Be("application/json, application/*+json");
         (await ReadAsync(response)).GetProperty("title").GetString().Should().Be("Unsupported Media Type");
     }
@@ -97,7 +97,7 @@ public class ProblemDetailsMiddlewareTests
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
         (await response.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Not Found\",\"status\":404,\"detail\":\"No static resource api/does/not/exist.\",\"instance\":\"/api/does/not/exist\"}");
+            "{\"detail\":\"No static resource api/does/not/exist.\",\"status\":404,\"title\":\"Not Found\"}");
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public class ProblemDetailsMiddlewareTests
         response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
         var body = await response.Content.ReadAsStringAsync();
-        body.Should().Be("{\"timestamp\":\"2026-03-04T05:06:07.089+00:00\",\"status\":500,\"error\":\"Internal Server Error\",\"path\":\"/test/boom\"}");
+        body.Should().Be("{\"timestamp\":\"2026-03-04T05:06:07.089Z\",\"status\":500,\"error\":\"Internal Server Error\",\"path\":\"/test/boom\"}");
         body.Should().NotContain("hunter2").And.NotContain("secret");
     }
 
@@ -140,7 +140,7 @@ public class ProblemDetailsMiddlewareTests
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
         (await response.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Sample Conflict\",\"status\":409,\"detail\":\"Sample already exists\",\"instance\":\"/test/conflict\",\"code\":\"SAMPLE_CONFLICT\"}");
+            "{\"detail\":\"Sample already exists\",\"status\":409,\"title\":\"Sample Conflict\",\"code\":\"SAMPLE_CONFLICT\"}");
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public class ProblemDetailsMiddlewareTests
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await response.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Forbidden\",\"status\":403,\"detail\":\"You do not have permission to access this resource\",\"instance\":\"/test/forbidden\"}");
+            "{\"detail\":\"You do not have permission to access this resource\",\"status\":403,\"title\":\"Forbidden\"}");
     }
 
     [Fact]

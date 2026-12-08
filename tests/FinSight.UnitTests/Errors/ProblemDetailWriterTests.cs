@@ -17,15 +17,14 @@ public class ProblemDetailWriterTests
     }
 
     [Fact]
-    public async Task Write_fieldOrder_isTypeTitleStatusDetailInstanceThenExtensions()
+    public async Task Write_fieldOrder_isAlphabeticalDetailStatusTitleThenExtensions_withoutTypeAndInstance()
     {
         var problem = new ProblemResponse(409, "Email Conflict", "Email already exists").WithProperty("code", "EMAIL_ALREADY_EXISTS");
 
         var (_, body) = await WriteAsync(problem, "/api/auth/register");
 
         body.Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Email Conflict\",\"status\":409,\"detail\":\"Email already exists\"," +
-            "\"instance\":\"/api/auth/register\",\"code\":\"EMAIL_ALREADY_EXISTS\"}");
+            "{\"detail\":\"Email already exists\",\"status\":409,\"title\":\"Email Conflict\",\"code\":\"EMAIL_ALREADY_EXISTS\"}");
     }
 
     [Fact]
@@ -59,17 +58,26 @@ public class ProblemDetailWriterTests
         var (_, body) = await WriteAsync(problem, "/");
 
         // boş title Spring NON_EMPTY ile atılır (ReasonPhrase'e düşme yalnızca null için); status boş sayılmaz
-        body.Should().Be("{\"type\":\"about:blank\",\"status\":404,\"instance\":\"/\",\"kept\":\"x\"}");
+        body.Should().Be("{\"status\":404,\"kept\":\"x\"}");
     }
 
     [Fact]
-    public async Task Write_explicitInstance_isNotOverwritten()
+    public async Task Write_instanceIsNeverFilledFromTheRequestPath_onlyWrittenWhenGiven()
     {
-        var problem = new ProblemResponse(400, "t", "d") { Instance = "/custom" };
+        // Çalışan Java uygulaması hiçbir hata gövdesine instance koymuyor (ölçüldü)
+        (await WriteAsync(new ProblemResponse(400, "t", "d"), "/other")).Body.Should().NotContain("instance");
 
-        var (_, body) = await WriteAsync(problem, "/other");
+        var (_, body) = await WriteAsync(new ProblemResponse(400, "t", "d") { Instance = "/custom" }, "/other");
 
-        body.Should().Contain("\"instance\":\"/custom\"").And.NotContain("/other");
+        body.Should().Be("{\"detail\":\"d\",\"instance\":\"/custom\",\"status\":400,\"title\":\"t\"}");
+    }
+
+    [Fact]
+    public async Task Write_nonBlankType_isWrittenLast_blankTypeNever()
+    {
+        var (_, body) = await WriteAsync(new ProblemResponse(400, "t", "d") { Type = "https://example.com/problem" });
+
+        body.Should().Be("{\"detail\":\"d\",\"status\":400,\"title\":\"t\",\"type\":\"https://example.com/problem\"}");
     }
 
     [Fact]
@@ -117,14 +125,14 @@ public class ProblemDetailWriterTests
         var (_, body) = await WriteAsync(ValidationProblem.Create(errors), "/api/auth/register");
 
         body.Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Validation failed\",\"status\":400,\"detail\":\"One or more fields are invalid.\"," +
-            "\"instance\":\"/api/auth/register\",\"errors\":{\"firstName\":[\"First name is required\"],\"email\":[\"Email is required\",\"Email format is invalid\"]}}");
+            "{\"detail\":\"One or more fields are invalid.\",\"status\":400,\"title\":\"Validation failed\"," +
+            "\"errors\":{\"firstName\":[\"First name is required\"],\"email\":[\"Email is required\",\"Email format is invalid\"]}}");
     }
 
     [Fact]
-    public void ToJson_withoutRequest_hasNoInstance()
+    public void ToJson_hasNoTypeAndNoInstance()
     {
         ProblemDetailWriter.ToJson(new ProblemResponse(404, "Not Found", "User not found"))
-            .Should().Be("{\"type\":\"about:blank\",\"title\":\"Not Found\",\"status\":404,\"detail\":\"User not found\"}");
+            .Should().Be("{\"detail\":\"User not found\",\"status\":404,\"title\":\"Not Found\"}");
     }
 }
