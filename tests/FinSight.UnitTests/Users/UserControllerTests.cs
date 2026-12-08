@@ -1,13 +1,11 @@
 using System.Net;
 using System.Text;
-using FinSight.Api.Security;
+using FinSight.Modules.Auth.Security;
 using FinSight.Modules.User;
 using FinSight.Modules.User.Dtos;
 using FinSight.Modules.User.Exceptions;
 using FinSight.Modules.User.Services;
 using FinSight.UnitTests.Support;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -15,10 +13,8 @@ using NSubstitute.ExceptionExtensions;
 namespace FinSight.UnitTests.Users;
 
 // Java UserControllerTest (MockMvc -> TestServer). Gerçek: controller + ProfilePatchParser + doğrulama filtresi + hata eşleme hattı.
-// Servis NSubstitute dublörü. Kimlik: adım 4'e kadar TestAuthHandler ("X-Test-Sub" başlığı -> 'sub' claim'i).
-//
-// ADIM 7 İÇİN NOT: Java'nın üç 401 testi buraya ÇEVRİLMEDİ, çünkü gerçek JWT/yetkilendirme hattı adım 4'te gelir:
-//   me_withoutToken_returns401ProblemDetail, me_withInvalidToken_returns401WithoutLeakingReason, patchMe_withoutToken_returns401AndTouchesNothing
+// Servis NSubstitute dublörü. Kimlik: GERÇEK JWT hattı (JwtService ile imzalı Bearer token -> JwtBearer -> FallbackPolicy -> ICurrentUser);
+// Java'daki jwt().subject("2") post-processor'ünün karşılığı gerçek imzalı token'dır.
 public class UserControllerTests
 {
     private static readonly DateTimeOffset CreatedAt = DateTimeOffset.Parse("2026-12-05T21:03:38Z");
@@ -28,24 +24,22 @@ public class UserControllerTests
 
     private readonly IUserService _userService = Substitute.For<IUserService>();
 
-    private Task<TestApp> StartAsync() => TestApp.StartAsync(
-        services =>
-        {
-            services.AddUserWebServices();
-            services.AddCurrentUser();
-            services.AddSingleton(_userService);
-            services.AddAuthentication(TestAuthHandler.SchemeName)
-                .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, null);
-        },
-        app => app.UseAuthentication(),
-        TestClock.Create(DateTimeOffset.Parse("2026-12-07T12:00:00Z")));
+    private Task<TestApp> StartAsync() => JwtTestSupport.StartAsync(services =>
+    {
+        services.AddUserWebServices();
+        services.AddSingleton(_userService);
+    });
+
+    // Token, uygulamayla aynı sabit saat ve aynı JWT_SECRET ile üretilir; subject null ise Authorization başlığı yok
+    private static string TokenFor(string subject)
+        => new JwtService(JwtTestSupport.Settings().Jwt, TestClock.Create(JwtTestSupport.Now)).GenerateAccessToken(long.Parse(subject), true);
 
     private static HttpRequestMessage Request(HttpMethod method, string json, string? subject = "2", string contentType = "application/json")
     {
         var request = new HttpRequestMessage(method, "/api/users/me");
         if (subject is not null)
         {
-            request.Headers.Add(TestAuthHandler.SubjectHeader, subject);
+            request.WithBearer(TokenFor(subject));
         }
         request.Content = new StringContent(json, Encoding.UTF8, contentType);
         return request;
@@ -56,7 +50,7 @@ public class UserControllerTests
         var request = new HttpRequestMessage(HttpMethod.Get, "/api/users/me");
         if (subject is not null)
         {
-            request.Headers.Add(TestAuthHandler.SubjectHeader, subject);
+            request.WithBearer(TokenFor(subject));
         }
         return request;
     }
@@ -76,6 +70,48 @@ public class UserControllerTests
         (await response.Content.ReadAsStringAsync()).Should().Be(
             "{\"id\":2,\"firstName\":\"Mehmet\",\"lastName\":null,\"email\":\"mehmet@example.com\",\"pendingEmail\":\"mehmet.yeni@example.com\","
             + "\"phone\":null,\"birthday\":null,\"emailVerified\":false,\"createdAt\":\"2026-12-05T21:03:38Z\"}");
+    }
+
+    // Java me_withoutToken_returns401ProblemDetail
+    [Fact]
+    public async Task Me_withoutToken_returns401ProblemDetail()
+    {
+        await using var app = await StartAsync();
+
+        var response = await app.Client.SendAsync(Get(subject: null));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        response.Headers.WwwAuthenticate.ToString().Should().Be("Bearer");
+        System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("title").GetString().Should().Be("Unauthorized");
+        await _userService.DidNotReceiveWithAnyArgs().GetProfileAsync(default, default);
+    }
+
+    // Java me_withInvalidToken_returns401WithoutLeakingReason
+    [Fact]
+    public async Task Me_withInvalidToken_returns401WithoutLeakingReason()
+    {
+        await using var app = await StartAsync();
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/users/me");
+        request.Headers.TryAddWithoutValidation("Authorization", "Bearer not-a-real-token");
+
+        var response = await app.Client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        response.Headers.WwwAuthenticate.ToString().Should().Be("Bearer");
+        System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("detail").GetString()
+            .Should().Be("Authentication required: token is missing, invalid or expired");
+    }
+
+    // Java patchMe_withoutToken_returns401AndTouchesNothing
+    [Fact]
+    public async Task PatchMe_withoutToken_returns401AndTouchesNothing()
+    {
+        await using var app = await StartAsync();
+
+        var response = await app.Client.SendAsync(Request(HttpMethod.Patch, "{\"firstName\":\"Fatma\"}", subject: null));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        _userService.ReceivedCalls().Should().BeEmpty();   // Mockito verifyNoInteractions(userService)
     }
 
     [Fact]
@@ -98,7 +134,7 @@ public class UserControllerTests
 
         // URL'deki id başkasını işaret etse de kimlik yalnız 'sub'dan gelir
         var request = new HttpRequestMessage(HttpMethod.Get, "/api/users/me?id=99&userId=99");
-        request.Headers.Add(TestAuthHandler.SubjectHeader, "5");
+        request.WithBearer(TokenFor("5"));
         await app.Client.SendAsync(request);
 
         await _userService.Received(1).GetProfileAsync(5, Arg.Any<CancellationToken>());

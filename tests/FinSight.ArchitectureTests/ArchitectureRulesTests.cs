@@ -8,8 +8,9 @@ namespace FinSight.ArchitectureTests;
 
 // MİMARİ KURALLAR (OPUS-ARCH). User modülü dolu olduğundan katman kuralları (Entities/Dtos/Repositories/Controllers) GERÇEK tipleri denetler:
 // ArchUnitNET'te konu kümesi boşsa kural başarısız sayılır (sahte yeşil yok), bu yüzden `.WithoutRequiringPositiveResults()` kullanılmaz.
-// Auth modülü henüz boş: kurallar Auth kodu geldiğinde ona da kendiliğinden uygulanır; `LayerRules_subjectSetIsTrackedUntilModuleCodeArrives`
-// Auth katmanlarının boş olduğunu izler ve Auth kodu (adım 5, 7) gelince kırılıp bu notun/testin silinmesini hatırlatır.
+// Auth modülünde Security, Dtos, Exceptions artık dolu (adım 4): kurallar bu tipleri GERÇEKTEN denetler. Entities, Repositories, Services,
+// Controllers henüz boş (adım 5, 7): kurallar bu katmanlarda kod geldiğinde kendiliğinden uygulanır; `AuthModule_emptyLayersAreTracked...`
+// hangi Auth katmanının hâlâ boş olduğunu izler ve katman dolunca kırılıp listeden çıkarılmasını hatırlatır.
 public class ArchitectureRulesTests
 {
     // ---------- modül sınırları (konu kümesi bugün dolu: modül ModuleRegistration sınıfları) ----------
@@ -106,6 +107,25 @@ public class ArchitectureRulesTests
             .Check(Loaded);
     }
 
+    // ---------- Auth katmanları: Security gerçek denetim ----------
+
+    [Fact]
+    public void AuthSecurity_doesNotDependOnControllersOrServices()
+    {
+        // Güvenlik parçaları (JWT, cookie, hash, Google doğrulama) servis ve controller'ın ALTINDA kalır: bağımlılık yalnız tersi yönde olur
+        Types().That().ResideInNamespaceMatching(AuthSecurityNs)
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(@"^FinSight\.Modules\.Auth\.(Controllers|Services)(\..*)?$")
+            .Check(Loaded);
+    }
+
+    [Fact]
+    public void AuthExceptions_haveNoDependencyOnOtherAuthLayers()
+    {
+        Types().That().ResideInNamespaceMatching(AuthExceptionsNs)
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(@"^FinSight\.Modules\.Auth\.(Controllers|Services|Repositories|Entities|Security)(\..*)?$")
+            .Check(Loaded);
+    }
+
     // ---------- User dolu mu (kurallar sahte yeşil değil) + Auth takibi ----------
 
     [Fact]
@@ -125,20 +145,33 @@ public class ArchitectureRulesTests
     }
 
     [Fact]
-    public void LayerRules_subjectSetIsTrackedUntilModuleCodeArrives()
+    public void AuthModule_hasTypesInTheLayersImplementedSoFar_soTheRulesCheckRealTypes()
     {
-        // Yalnız AUTH kısmı: Auth henüz boş. Auth kodu (adım 5, 7) eklendiği anda bu test kırılır ve silinir
-        // (katman kuralları zaten tüm modüllere uygulanıyor; Auth tipleri de otomatik denetlenir).
+        var counts = new Dictionary<string, int>
+        {
+            ["Security"] = Count(AuthSecurityNs),
+            ["Dtos"] = Count(AuthDtosNs),
+            ["Exceptions"] = Count(AuthExceptionsNs),
+        };
+
+        counts.Values.Should().AllSatisfy(c => c.Should().BeGreaterThan(0));
+    }
+
+    [Fact]
+    public void AuthModule_emptyLayersAreTrackedUntilTheirCodeArrives()
+    {
+        // Auth'un henüz boş katmanları: Entities/Repositories (adım 5), Services (adım 5), Controllers (adım 7). Katman dolduğu anda
+        // bu test kırılır: o katmanı buradan çıkarıp yukarıdaki "hasTypes" testine taşı (katman kuralları zaten Auth'a da uygulanıyor).
         var counts = new Dictionary<string, int>
         {
             ["Entities"] = Count(AuthEntitiesNs),
-            ["Dtos"] = Count(AuthDtosNs),
             ["Repositories"] = Count(AuthRepositoriesNs),
+            ["Services"] = Count(AuthServicesNs),
             ["Controllers"] = Count(AuthControllersNs),
         };
 
         counts.Values.Should().AllSatisfy(c => c.Should().Be(0,
-            "Auth katmanları artık dolu: bu takip testi silinmeli (katman kuralları Auth'a da kendiliğinden uygulanır)"));
+            "bu Auth katmanı artık dolu: takip listesinden çıkarılıp AuthModule_hasTypes... testine taşınmalı"));
     }
 
     private static int Count(string pattern)

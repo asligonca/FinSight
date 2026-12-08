@@ -1,7 +1,9 @@
 using System.Net;
 using FinSight.IntegrationTests.Support;
+using FinSight.Modules.Auth.Security;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FinSight.IntegrationTests.Api;
 
@@ -30,23 +32,46 @@ public class ApiTests(PostgresTemplateFixture fixture)
         (await response.Content.ReadAsStringAsync()).Should().Be("Finsight API is running");
     }
 
+    // Spring requestMatchers(HttpMethod.GET, "/api/health") HEAD'i eşlemez: Java'da token'sız HEAD 401 alır (parite korunur)
     [Fact]
-    public async Task Health_head_isAccepted()
+    public async Task Health_head_withoutToken_returns401_likeSpringSecurity()
     {
         await using var factory = DbLessFactory();
 
         var response = await factory.CreateClient().SendAsync(new HttpRequestMessage(HttpMethod.Head, "/api/health"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Health_head_withToken_isAccepted()
+    {
+        await using var factory = DbLessFactory();
+
+        var response = await factory.CreateClient().SendAsync(Authorized(factory, HttpMethod.Head, "/api/health"));
 
         // Gövdeyi atmak sunucunun (Kestrel) işidir; TestServer atmaz, bu yüzden yalnızca durum kodu doğrulanır
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
-    public async Task Health_post_returns405ProblemDetail()
+    public async Task Health_post_withoutToken_returns401_beforeTheMethodCheck()
     {
         await using var factory = DbLessFactory();
 
         var response = await factory.CreateClient().PostAsync("/api/health", new StringContent(""));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Health_post_withToken_returns405ProblemDetail()
+    {
+        await using var factory = DbLessFactory();
+        var request = Authorized(factory, HttpMethod.Post, "/api/health");
+        request.Content = new StringContent("");
+
+        var response = await factory.CreateClient().SendAsync(request);
 
         response.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
@@ -56,15 +81,33 @@ public class ApiTests(PostgresTemplateFixture fixture)
     }
 
     [Fact]
-    public async Task UnknownPath_returns404ProblemDetail()
+    public async Task UnknownPath_withToken_returns404ProblemDetail()
+    {
+        await using var factory = DbLessFactory();
+
+        var response = await factory.CreateClient().SendAsync(Authorized(factory, HttpMethod.Get, "/api/nope"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await response.Content.ReadAsStringAsync()).Should().Be(
+            "{\"type\":\"about:blank\",\"title\":\"Not Found\",\"status\":404,\"detail\":\"No static resource api/nope.\",\"instance\":\"/api/nope\"}");
+    }
+
+    [Fact]
+    public async Task UnknownPath_withoutToken_returns401_notFound()
     {
         await using var factory = DbLessFactory();
 
         var response = await factory.CreateClient().GetAsync("/api/nope");
 
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await response.Content.ReadAsStringAsync()).Should().Be(
-            "{\"type\":\"about:blank\",\"title\":\"Not Found\",\"status\":404,\"detail\":\"No static resource api/nope.\",\"instance\":\"/api/nope\"}");
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    // Uygulamanın kendi JwtService'iyle imzalı geçerli token
+    private static HttpRequestMessage Authorized(WebApplicationFactory<Program> factory, HttpMethod method, string path)
+    {
+        var request = new HttpRequestMessage(method, path);
+        request.Headers.TryAddWithoutValidation("Authorization", $"Bearer {factory.Services.GetRequiredService<IJwtService>().GenerateAccessToken(1, true)}");
+        return request;
     }
 
     [Fact]

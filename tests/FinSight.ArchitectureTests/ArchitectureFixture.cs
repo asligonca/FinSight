@@ -36,4 +36,7 @@ public static class ArchitectureFixture
     public const string AuthDtosNs = @"^FinSight\.Modules\.Auth\.Dtos(\..*)?$";
     public const string AuthRepositoriesNs = @"^FinSight\.Modules\.Auth\.Repositories(\..*)?$";
     public const string AuthControllersNs = @"^FinSight\.Modules\.Auth\.Controllers(\..*)?$";
+    public const string AuthServicesNs = @"^FinSight\.Modules\.Auth\.Services(\..*)?$";
+    public const string AuthExceptionsNs = @"^FinSight\.Modules\.Auth\.Exceptions(\..*)?$";
+    public const string AuthSecurityNs = @"^FinSight\.Modules\.Auth\.Security(\..*)?$";
 }
