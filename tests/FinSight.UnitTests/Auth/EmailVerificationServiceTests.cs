@@ -108,6 +108,43 @@ public class EmailVerificationServiceTests
     {
         _generator.Hash(RawToken).Returns(TokenHash);
         _tokens.FindByTokenHashAsync(TokenHash, Arg.Any<CancellationToken>()).Returns(token);
+        _tokens.FindUserIdByTokenHashAsync(TokenHash, Arg.Any<CancellationToken>()).Returns(token.UserId);
+    }
+
+    [Fact]
+    public async Task Verify_takesTheUsersVerificationLockBeforeReadingTheTrackedToken()
+    {
+        GivenTokenFound(UsableToken());
+        GivenStatus(new EmailStatus(Email, false));
+
+        await _service.VerifyAsync(RawToken);
+
+        Received.InOrder(() =>
+        {
+            _tokens.FindUserIdByTokenHashAsync(TokenHash, Arg.Any<CancellationToken>());
+            _tokens.LockUserAsync(UserId, Arg.Any<CancellationToken>());
+            _tokens.FindByTokenHashAsync(TokenHash, Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact]
+    public async Task Verify_unknownToken_takesNoLock()
+    {
+        _generator.Hash(RawToken).Returns(TokenHash);
+
+        (await _service.VerifyAsync(RawToken)).Should().Be(EmailVerificationResult.INVALID);
+        await _tokens.DidNotReceiveWithAnyArgs().LockUserAsync(default, default);
+    }
+
+    [Fact]
+    public async Task Verify_concurrencyConflictOnSave_isInvalidNotAnException()
+    {
+        GivenTokenFound(UsableToken());
+        GivenStatus(new EmailStatus(Email, false));
+        _userService.MarkEmailVerifiedAsync(UserId, Arg.Any<CancellationToken>())
+            .Returns<Task>(_ => throw new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException("0 satır"));
+
+        (await _service.VerifyAsync(RawToken)).Should().Be(EmailVerificationResult.INVALID);
     }
 
     [Fact]

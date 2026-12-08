@@ -198,4 +198,51 @@ public class EmailVerificationServiceIntegrationTests(PostgresTemplateFixture fi
         (await db.ScalarAsync<DateTimeOffset?>("SELECT used_at FROM email_verification_tokens")).Should().BeNull();
         (await db.StringsAsync($"SELECT email || '|' || pending_email FROM users WHERE id = {userId}")).Should().Equal("eski@example.com|yeni@example.com");
     }
+
+    [Fact]
+    public async Task Verify_racingWithResend_isInvalidInsteadOfServerError_andRollsBack()
+    {
+        // Opus K9#2: Verify token'ı okur; araya giren resend token'ı silip yenisini yazar -> Verify'ın "used_at" UPDATE'i 0 satır
+        // etkiler (DbUpdateConcurrencyException, eskiden 500). Kullanıcı kilidi sayesinde token kilitten sonra yeniden okunur
+        await using var db = await fixture.CreateDatabaseAsync();
+        TestHarness? harnessRef = null;
+        long userId = 0;
+        await using var harness = CreateHarness(db, Now, services => services.AddScoped<IEmailVerificationTokenRepository>(sp =>
+            new HookedVerificationTokenRepository(ActivatorUtilities.CreateInstance<EmailVerificationTokenRepository>(sp), async () =>
+            {
+                harnessRef!.Clock.Advance(Cooldown + TimeSpan.FromSeconds(1));
+                await Service(harnessRef, s => s.ResendAsync(userId));
+            })));
+        harnessRef = harness;
+        userId = await InsertUserAsync(db, "ayse@example.com");
+        var raw = await Issue(harness, userId, "ayse@example.com");
+
+        (await Service(harness, s => s.VerifyAsync(raw))).Should().Be(EmailVerificationResult.INVALID);
+
+        (await db.ScalarAsync<bool>("SELECT email_verified FROM users")).Should().BeFalse();
+        (await db.ScalarAsync<long>("SELECT count(*) FROM email_verification_tokens WHERE used_at IS NULL")).Should().Be(1);   // resend'in yeni token'ı duruyor
+        (await db.ScalarAsync<long>("SELECT count(*) FROM email_verification_tokens WHERE used_at IS NOT NULL")).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Verify_waitsForTheUsersVerificationLock()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var harness = CreateHarness(db, Now);
+        var userId = await InsertUserAsync(db, "ayse@example.com");
+        var raw = await Issue(harness, userId, "ayse@example.com");
+
+        await using var holder = await db.OpenAsync();
+        await using var tx = await holder.BeginTransactionAsync();
+        await using (var cmd = new Npgsql.NpgsqlCommand("SELECT pg_advisory_xact_lock(@id)", holder, tx))
+        {
+            cmd.Parameters.AddWithValue("id", userId);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        var pending = Task.Run(() => Service(harness, s => s.VerifyAsync(raw)));
+        (await Task.WhenAny(pending, Task.Delay(TimeSpan.FromMilliseconds(800)))).Should().NotBe(pending, "verify doğrulama kilidini beklemeli");
+        await tx.CommitAsync();
+        (await pending.WaitAsync(TimeSpan.FromSeconds(10))).Should().Be(EmailVerificationResult.VERIFIED);
+    }
 }

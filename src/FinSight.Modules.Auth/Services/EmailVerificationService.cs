@@ -80,13 +80,29 @@ internal sealed class EmailVerificationService(
             // token da HARCANMADI. Kullanıcıya "adres bu arada alındı" ile aynı cevap verilir (INVALID)
             return EmailVerificationResult.INVALID;
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Son savunma: araya giren başka bir işlem (resend token'ı silip yenisini yazdı) "used_at" UPDATE'ini 0 satıra düşürdü.
+            // Transaction geri alındı, token HARCANMADI; kullanıcıya geçersiz-bağlantı cevabı verilir (eskiden 500)
+            return EmailVerificationResult.INVALID;
+        }
     }
 
     private async Task<EmailVerificationResult> VerifyCoreAsync(string rawToken, CancellationToken ct)
     {
         var now = timeProvider.GetUtcNow();
+        var tokenHash = tokenGenerator.Hash(rawToken);
 
-        var token = await tokenRepository.FindByTokenHashAsync(tokenGenerator.Hash(rawToken), ct);
+        // Resend'in aldığı kullanıcı kilidi: sahibi bilmek için kilitsiz, İZLENMEYEN ön okuma; kilitten sonra token izlenerek TAZE
+        // okunur. Yoksa resend token'ı silip yenisini yazarken biz bayat satırı işaretlemeye çalışır, 0 satır etkilenir ve 500 olurdu
+        var userId = await tokenRepository.FindUserIdByTokenHashAsync(tokenHash, ct);
+        if (userId is null)
+        {
+            return EmailVerificationResult.INVALID;
+        }
+        await tokenRepository.LockUserAsync(userId.Value, ct);
+
+        var token = await tokenRepository.FindByTokenHashAsync(tokenHash, ct);
         if (token is null || !token.IsUsable(now))
         {
             return EmailVerificationResult.INVALID;

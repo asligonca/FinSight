@@ -78,6 +78,8 @@ internal sealed class BarrierVerificationTokenRepository(
 {
     public Task<EmailVerificationToken?> FindByTokenHashAsync(string tokenHash, CancellationToken cancellationToken) => inner.FindByTokenHashAsync(tokenHash, cancellationToken);
 
+    public Task<long?> FindUserIdByTokenHashAsync(string tokenHash, CancellationToken cancellationToken) => inner.FindUserIdByTokenHashAsync(tokenHash, cancellationToken);
+
     public Task<EmailVerificationToken?> FindByUserIdAndUsedAtIsNullAsync(long userId, CancellationToken cancellationToken) => inner.FindByUserIdAndUsedAtIsNullAsync(userId, cancellationToken);
 
     public async Task<int> DeleteUnusedByUserIdAsync(long userId, CancellationToken cancellationToken)
@@ -102,6 +104,45 @@ internal sealed class BarrierVerificationTokenRepository(
         }
         await inner.LockUserAsync(userId, cancellationToken);
     }
+}
+
+// Token ilk okunduktan HEMEN sonra (Verify'ın kilitsiz ön okuması) bir kez araya girer: orada başka bir işlem (resend) tamamlanır
+internal sealed class HookedVerificationTokenRepository(
+    IEmailVerificationTokenRepository inner, Func<Task> afterFirstRead) : IEmailVerificationTokenRepository
+{
+    private int _fired;
+
+    private async Task FireOnceAsync()
+    {
+        if (Interlocked.Exchange(ref _fired, 1) == 0)
+        {
+            await afterFirstRead();
+        }
+    }
+
+    public async Task<EmailVerificationToken?> FindByTokenHashAsync(string tokenHash, CancellationToken cancellationToken)
+    {
+        var token = await inner.FindByTokenHashAsync(tokenHash, cancellationToken);
+        await FireOnceAsync();
+        return token;
+    }
+
+    public async Task<long?> FindUserIdByTokenHashAsync(string tokenHash, CancellationToken cancellationToken)
+    {
+        var userId = await inner.FindUserIdByTokenHashAsync(tokenHash, cancellationToken);
+        await FireOnceAsync();
+        return userId;
+    }
+
+    public Task<EmailVerificationToken?> FindByUserIdAndUsedAtIsNullAsync(long userId, CancellationToken cancellationToken) => inner.FindByUserIdAndUsedAtIsNullAsync(userId, cancellationToken);
+
+    public Task<int> DeleteUnusedByUserIdAsync(long userId, CancellationToken cancellationToken) => inner.DeleteUnusedByUserIdAsync(userId, cancellationToken);
+
+    public void Add(EmailVerificationToken token) => inner.Add(token);
+
+    public Task SaveChangesAsync(CancellationToken cancellationToken) => inner.SaveChangesAsync(cancellationToken);
+
+    public Task LockUserAsync(long userId, CancellationToken cancellationToken) => inner.LockUserAsync(userId, cancellationToken);
 }
 
 // Email değişikliği onaylandıktan HEMEN sonra (commit'ten önce) başka biri aynı adresi alır: Java hatası #5'in yarışı

@@ -11,6 +11,9 @@ internal sealed class EmailVerificationTokenRepository(FinSightDbContext db) : I
     public Task<EmailVerificationToken?> FindByTokenHashAsync(string tokenHash, CancellationToken cancellationToken)
         => Tokens.FirstOrDefaultAsync(t => t.TokenHash == tokenHash, cancellationToken);
 
+    public async Task<long?> FindUserIdByTokenHashAsync(string tokenHash, CancellationToken cancellationToken)
+        => await Tokens.AsNoTracking().Where(t => t.TokenHash == tokenHash).Select(t => (long?)t.UserId).FirstOrDefaultAsync(cancellationToken);
+
     public Task<EmailVerificationToken?> FindByUserIdAndUsedAtIsNullAsync(long userId, CancellationToken cancellationToken)
         => Tokens.FirstOrDefaultAsync(t => t.UserId == userId && t.UsedAt == null, cancellationToken);
 

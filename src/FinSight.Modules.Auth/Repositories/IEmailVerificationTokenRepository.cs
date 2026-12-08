@@ -7,6 +7,10 @@ internal interface IEmailVerificationTokenRepository
     // Tıklamada: gelen ham token hash'lenir, bu hash ile aranır (uk_..._token_hash index'i). İzlenir (dirty checking ile used_at yazılır)
     Task<EmailVerificationToken?> FindByTokenHashAsync(string tokenHash, CancellationToken cancellationToken);
 
+    // Aynı arama, ama yalnız sahibinin id'si ve İZLENMEZ: Verify kullanıcı kilidini almak için önce userId'yi bilmek zorunda; kilitten
+    // sonra token izlenerek TAZE okunur (izlenen bayat bir kopya, kilidi beklerken silinen token'ı hâlâ "var" gösterirdi)
+    Task<long?> FindUserIdByTokenHashAsync(string tokenHash, CancellationToken cancellationToken);
+
     // Kullanıcının kullanılmamış token'ı (partial unique index sayesinde en fazla 1). "Tekrar gönder" bekleme kontrolü için
     Task<EmailVerificationToken?> FindByUserIdAndUsedAtIsNullAsync(long userId, CancellationToken cancellationToken);
 
