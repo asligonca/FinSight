@@ -66,6 +66,14 @@ public sealed class ProblemDetailsMiddleware(
             return;
         }
 
+        // Kestrel MaxRequestBodySize aşımı. Java/Tomcat JSON gövdesine sınır koymaz; en yakın Spring karşılığı
+        // MaxUploadSizeExceededException ProblemDetail'idir (413 "Content Too Large")
+        if (exception is BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge })
+        {
+            await ProblemDetailWriter.WriteAsync(context, new ProblemResponse(413, "Content Too Large", "Maximum upload size exceeded"));
+            return;
+        }
+
         if (exception is BadHttpRequestException bad)
         {
             await ProblemDetailWriter.WriteAsync(context, new ProblemResponse(bad.StatusCode, null, null));

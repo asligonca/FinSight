@@ -20,22 +20,12 @@ public static class JsonRequestCharset
                 && IsJson(parsed) && parsed.Charset.HasValue
                 && TryGetEncoding(parsed.Charset.Value, out var encoding) && encoding.CodePage != Encoding.UTF8.CodePage)
             {
-                using var buffer = new MemoryStream();
-                await request.Body.CopyToAsync(buffer, context.RequestAborted);
+                // Gövde TAMPONLANMAZ: bayt bayt UTF-8'e akıtılır. Kimliksiz büyük bir gövde bellekte kopyalanmasın diye bu ara katman
+                // kimlik doğrulamadan SONRA çalışır (Spring Security gövdeyi okumadan 401 verir); gövde ancak controller okurken çevrilir.
                 var strict = Encoding.GetEncoding(encoding.CodePage, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
-                string text;
-                try
-                {
-                    text = strict.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
-                }
-                catch (DecoderFallbackException)
-                {
-                    throw new JsonException("Request body is not valid in its declared charset");
-                }
-
-                var utf8 = Encoding.UTF8.GetBytes(text);
-                request.Body = new MemoryStream(utf8);
-                request.ContentLength = utf8.Length;
+                request.Body = new StrictTranscodingStream(Encoding.CreateTranscodingStream(request.Body, strict, Encoding.UTF8, leaveOpen: true));
+                // Çevrilen uzunluk önceden bilinmez; eski Content-Length kalırsa okuyucular erken keser ya da bekler
+                request.ContentLength = null;
                 parsed.Charset = "utf-8";
                 request.ContentType = parsed.ToString();
             }
@@ -59,4 +49,73 @@ public static class JsonRequestCharset
     private static bool IsJson(MediaTypeHeaderValue type)
         => type.MediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase)
            || (type.MediaType.HasValue && type.MediaType.Value.EndsWith("+json", StringComparison.OrdinalIgnoreCase));
+}
+
+// Geçersiz bayt dizisinde DecoderFallbackException yerine JsonException fırlatır: ProblemDetailsMiddleware bunu
+// "Failed to read request" 400'üne çevirir (Spring HttpMessageNotReadableException).
+internal sealed class StrictTranscodingStream(Stream inner) : Stream
+{
+    public override bool CanRead => true;
+
+    public override bool CanSeek => false;
+
+    public override bool CanWrite => false;
+
+    public override long Length => throw new NotSupportedException();
+
+    public override long Position
+    {
+        get => throw new NotSupportedException();
+        set => throw new NotSupportedException();
+    }
+
+    public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+    public override int Read(Span<byte> buffer)
+    {
+        try
+        {
+            return inner.Read(buffer);
+        }
+        catch (DecoderFallbackException)
+        {
+            throw Invalid();
+        }
+    }
+
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        => ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await inner.ReadAsync(buffer, cancellationToken);
+        }
+        catch (DecoderFallbackException)
+        {
+            throw Invalid();
+        }
+    }
+
+    public override void Flush()
+    {
+    }
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            inner.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+
+    private static JsonException Invalid() => new("Request body is not valid in its declared charset");
 }
