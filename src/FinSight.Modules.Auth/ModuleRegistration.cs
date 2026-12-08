@@ -25,6 +25,14 @@ public static class ModuleRegistration
         services.AddAuthSecurityServices();
         services.AddAuthDomainServices();
         services.AddAuthMailServices();
+        return services.AddAuthWebServices();
+    }
+
+    // Web katmanı: controller'ların bulunması ve exception -> ProblemDetail eşlemeleri. Veri/iş tarafından ayrı: web testleri DB'siz bunu kullanır
+    internal static IServiceCollection AddAuthWebServices(this IServiceCollection services)
+    {
+        // Controller başka assembly'de: MVC'ye bildirilir (Api'nin referans taramasına güvenilmez)
+        services.AddControllers().AddApplicationPart(typeof(ModuleRegistration).Assembly);
         return services.AddAuthExceptionMappings();
     }
 
