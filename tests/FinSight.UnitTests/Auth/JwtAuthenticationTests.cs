@@ -35,7 +35,10 @@ public class JwtAuthenticationTests
             app.MapGet("/api/users/me", (ICurrentUser user) => $"user:{user.UserId}");
             app.MapPatch("/api/users/me", (ICurrentUser user) => $"patched:{user.UserId}");
             app.MapGet("/api/claims", (ClaimsPrincipal principal) =>
-                string.Join(',', principal.Claims.Select(c => c.Type).Order()) + $"|verified={principal.IsEmailVerified()}");
+            {
+                var verified = bool.TryParse(principal.FindFirst("email_verified")?.Value, out var flag) && flag;
+                return string.Join(',', principal.Claims.Select(c => c.Type).Order()) + $"|verified={verified}";
+            });
             app.MapGet("/api/never", () => "unreachable").RequireAuthorization("Never");
         },
         clock);
@@ -409,20 +412,5 @@ public class JwtAuthenticationTests
         var response = await app.Client.GetAsync("/api/never");
 
         await AssertUnauthorizedAsync(response, "/api/never");
-    }
-
-    // ---------- email_verified yardımcısı ----------
-
-    [Fact]
-    public void IsEmailVerified_readsTheClaim_andDefaultsToFalse()
-    {
-        static ClaimsPrincipal With(params Claim[] claims) => new(new ClaimsIdentity(claims, "Test"));
-
-        With(new Claim("email_verified", "true", ClaimValueTypes.Boolean)).IsEmailVerified().Should().BeTrue();
-        With(new Claim("email_verified", "True")).IsEmailVerified().Should().BeTrue();
-        With(new Claim("email_verified", "false")).IsEmailVerified().Should().BeFalse();
-        With(new Claim("email_verified", "1")).IsEmailVerified().Should().BeFalse();
-        With(new Claim("email_verified", "")).IsEmailVerified().Should().BeFalse();
-        With().IsEmailVerified().Should().BeFalse();
     }
 }

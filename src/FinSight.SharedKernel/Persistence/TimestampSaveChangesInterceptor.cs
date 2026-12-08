@@ -49,7 +49,10 @@ public sealed class TimestampSaveChangesInterceptor(TimeProvider timeProvider) :
                 case EntityState.Modified when entry.Properties.Any(p => p.IsModified):
                     Set(entry, UpdatedAtColumn, now);
                     // updatable=false: created_at hiçbir koşulda güncellenmez
-                    Find(entry, CreatedAtColumn)?.Let(p => p.IsModified = false);
+                    if (Find(entry, CreatedAtColumn) is { } createdAt)
+                    {
+                        createdAt.IsModified = false;
+                    }
                     break;
             }
         }
@@ -83,9 +86,4 @@ public sealed class TimestampSaveChangesInterceptor(TimeProvider timeProvider) :
         }
         return null;
     }
-}
-
-internal static class ObjectExtensions
-{
-    public static void Let<T>(this T value, Action<T> action) => action(value);
 }

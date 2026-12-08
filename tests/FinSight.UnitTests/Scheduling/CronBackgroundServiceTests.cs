@@ -37,7 +37,9 @@ public class CronBackgroundServiceTests
             }
         }
 
-        public async Task WaitForRunAsync() => await _signal.WaitAsync(TimeSpan.FromSeconds(10));
+        // Gerçek zaman yalnız hata durumunda (10 sn zaman aşımı) devreye girer; bekleme sonucu doğrulanır, sessizce yutulmaz
+        public async Task WaitForRunAsync()
+            => (await _signal.WaitAsync(TimeSpan.FromSeconds(10))).Should().BeTrue("zamanlanmış iş 10 sn içinde çalışmalıydı");
     }
 
     private static TrackedFakeTimeProvider ClockAt(string utc) => new(DateTimeOffset.Parse(utc));
@@ -51,11 +53,8 @@ public class CronBackgroundServiceTests
 
         service.IsEnabled.Should().BeFalse();
         await service.StartAsync(CancellationToken.None);
-        // ExecuteAsync eşzamansız başlar: "kapalı" satırı görülene dek beklenir (Stop erken gelirse hiç çalışmayabilir)
-        for (var i = 0; i < 1000 && logger.Entries.Count == 0; i++)
-        {
-            await Task.Delay(5);
-        }
+        // Kapalı servis ExecuteAsync'ten hemen döner: "kapalı" satırı yazıldıktan sonra görev tamamlanır (yoklama/uyku yok)
+        await service.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(10));
         clock.Advance(TimeSpan.FromDays(10));
         await service.StopAsync(CancellationToken.None);
 
@@ -74,9 +73,10 @@ public class CronBackgroundServiceTests
         await service.StartAsync(CancellationToken.None);
         await clock.WaitForTimersAsync(1);
 
+        // 02:59 henüz erken: zamanlayıcı tetiklenmez. Gerçek zamanla beklemeye gerek yok; erken çalışma olsaydı aşağıdaki
+        // RunTimes doğrulaması (ilk çalışma tam 03:00) yakalar
         clock.Advance(TimeSpan.FromHours(2).Add(TimeSpan.FromMinutes(59)));
-        await Task.Delay(50);
-        service.Runs.Should().Be(0);   // 02:59 henüz erken
+        service.Runs.Should().Be(0);
 
         clock.Advance(TimeSpan.FromMinutes(1));
         await service.WaitForRunAsync();
@@ -138,7 +138,7 @@ public class CronBackgroundServiceTests
 
         var stop = service.StopAsync(CancellationToken.None);
 
-        (await Task.WhenAny(stop, Task.Delay(TimeSpan.FromSeconds(5)))).Should().BeSameAs(stop);
+        await stop.WaitAsync(TimeSpan.FromSeconds(5));
         service.Runs.Should().Be(0);
     }
 

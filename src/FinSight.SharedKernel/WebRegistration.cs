@@ -5,13 +5,12 @@ using FinSight.SharedKernel.Web;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 
 namespace FinSight.SharedKernel;
 
 public static class WebRegistration
 {
-    // Tüm Options sınıflarını singleton olarak ve IOptions<T> olarak kaydeder
+    // Tüm Options sınıflarını doğrudan singleton olarak kaydeder (servisler somut tipi ister; IOptions<T> hiçbir yerde çözülmüyor)
     public static IServiceCollection AddFinSightSettings(this IServiceCollection services, FinSightSettings settings)
     {
         services.AddSingleton(settings);
@@ -32,7 +31,6 @@ public static class WebRegistration
         where T : class
     {
         services.AddSingleton(options);
-        services.AddSingleton<IOptions<T>>(Options.Create(options));
     }
 
     // MVC: Jackson uyumlu JSON, modül controller'ları için genel doğrulama filtresi, ModelState otomatik 400'ü KAPALI
