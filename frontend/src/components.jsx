@@ -27,6 +27,11 @@ const ICONS = {
   bolt: 'M13 3L5 13h6l-1 8 8-10h-6z',
   home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
   plus: 'M12 5v14M5 12h14',
+  lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',
+  server: 'M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01',
+  database: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
+  window: 'M3 5h18v14H3zM3 9h18M6 7h.01M9 7h.01',
+  help: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01',
 }
 
 export function Icon({ name, size = 18, className }) {
@@ -119,7 +124,7 @@ export function Header() {
           ) : (
             <>
               <Link to="/login" className="btn btn-text nav-opt">Giriş yap</Link>
-              <Link to="/register" className="btn btn-solid nav-opt">Hesap oluştur</Link>
+              <Link to="/register" className="btn btn-solid nav-opt">Ücretsiz hesap aç</Link>
             </>
           )}
           <button type="button" className="burger" aria-label={open ? 'Menüyü kapat' : 'Menüyü aç'} aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen(!open)}>
@@ -138,7 +143,7 @@ export function Header() {
           ) : (
             <>
               <Link to="/login">Giriş yap</Link>
-              <Link to="/register" className="btn btn-solid">Hesap oluştur</Link>
+              <Link to="/register" className="btn btn-solid">Ücretsiz hesap aç</Link>
             </>
           )}
         </nav>
@@ -149,29 +154,45 @@ export function Header() {
 
 const REPO = 'https://github.com/asligonca/FinSight'
 
-export function Footer({ status }) {
+export function Footer({ status, cta = false }) {
   const label = { checking: 'API kontrol ediliyor…', up: 'API çalışıyor', down: "API'ye ulaşılamıyor" }[status]
   return (
-    <footer className="footer">
+    <footer className={`footer${cta ? ' closing' : ''}`}>
       <div className="wrap">
+        {cta && (
+          <div className="closing-cta">
+            <div>
+              <h2>Ücretsiz hesabını aç</h2>
+              <p className="section-lead">Parolanı belirle, e-postanı doğrula; hesabın hazır.</p>
+              <div className="actions">
+                <Link to="/register" className="btn btn-solid btn-xl">Ücretsiz hesap aç<Icon name="arrowRight" size={18} /></Link>
+              </div>
+            </div>
+            <ul className="closing-checks">
+              <li><Icon name="check" size={16} />Hesap ücreti 0 ₺</li>
+              <li><Icon name="check" size={16} />E-posta doğrulamalı kayıt</li>
+              <li><Icon name="check" size={16} />Paranı tutmaz</li>
+            </ul>
+          </div>
+        )}
         <div className="footer-grid">
           <div>
             <Logo />
-            <p className="footer-slogan">Gelirin, giderin ve bütçen tek bir yerde.</p>
+            <p className="footer-slogan">Kişisel finans uygulaması.</p>
             <p className={`pill status-${status}`}><span className="dot" aria-hidden="true" />{label}</p>
           </div>
-          <div>
-            <h2>Ürün</h2>
+          <nav aria-label="Ürün">
+            <p className="footer-h">Ürün</p>
             <ul>{SECTIONS.map(([l, id]) => <li key={id}><Link to={`/#${id}`}>{l}</Link></li>)}</ul>
-          </div>
-          <div>
-            <h2>Hesap</h2>
+          </nav>
+          <nav aria-label="Hesap">
+            <p className="footer-h">Hesap</p>
             <ul><li><Link to="/account">Hesabım</Link></li></ul>
-          </div>
-          <div>
-            <h2>Proje</h2>
+          </nav>
+          <nav aria-label="Proje">
+            <p className="footer-h">Proje</p>
             <ul><li><a href={REPO} target="_blank" rel="noreferrer">GitHub'da kaynak kod</a></li></ul>
-          </div>
+          </nav>
         </div>
         <div className="footer-legal">
           <p>FinSight, öğrenme odaklı bir portföy projesidir. Banka, ödeme kuruluşu ya da yatırım danışmanı değildir ve paranı tutmaz. Bu sitedeki örnek tutarlar temsilidir.</p>
@@ -183,7 +204,7 @@ export function Footer({ status }) {
 }
 
 // Sayfa iskeleti: üst menü + içerik + alt bilgi. API durumu altbilgideki rozete gider.
-export function Layout({ children }) {
+export function Layout({ children, home = false }) {
   const [apiState, setApiState] = useState('checking')
   useEffect(() => {
     let live = true
@@ -192,10 +213,10 @@ export function Layout({ children }) {
   }, [])
   return (
     <>
-      <a className="skip" href="#main">İçeriğe geç</a>
+      <a className="skip-link" href="#main">İçeriğe geç</a>
       <Header />
-      <main id="main" tabIndex={-1}>{children}</main>
-      <Footer status={apiState} />
+      <main id="main" className={home ? 'is-home' : undefined}>{children}</main>
+      <Footer status={apiState} cta={home} />
     </>
   )
 }
