@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="BCrypt.Net-Next" />
+    <!-- JWT üretimi/Google ID token doğrulaması için Microsoft.IdentityModel (JsonWebTokenHandler) -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\FinSight.SharedKernel\FinSight.SharedKernel.csproj" />
