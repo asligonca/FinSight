@@ -13,7 +13,7 @@ namespace FinSight.IntegrationTests.Auth;
 [Collection(DatabaseCollection.Name)]
 public class AuthRepositoryTests(PostgresTemplateFixture fixture)
 {
-    private static readonly DateTimeOffset Now = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Now = new(2099, 12, 7, 12, 0, 0, TimeSpan.Zero); // gerçek saatten (created_at) sonra olmalı; sabit tarih zamanla geçmişte kalıp check kısıtını bozmasın
 
     // ---------- UserIdentityRepository ----------
 
