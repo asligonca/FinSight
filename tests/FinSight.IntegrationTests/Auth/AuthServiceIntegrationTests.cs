@@ -1,0 +1,267 @@
+using FinSight.IntegrationTests.Support;
+using FinSight.Modules.Auth.Dtos;
+using FinSight.Modules.Auth.Events;
+using FinSight.Modules.Auth.Exceptions;
+using FinSight.Modules.Auth.Security;
+using FinSight.Modules.Auth.Services;
+using FinSight.Modules.User.Exceptions;
+using FinSight.SharedKernel.Persistence;
+using FinSight.SharedKernel.Web;
+using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
+using static FinSight.IntegrationTests.Auth.AuthTestSupport;
+
+namespace FinSight.IntegrationTests.Auth;
+
+// AuthService / GoogleAuthService uçtan uca (gerçek UnitOfWork, olay dağıtıcı, PostgreSQL; JWT ve Google sahte)
+[Collection(DatabaseCollection.Name)]
+public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
+    private const string Password = "cok-uzun-bir-sifre-123";
+
+    private readonly EventCollector<VerificationEmailRequested> _verification = new();
+    private readonly EventCollector<EmailChangeNoticeRequested> _notices = new();
+
+    private TestHarness Harness(TestDatabase db, Action<IServiceCollection>? configure = null)
+        => CreateHarness(db, Now, services =>
+        {
+            services.AddSingleton<IAfterCommitHandler<VerificationEmailRequested>>(_verification);
+            services.AddSingleton<IAfterCommitHandler<EmailChangeNoticeRequested>>(_notices);
+            configure?.Invoke(services);
+        });
+
+    private static Task<T> Auth<T>(TestHarness harness, Func<IAuthService, Task<T>> action)
+        => WithScopeAsync(harness, sp => action(sp.GetRequiredService<IAuthService>()));
+
+    private static Task Auth(TestHarness harness, Func<IAuthService, Task> action)
+        => WithScopeAsync(harness, sp => action(sp.GetRequiredService<IAuthService>()));
+
+    private static Task<RegisterResponse> Register(TestHarness harness, string email = "Ayse@Example.com")
+        => Auth(harness, s => s.RegisterAsync(new RegisterRequest("Ayşe", "Yılmaz", email, Password)));
+
+    [Fact]
+    public async Task Register_createsUserIdentityAndToken_andRaisesTheMailEventOnlyAfterCommit()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var harness = Harness(db);
+
+        var response = await Register(harness);
+
+        response.Email.Should().Be("ayse@example.com");
+        (await db.StringsAsync("SELECT provider FROM user_identities")).Should().Equal("LOCAL");
+        (await db.ScalarAsync<string>("SELECT password_hash FROM user_identities")).Should().StartWith("$2a$10$");
+        (await db.ScalarAsync<long>("SELECT count(*) FROM email_verification_tokens")).Should().Be(1);
+        var raised = _verification.Events.Should().ContainSingle().Subject;
+        raised.UserId.Should().Be(response.Id);
+        raised.Purpose.Should().Be(VerificationPurpose.REGISTRATION);
+        raised.Email.Should().Be("ayse@example.com");
+    }
+
+    [Fact]
+    public async Task Register_duplicateEmail_conflictsAndRaisesNoEventOrRows()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var harness = Harness(db);
+        await Register(harness);
+        _verification.Events.Should().HaveCount(1);
+
+        var act = () => Register(harness, "AYSE@example.com");
+
+        await act.Should().ThrowAsync<EmailAlreadyExistsException>();
+        _verification.Events.Should().HaveCount(1);
+        (await db.ScalarAsync<long>("SELECT count(*) FROM users")).Should().Be(1);
+        (await db.ScalarAsync<long>("SELECT count(*) FROM user_identities")).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Login_unverifiedUserGetsSession_wrongPasswordUnknownEmailAndGoogleOnlyAllLookAlike()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var harness = Harness(db);
+        var registered = await Register(harness);
+        await InsertGoogleOnlyUserAsync(db, "google-only@example.com", "sub-g");
+
+        var session = await Auth(harness, s => s.LoginAsync(new LoginRequest("  AYSE@example.com ", Password)));
+
+        session.AccessToken.Should().Be($"access-{registered.Id}-False");   // doğrulanmamış kullanıcı da girer
+        session.ExpiresIn.Should().Be(300);
+        session.RefreshToken.ExpiresAt.Should().Be(Now + RefreshTtl);
+        (await db.ScalarAsync<DateTimeOffset>("SELECT last_login_at FROM user_identities WHERE provider = 'LOCAL'")).Should().Be(Now);
+        (await db.ScalarAsync<long>("SELECT count(*) FROM refresh_tokens")).Should().Be(1);
+
+        foreach (var (email, password) in new[] { ("ayse@example.com", "yanlis-sifre-123456"), ("yok@example.com", Password), ("google-only@example.com", Password) })
+        {
+            var act = () => Auth(harness, s => s.LoginAsync(new LoginRequest(email, password)));
+            await act.Should().ThrowAsync<BadCredentialsException>();
+        }
+    }
+
+    [Fact]
+    public async Task Login_pendingDeletion_isRevealedOnlyWithTheRightPassword_andRestoreReopensTheAccount()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var harness = Harness(db);
+        var registered = await Register(harness);
+        await Auth(harness, s => s.RequestAccountDeletionAsync(registered.Id, new ConfirmPasswordRequest(Password, null)));
+
+        var wrong = () => Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", "yanlis-sifre-123456")));
+        await wrong.Should().ThrowAsync<BadCredentialsException>();
+        var pending = () => Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", Password)));
+        (await pending.Should().ThrowAsync<AccountPendingDeletionException>()).Which.PurgeAt.Should().Be(Now.AddDays(30));
+
+        await Auth(harness, s => s.RestoreAccountAsync(new LoginRequest("ayse@example.com", Password)));
+        (await Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", Password)))).Should().NotBeNull();
+
+        // süre dolmuş ama purge çalışmamış: yanlış şifreyle aynı cevap
+        await Auth(harness, s => s.RequestAccountDeletionAsync(registered.Id, new ConfirmPasswordRequest(Password, null)));
+        harness.Clock.Advance(TimeSpan.FromDays(30));
+        var gone = () => Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", Password)));
+        await gone.Should().ThrowAsync<BadCredentialsException>();
+    }
+
+    [Fact]
+    public async Task Refresh_logout_logoutAll_andChangePassword_revokeSessionsAsDocumented()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var harness = Harness(db);
+        var registered = await Register(harness);
+        var s1 = await Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", Password)));
+        var s2 = await Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", Password)));
+
+        var refreshed = await Auth(harness, s => s.RefreshAsync(s1.RefreshToken.RawToken));
+        refreshed.Should().NotBeNull();
+        (await Auth(harness, s => s.RefreshAsync(s1.RefreshToken.RawToken))).Should().BeNull();   // reuse
+        (await Auth(harness, s => s.RefreshAsync(refreshed!.RefreshToken.RawToken))).Should().BeNull();   // aile iptal
+
+        await Auth(harness, async s => { await s.LogoutAsync(s2.RefreshToken.RawToken); return 0; });
+        (await Auth(harness, s => s.RefreshAsync(s2.RefreshToken.RawToken))).Should().BeNull();
+
+        var s3 = await Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", Password)));
+        await Auth(harness, async s => { await s.ChangePasswordAsync(registered.Id, new ChangePasswordRequest(Password, null, "yeni-cok-uzun-sifre-456")); return 0; });
+        (await Auth(harness, s => s.RefreshAsync(s3.RefreshToken.RawToken))).Should().BeNull();
+        (await Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", "yeni-cok-uzun-sifre-456")))).Should().NotBeNull();
+        var old = () => Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", Password)));
+        await old.Should().ThrowAsync<BadCredentialsException>();
+
+        var s4 = await Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", "yeni-cok-uzun-sifre-456")));
+        await Auth(harness, async s => { await s.LogoutAllAsync(registered.Id); return 0; });
+        (await Auth(harness, s => s.RefreshAsync(s4.RefreshToken.RawToken))).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ChangeEmail_requiresVerifiedAccount_sendsVerificationToNewAddressAndNoticeToOldOne()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var harness = Harness(db);
+        var registered = await Register(harness);
+
+        var unverified = () => Auth(harness, s => s.ChangeEmailAsync(registered.Id, new ChangeEmailRequest(Password, null, "yeni@example.com")));
+        await unverified.Should().ThrowAsync<EmailNotVerifiedException>();
+
+        await db.ExecuteAsync("UPDATE users SET email_verified = TRUE");
+        harness.Clock.Advance(TimeSpan.FromMinutes(2));   // kayıttaki doğrulama token'ının bekleme süresi geçsin
+        await Auth(harness, async s => { await s.ChangeEmailAsync(registered.Id, new ChangeEmailRequest(Password, null, "Yeni@Example.com")); return 0; });
+
+        (await db.StringsAsync("SELECT email || '|' || pending_email FROM users")).Should().Equal("ayse@example.com|yeni@example.com");
+        var mail = _verification.Events.Last();
+        (mail.Email, mail.Purpose).Should().Be(("yeni@example.com", VerificationPurpose.EMAIL_CHANGE));
+        var notice = _notices.Events.Should().ContainSingle().Subject;
+        (notice.CurrentEmail, notice.NewEmail).Should().Be(("ayse@example.com", "yeni@example.com"));
+
+        // hemen ikinci istek: bekleme süresi (Java hatası #4: 429)
+        var again = () => Auth(harness, s => s.ChangeEmailAsync(registered.Id, new ChangeEmailRequest(Password, null, "baska@example.com")));
+        await again.Should().ThrowAsync<VerificationResendTooSoonException>();
+        (await db.StringsAsync("SELECT pending_email FROM users")).Should().Equal("yeni@example.com");   // reddedilen istek geri alındı
+        _notices.Events.Should().HaveCount(1);
+    }
+
+    // ---------- Google ----------
+
+    private static async Task InsertGoogleOnlyUserAsync(TestDatabase db, string email, string sub)
+    {
+        var id = await InsertUserAsync(db, email, verified: true);
+        await db.ExecuteAsync("INSERT INTO user_identities (user_id, provider, provider_user_id) VALUES (@u, 'GOOGLE', @s)", ("u", id), ("s", sub));
+    }
+
+    private static Task<T> GoogleService<T>(TestHarness harness, Func<IGoogleAuthService, Task<T>> action)
+        => WithScopeAsync(harness, sp => action(sp.GetRequiredService<IGoogleAuthService>()));
+
+    private static void GivenGoogle(TestHarness harness, GoogleProfile profile)
+        => harness.CreateScope().ServiceProvider.GetRequiredService<IGoogleIdTokenVerifier>()
+            .VerifyAsync("token", Arg.Any<CancellationToken>()).Returns(profile);
+
+    [Fact]
+    public async Task GoogleLogin_newUser_isCreatedVerifiedWithoutPassword_andSecondLoginReusesTheIdentity()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var harness = Harness(db);
+        GivenGoogle(harness, new GoogleProfile("sub-1", "Yeni@Example.com", true, "Ayşe", null));
+
+        var first = await GoogleService(harness, s => s.LoginAsync(new GoogleLoginRequest("token")));
+        var second = await GoogleService(harness, s => s.LoginAsync(new GoogleLoginRequest("token")));
+
+        first.AccessToken.Should().EndWith("-True");
+        second.Should().NotBeNull();
+        (await db.StringsAsync("SELECT email || '|' || email_verified FROM users")).Should().Equal("yeni@example.com|true");
+        (await db.StringsAsync("SELECT provider || '|' || provider_user_id FROM user_identities")).Should().Equal("GOOGLE|sub-1");
+        (await db.ScalarAsync<DateTimeOffset>("SELECT last_login_at FROM user_identities")).Should().Be(Now);
+    }
+
+    [Fact]
+    public async Task GoogleLogin_unverifiedLocalAccount_isTakenOver_theAttackersPasswordAndSessionsAndProfileAreGone()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var harness = Harness(db);
+        var registered = await Register(harness, "kurban@example.com");   // saldırgan önceden kayıt oldu
+        var attackerSession = await Auth(harness, s => s.LoginAsync(new LoginRequest("kurban@example.com", Password)));
+        await db.ExecuteAsync("UPDATE users SET phone = '+905551234567', birthday = DATE '1990-01-01' WHERE id = @id", ("id", registered.Id));
+        GivenGoogle(harness, new GoogleProfile("sub-victim", "kurban@example.com", true, "Gerçek", "Sahip"));
+
+        await GoogleService(harness, s => s.LoginAsync(new GoogleLoginRequest("token")));
+
+        (await db.StringsAsync("SELECT provider FROM user_identities ORDER BY provider")).Should().Equal("GOOGLE");   // LOCAL şifre silindi
+        (await db.StringsAsync("SELECT first_name || '|' || last_name || '|' || COALESCE(phone, '-') || '|' || COALESCE(birthday::text, '-') || '|' || email_verified FROM users"))
+            .Should().Equal("Gerçek|Sahip|-|-|true");
+        (await Auth(harness, s => s.RefreshAsync(attackerSession.RefreshToken.RawToken))).Should().BeNull();
+        var attackerLogin = () => Auth(harness, s => s.LoginAsync(new LoginRequest("kurban@example.com", Password)));
+        await attackerLogin.Should().ThrowAsync<BadCredentialsException>();
+    }
+
+    [Fact]
+    public async Task GoogleLogin_verifiedLocalAccount_isJustLinked_andKeepsItsPassword()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var harness = Harness(db);
+        var registered = await Register(harness, "ayse@example.com");
+        await db.ExecuteAsync("UPDATE users SET email_verified = TRUE");
+        GivenGoogle(harness, new GoogleProfile("sub-1", "ayse@example.com", true, "Başka", "Ad"));
+
+        await GoogleService(harness, s => s.LoginAsync(new GoogleLoginRequest("token")));
+
+        (await db.StringsAsync("SELECT provider FROM user_identities ORDER BY provider")).Should().Equal("GOOGLE", "LOCAL");
+        (await db.StringsAsync("SELECT first_name FROM users")).Should().Equal("Ayşe");   // profil dokunulmadı
+        (await Auth(harness, s => s.LinkedProvidersAsync(registered.Id))).Should().Equal(AuthProvider.LOCAL, AuthProvider.GOOGLE);
+    }
+
+    [Fact]
+    public async Task GoogleLogin_takeoverKeepsDeletedAt_javaParity_andRestoreWorksWithGoogle()
+    {
+        // Karar #10: Java takeover'da deleted_at'i temizlemez. Silinme bekleyen hesapta Google login 403, /google/restore ile geri alınır
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var harness = Harness(db);
+        var registered = await Register(harness, "ayse@example.com");
+        await db.ExecuteAsync("UPDATE users SET deleted_at = @d", ("d", Now.AddDays(-1)));
+        GivenGoogle(harness, new GoogleProfile("sub-1", "ayse@example.com", true, "Ayşe", null));
+
+        var login = () => GoogleService(harness, s => s.LoginAsync(new GoogleLoginRequest("token")));
+        await login.Should().ThrowAsync<AccountPendingDeletionException>();
+        // exception transaction'ı geri aldı: bağlama da yazılmadı (Java'da da @Transactional geri alırdı)
+        (await db.ScalarAsync<long>("SELECT count(*) FROM user_identities WHERE provider = 'GOOGLE'")).Should().Be(0);
+        (await db.ScalarAsync<DateTimeOffset?>("SELECT deleted_at FROM users")).Should().NotBeNull();
+
+        await db.ExecuteAsync("INSERT INTO user_identities (user_id, provider, provider_user_id) VALUES (@u, 'GOOGLE', 'sub-1')", ("u", registered.Id));
+        await GoogleService(harness, async s => { await s.RestoreAsync(new GoogleLoginRequest("token")); return 0; });
+        (await db.ScalarAsync<DateTimeOffset?>("SELECT deleted_at FROM users")).Should().BeNull();
+    }
+}
