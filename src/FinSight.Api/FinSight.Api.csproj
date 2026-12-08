@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\FinSight.SharedKernel\FinSight.SharedKernel.csproj" />
+    <ProjectReference Include="..\FinSight.Modules.User\FinSight.Modules.User.csproj" />
+    <ProjectReference Include="..\FinSight.Modules.Auth\FinSight.Modules.Auth.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Flyway SQL dosyaları Java projesinden byte-byte kopya; mantıksal ad = Flyway'deki yol (db/migration/V1__x.sql) -->
+    <EmbeddedResource Include="db\migration\*.sql" LogicalName="db/migration/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="FinSight.UnitTests" />
+    <InternalsVisibleTo Include="FinSight.IntegrationTests" />
+    <InternalsVisibleTo Include="FinSight.ArchitectureTests" />
+  </ItemGroup>
+</Project>
