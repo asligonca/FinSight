@@ -4,8 +4,6 @@ using System.Text.Json.Serialization;
 
 namespace FinSight.SharedKernel.Web;
 
-// Java Instant ↔ DateTimeOffset. Yazım: DateTimeFormatter.ISO_INSTANT — kesir YOK ya da 3/6/9 hane (nano'nun en kısa 3'lü grubu), her zaman 'Z'.
-// Örn. 2024-05-01T10:00:00Z, ...00.120Z, ...00.123456Z, ...00.123456700Z. (DateTimeOffset 100 ns çözünürlüklü: en fazla 7 anlamlı hane.)
 public sealed class InstantJsonConverter : JsonConverter<DateTimeOffset>
 {
     public override DateTimeOffset Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -40,7 +38,6 @@ public sealed class InstantJsonConverter : JsonConverter<DateTimeOffset>
         return utc.ToString("yyyy'-'MM'-'dd'T'HH':'mm':'ss", CultureInfo.InvariantCulture) + fraction + "Z";
     }
 
-    // ISO_INSTANT: tarih T saat, isteğe bağlı 9 haneye kadar kesir, Z (ya da ofset). .NET 7 haneye kadar kesir okur: fazlası kesilir.
     public static bool TryParse(string text, out DateTimeOffset value)
     {
         value = default;

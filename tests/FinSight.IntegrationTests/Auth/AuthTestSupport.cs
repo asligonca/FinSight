@@ -21,7 +21,6 @@ public static class AuthTestSupport
     public static readonly TimeSpan RefreshAbsoluteTtl = TimeSpan.FromDays(30);
     public static readonly TimeSpan Cooldown = TimeSpan.FromSeconds(60);
 
-    // Gerçek User + Auth modeli (V1..V5), repository'ler ve servisler. Dış dünya (JWT, Google) sahte; commit sonrası olaylar toplanır
     public static TestHarness CreateHarness(
         TestDatabase database,
         DateTimeOffset? now = null,
@@ -57,14 +56,13 @@ public static class AuthTestSupport
             configure?.Invoke(services);
         });
 
-    // Eski "oturum ya da null" okunuşu: Invalid ve LostRace ayrımına bakmayan testler için
     public static async Task<RotatedSession?> SessionAsync(this Task<RotationResult> result) => (await result).Session;
 
     public static async Task<AuthSession?> SessionAsync(this Task<RefreshResult> result) => (await result).Session;
 
     public static async Task<T> WithScopeAsync<T>(TestHarness harness, Func<IServiceProvider, Task<T>> action)
     {
-        await using var scope = harness.CreateScope();   // her çağrı yeni kapsam = yeni DbContext (istek başına)
+        await using var scope = harness.CreateScope();
         return await action(scope.ServiceProvider);
     }
 
@@ -75,7 +73,6 @@ public static class AuthTestSupport
             return 0;
         });
 
-    // Ham SQL'in bir kısıt ihlaliyle patlamasını bekler; PostgresException'ı (SqlState + ConstraintName) döndürür
     public static async Task<PostgresException> ExpectViolationAsync(TestDatabase db, string sql, params (string Name, object Value)[] parameters)
     {
         try

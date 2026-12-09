@@ -8,21 +8,18 @@ namespace FinSight.SharedKernel.Persistence;
 
 public static class PersistenceRegistration
 {
-    // Modül, kendi assembly'sindeki IEntityTypeConfiguration sınıflarını modele katar (tekrar çağrı zararsız)
     public static IServiceCollection AddEntityConfigurations(this IServiceCollection services, Assembly assembly)
     {
         GetRegistry(services).Add(assembly);
         return services;
     }
 
-    // Yalnızca testler: filtreyle belirli yapılandırma tiplerini ekler
     public static IServiceCollection AddEntityConfigurations(this IServiceCollection services, Assembly assembly, Func<Type, bool> filter)
     {
         GetRegistry(services).Add(assembly, filter);
         return services;
     }
 
-    // DbContext (scoped), TimeProvider, interceptor, UnitOfWork ve olay kuyruğu. EnsureCreated / EF Migrations YOK: şemayı MigrationRunner kurar.
     public static IServiceCollection AddFinSightPersistence(this IServiceCollection services, string connectionString)
     {
         _ = GetRegistry(services);

@@ -2,8 +2,6 @@ using System.Globalization;
 
 namespace FinSight.Modules.Auth.Security;
 
-// Spring ResponseCookie karşılığı: Set-Cookie başlığını elle, Spring'in yazdığı biçim ve sırayla üretir
-// (ASP.NET CookieOptions niteliklerin sırasını ve Max-Age/Expires davranışını farklı yazar).
 public sealed class RefreshCookie
 {
     private static readonly DateTimeOffset Epoch = DateTimeOffset.UnixEpoch;
@@ -11,7 +9,6 @@ public sealed class RefreshCookie
     public RefreshCookie(string name, string value, string path, TimeSpan maxAge, DateTimeOffset now, bool secure, bool httpOnly, string sameSite)
     {
         ValidateValue(value);
-        // SameSite ayardan gelir (Strict/Lax/None); başlığa olduğu gibi yazıldığı için ayraç/satır sonu başlık enjeksiyonu olur
         if (sameSite.AsSpan().IndexOfAny(";\r\n") >= 0)
         {
             throw new ArgumentException("SameSite contains an illegal character", nameof(sameSite));
@@ -24,7 +21,6 @@ public sealed class RefreshCookie
         Secure = secure;
         HttpOnly = httpOnly;
         SameSite = sameSite;
-        // Spring: Max-Age > 0 ise Expires = şimdi + MaxAge, değilse epoch. Saat TimeProvider'dan (tek zaman kaynağı)
         Expires = maxAge > TimeSpan.Zero ? now + maxAge : Epoch;
     }
 
@@ -44,7 +40,6 @@ public sealed class RefreshCookie
 
     public string SameSite { get; }
 
-    // `refresh_token=v; Path=/api/auth; Max-Age=N; Expires=<RFC1123>; Secure; HttpOnly; SameSite=Strict`
     public string ToSetCookieHeader()
     {
         var header = $"{Name}={Value}; Path={Path}; Max-Age={(long)MaxAge.TotalSeconds}; Expires={FormatHttpDate(Expires)}";
@@ -63,14 +58,11 @@ public sealed class RefreshCookie
         return header;
     }
 
-    // Refresh token değeri log'a sızmasın: Set-Cookie için ToSetCookieHeader() açıkça çağrılır
     public override string ToString() => $"RefreshCookie[name={Name}, value=***, path={Path}, maxAge={(long)MaxAge.TotalSeconds}s]";
 
-    // Spring HttpHeaders.formatDate: RFC 1123, her zaman GMT, gün/ay adları İngilizce
     private static string FormatHttpDate(DateTimeOffset value)
         => value.UtcDateTime.ToString("ddd, dd MMM yyyy HH':'mm':'ss 'GMT'", CultureInfo.InvariantCulture);
 
-    // Spring Rfc6265Utils.validateCookieValue: boşluk, tırnak, virgül, noktalı virgül, ters bölü, kontrol ve ASCII dışı karakter yok
     private static void ValidateValue(string value)
     {
         var span = value.AsSpan();

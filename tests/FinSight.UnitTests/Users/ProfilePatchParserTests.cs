@@ -6,13 +6,11 @@ using FinSight.UnitTests.Support;
 
 namespace FinSight.UnitTests.Users;
 
-// Java ProfilePatchParserTest (Map<String,Object> -> ham JSON nesnesi)
 public class ProfilePatchParserTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-12-07T12:00:00Z");
     private readonly ProfilePatchParser _parser = new(TestClock.Create(Now));
 
-    // Java body(k1, v1, ...) yardımcısının karşılığı: değerler JSON'a yazılır (null -> null, string, sayı, bool)
     private static JsonElement Body(params object?[] keyValues)
     {
         using var stream = new MemoryStream();
@@ -51,7 +49,6 @@ public class ProfilePatchParserTests
     {
         var update = _parser.Parse(Body("firstName", "  Ayşe "));
 
-        // gönderilmeyen alanlar null (= dokunma), gönderilen trim'lenmiş
         update.FirstName!.Value.Should().Be("Ayşe");
         update.LastName.Should().BeNull();
         update.Phone.Should().BeNull();
@@ -63,7 +60,6 @@ public class ProfilePatchParserTests
     {
         var update = _parser.Parse(Body("lastName", null, "phone", "", "birthday", "   "));
 
-        // Change var ama değeri null = temizle (gönderilmemekten FARKLI)
         update.LastName.Should().NotBeNull();
         update.LastName!.Value.Should().BeNull();
         update.Phone!.Value.Should().BeNull();
@@ -110,11 +106,11 @@ public class ProfilePatchParserTests
     [Fact]
     public void Parse_invalidBirthdays_areRejected()
     {
-        ErrorsOf(Body("birthday", "20-04-1995")).Should().ContainKey("birthday");   // format
-        ErrorsOf(Body("birthday", "1995-02-30")).Should().ContainKey("birthday");   // olmayan gün
-        ErrorsOf(Body("birthday", "2026-12-07")).Should().ContainKey("birthday");   // bugün: geçmişte değil
-        ErrorsOf(Body("birthday", "2030-01-01")).Should().ContainKey("birthday");   // gelecek
-        ErrorsOf(Body("birthday", "1899-12-31")).Should().ContainKey("birthday");   // absürt
+        ErrorsOf(Body("birthday", "20-04-1995")).Should().ContainKey("birthday");
+        ErrorsOf(Body("birthday", "1995-02-30")).Should().ContainKey("birthday");
+        ErrorsOf(Body("birthday", "2026-12-07")).Should().ContainKey("birthday");
+        ErrorsOf(Body("birthday", "2030-01-01")).Should().ContainKey("birthday");
+        ErrorsOf(Body("birthday", "1899-12-31")).Should().ContainKey("birthday");
     }
 
     [Fact]
@@ -134,7 +130,6 @@ public class ProfilePatchParserTests
     [Fact]
     public void Parse_fieldsThatMustNotBeUpdatedHere_areRejectedNotSilentlyIgnored()
     {
-        // email (ayrı doğrulamalı akış), id, emailVerified... mass-assignment denemeleri
         var errors = ErrorsOf(Body("email", "x@example.com", "id", 99, "emailVerified", true, "firstName", "Ayşe"));
 
         errors.Keys.Should().BeEquivalentTo(["email", "id", "emailVerified"]);
@@ -154,8 +149,6 @@ public class ProfilePatchParserTests
         act.Should().Throw<ProfileValidationException>();
     }
 
-    // ---------- Java testinde olmayan: Jackson Map semantiği ve C# özel durumları ----------
-
     [Fact]
     public void Parse_errorsFollowDocumentOrder()
     {
@@ -167,7 +160,6 @@ public class ProfilePatchParserTests
     [Fact]
     public void Parse_duplicateKey_lastValueWinsButKeepsFirstPosition()
     {
-        // LinkedHashMap.put: değer son geleninki, sıra ilk görüldüğü yer
         var update = _parser.Parse(Raw("""{"phone":"x","phone":"+905551234567","lastName":"A"}"""));
         update.Phone!.Value.Should().Be("+905551234567");
 
@@ -177,7 +169,7 @@ public class ProfilePatchParserTests
     }
 
     [Fact]
-    public void Parse_errorMessages_areTheJavaOnes()
+    public void Parse_errorMessages_areExpected()
     {
         ErrorsOf(Body("firstName", null))["firstName"].Should().Equal("First name is required");
         ErrorsOf(Body("firstName", new string('a', 101)))["firstName"].Should().Equal("Must be at most 100 characters");
@@ -190,24 +182,22 @@ public class ProfilePatchParserTests
     }
 
     [Fact]
-    public void Parse_trimUsesJavaSemantics_controlCharactersAreStrippedButNbspIsNot()
+    public void Parse_trim_controlCharactersAreStrippedButNbspIsNot()
     {
-        // String.trim(): U+0020 ve altı atılır; NBSP (U+00A0) atılmaz
         _parser.Parse(Body("firstName", "\t Ayşe\n")).FirstName!.Value.Should().Be("Ayşe");
         _parser.Parse(Body("firstName", "\u00A0Ayşe")).FirstName!.Value.Should().Be("\u00A0Ayşe");
     }
 
     [Fact]
-    public void Parse_unicodeDigitsInPhone_areRejectedLikeJavaAsciiDigits()
+    public void Parse_unicodeDigitsInPhone_areRejected()
     {
-        // Java \d yalnız ASCII; .NET \d Arapça-Hint rakamlarını da eşlerdi
         ErrorsOf(Body("phone", "+٩٠٥٥٥١٢٣٤٥٦٧")).Should().ContainKey("phone");
     }
 
     [Theory]
     [InlineData("1900-01-01", true)]
     [InlineData("2000-02-29", true)]
-    [InlineData("1900-02-29", false)]    // 1900 artık yıl değil
+    [InlineData("1900-02-29", false)]
     [InlineData("1995-4-20", false)]
     [InlineData("1995-04-2", false)]
     [InlineData("95-04-20", false)]
@@ -216,9 +206,9 @@ public class ProfilePatchParserTests
     [InlineData("1995-00-10", false)]
     [InlineData("1995-04-00", false)]
     [InlineData("1995-04-31", false)]
-    [InlineData("+1995-04-20", false)]   // 4 haneli yılda '+' katı modda reddedilir
-    [InlineData("-0000-01-01", false)]   // eksi sıfır yıl
-    [InlineData("١٩٩٥-٠٤-٢٠", false)]   // ASCII dışı rakamlar
+    [InlineData("+1995-04-20", false)]
+    [InlineData("-0000-01-01", false)]
+    [InlineData("١٩٩٥-٠٤-٢٠", false)]
     public void Parse_birthdayFormat_followsStrictIsoLocalDate(string value, bool valid)
     {
         if (valid)
@@ -232,9 +222,8 @@ public class ProfilePatchParserTests
     }
 
     [Fact]
-    public void Parse_birthdayWithYearsOutsideDateOnlyRange_isClassifiedLikeJava()
+    public void Parse_birthdayWithYearsOutsideDateOnlyRange_isRejected()
     {
-        // Java LocalDate yılı ±999999999: "+10000-01-01" geçerli ama gelecek, "-0001-01-01" geçerli ama çok eski
         ErrorsOf(Body("birthday", "+10000-01-01"))["birthday"].Should().Equal("Birthday must be in the past");
         ErrorsOf(Body("birthday", "-0001-01-01"))["birthday"].Should().Equal("Birthday is too far in the past");
         ErrorsOf(Body("birthday", "+00000-01-01"))["birthday"].Should().Equal("Birthday is too far in the past");

@@ -35,7 +35,7 @@ public class EmailChangeNoticeSenderTests : IAsyncLifetime
     }
 
     [Fact]
-    public void Mask_edgeCases_followJavaRules()
+    public void Mask_edgeCases()
     {
         EmailChangeNoticeSender.Mask("@example.com").Should().Be("***");
         EmailChangeNoticeSender.Mask("").Should().Be("***");
@@ -46,7 +46,6 @@ public class EmailChangeNoticeSenderTests : IAsyncLifetime
     [Fact]
     public void Mask_firstCharOutsideBmp_isNotSplit()
     {
-        // Java charAt(0) vekil çiftin yarısını alırdı (geçersiz metin); C#'ta bütün karakter korunur
         EmailChangeNoticeSender.Mask("\U0001F600x@example.com").Should().Be("\U0001F600***@example.com");
     }
 }

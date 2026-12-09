@@ -24,7 +24,6 @@ internal sealed class UserService(IUserRepository users, IUnitOfWork unitOfWork)
             users.Add(user);
             try
             {
-                // Java IDENTITY'de save() INSERT'i hemen yazar; EF'te de burada yazılır ki ihlal bu try içinde yakalansın
                 await users.SaveChangesAsync(ct);
             }
             catch (DbUpdateException e) when (PostgresErrors.IsUniqueViolation(e, EmailUniqueConstraint))
@@ -37,13 +36,11 @@ internal sealed class UserService(IUserRepository users, IUnitOfWork unitOfWork)
     public Task<long?> FindIdByEmailAsync(string email, CancellationToken cancellationToken = default)
         => users.FindIdByEmailAsync(Normalize(email), cancellationToken);
 
-    // Java: email.trim().toLowerCase(Locale.ROOT). 'İ' -> "i̇" gibi Java'ya özgü büyük/küçük harf kuralı JavaCase'te (karar #2)
-    private static string Normalize(string email) => JavaCase.Lower(JavaString.Trim(email));
+    private static string Normalize(string email) => TextNormalizer.Lower(TextNormalizer.Trim(email));
 
     public async Task<UserProfile> GetProfileAsync(long userId, CancellationToken cancellationToken = default)
         => ToProfile(await RequireAsync(userId, cancellationToken));
 
-    // Sadece gönderilen alanlar değişir (dirty checking). Telefon başkasındaysa uk_users_phone flush'ta patlar, 409'a çevrilir
     public Task<UserProfile> UpdateProfileAsync(long userId, ProfileUpdate update, CancellationToken cancellationToken = default)
         => unitOfWork.ExecuteAsync(async ct =>
         {
@@ -94,11 +91,8 @@ internal sealed class UserService(IUserRepository users, IUnitOfWork unitOfWork)
         return user is null ? null : new EmailStatus(user.Email, user.EmailVerified, user.PendingEmail);
     }
 
-    // Dirty checking: ayrıca kaydetme yok, UPDATE unit of work commit'inde yazılır
     public Task MarkEmailVerifiedAsync(long userId, CancellationToken cancellationToken = default)
         => unitOfWork.ExecuteAsync(async ct => (await RequireAsync(userId, ct)).VerifyEmail(), cancellationToken);
-
-    // ---------- Email değişikliği (pending_email) ----------
 
     public Task<string> RequestEmailChangeAsync(long userId, string newEmail, CancellationToken cancellationToken = default)
         => unitOfWork.ExecuteAsync(async ct =>
@@ -113,8 +107,6 @@ internal sealed class UserService(IUserRepository users, IUnitOfWork unitOfWork)
             return normalized;
         }, cancellationToken);
 
-    // Unique ihlalini beklemek yerine önceden bakılır: flush hatası transaction'ı rollback-only yapar,
-    // token'ın "kullanıldı" işareti de kaybolurdu
     public Task<bool> ConfirmPendingEmailAsync(long userId, CancellationToken cancellationToken = default)
         => unitOfWork.ExecuteAsync(async ct =>
         {
@@ -128,9 +120,6 @@ internal sealed class UserService(IUserRepository users, IUnitOfWork unitOfWork)
             return true;
         }, cancellationToken);
 
-    // ---------- Hesap silme (soft delete + bekleme süresi) ----------
-
-    // Silme isteği verilmişse ne zaman verildiği, yoksa null. auth modülü User entity'sini görmez
     public async Task<DateTimeOffset?> FindDeletionRequestedAtAsync(long userId, CancellationToken cancellationToken = default)
         => (await users.FindByIdAsync(userId, cancellationToken))?.DeletedAt;
 
@@ -140,7 +129,6 @@ internal sealed class UserService(IUserRepository users, IUnitOfWork unitOfWork)
     public Task RestoreAsync(long userId, CancellationToken cancellationToken = default)
         => unitOfWork.ExecuteAsync(async ct => (await RequireAsync(userId, ct)).Restore(), cancellationToken);
 
-    // Toplu DELETE'in transaction içinde çalışması gerekir (Java @Transactional)
     public Task<int> PurgeDeletedBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken = default)
         => unitOfWork.ExecuteAsync(ct => users.DeleteByDeletedAtBeforeAsync(cutoff, ct), cancellationToken);
 

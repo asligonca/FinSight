@@ -11,7 +11,6 @@ using Microsoft.Extensions.Logging;
 
 namespace FinSight.UnitTests.Web;
 
-// Opus bulgusu 1: gerçek Kestrel'de 1 MB gövde sınırı aşılınca 413 ProblemDetail (TestServer sınırı uygulamaz)
 public class RequestBodyLimitKestrelTests
 {
     private static async Task<(WebApplication App, string Url)> StartKestrelAsync()

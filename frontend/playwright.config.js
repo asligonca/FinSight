@@ -1,5 +1,3 @@
-// Uçtan uca testler: gerçek C# backend + gerçek PostgreSQL + Vite frontend + SMTP yakalayıcı.
-// Çalıştırma: `npm run test:e2e` (PostgreSQL localhost:5432'de açık olmalı, bkz. e2e/support/env.mjs).
 import { defineConfig, devices } from '@playwright/test'
 import { apiUrl, ports, sinkUrl, webUrl } from './e2e/support/env.mjs'
 

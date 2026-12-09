@@ -1,6 +1,3 @@
-// FinSight backend istemcisi. Hatalar RFC 7807 ProblemDetail olarak gelir;
-// doğrulama hatalarında alan -> mesajlar haritası (errors) bulunur, ayırt edici kod `code` alanındadır.
-
 export class ApiError extends Error {
   constructor(status, problem, headers) {
     super(problem?.detail || `Request failed (${status})`)
@@ -14,7 +11,6 @@ export class ApiError extends Error {
 
 async function request(path, { method = 'GET', body, token, csrf } = {}) {
   const headers = {}
-  // Refresh/logout cookie ile çalışır; özel başlık cross-site formla gönderilemez (CSRF savunması, backend zorunlu kılar)
   if (csrf) headers['X-Requested-With'] = 'fetch'
   if (body) headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = `Bearer ${token}`

@@ -5,7 +5,6 @@ using NSubstitute;
 
 namespace FinSight.UnitTests.Auth;
 
-// Java'da RefreshTokenCleanupJob için test yok; AccountPurgeJobTest kalıbıyla yazıldı
 public class RefreshTokenCleanupJobTests
 {
     [Fact]

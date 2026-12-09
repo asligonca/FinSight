@@ -4,7 +4,6 @@ namespace FinSight.UnitTests.Support;
 
 public sealed record CapturedLog(LogLevel Level, string Message, Exception? Exception);
 
-// Log satırlarını bellekte toplar (NSubstitute ile ILogger.Log<TState> doğrulamak çirkin olurdu)
 public sealed class CapturingLogger<T> : ILogger<T>
 {
     private readonly List<CapturedLog> _entries = [];

@@ -11,9 +11,7 @@ using Microsoft.AspNetCore.TestHost;
 
 namespace FinSight.UnitTests.Web;
 
-// Çalışan Java uygulamasıyla (Spring Boot 4) yan yana yapılan ölçümün birim güvencesi: güvenlik başlıkları, yol güvenlik duvarı,
-// 415/405/OPTIONS ayrıntıları, JSON charset'i, Content-Language. Beklenen değerler Java çıktısından alındı.
-public class HttpParityTests
+public class HttpBehaviorTests
 {
     private static Task<TestApp> StartAsync() => TestApp.StartAsync(configureEarly: app =>
     {
@@ -23,7 +21,6 @@ public class HttpParityTests
 
     private static StringContent Body(string text, string contentType) => new(text, Encoding.UTF8, "text/plain") { Headers = { ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse(contentType) } };
 
-    // HttpClient başlıkları ayrıştırıp yeniden biçimlendirir (Cache-Control sırası, "; charset"): ham değer için NonValidated
     private static string? Raw(HttpResponseMessage response, string name)
         => response.Headers.NonValidated.TryGetValues(name, out var v) ? v.ToString()
             : response.Content.Headers.NonValidated.TryGetValues(name, out var c) ? c.ToString() : null;
@@ -49,10 +46,8 @@ public class HttpParityTests
         return message;
     }
 
-    // ---- Spring Security varsayılan başlıkları ----
-
     [Fact]
-    public async Task EveryResponse_carriesTheSpringSecurityHeaders()
+    public async Task EveryResponse_carriesTheSecurityHeaders()
     {
         await using var app = await StartAsync();
 
@@ -83,8 +78,6 @@ public class HttpParityTests
         response.Headers.GetValues("X-Frame-Options").Should().Equal("DENY");
     }
 
-    // ---- yol güvenlik duvarı ----
-
     [Theory]
     [InlineData("/test//boom")]
     [InlineData("/test/./boom")]
@@ -98,7 +91,7 @@ public class HttpParityTests
     [InlineData("/test/%2E/boom")]
     [InlineData("/test/%25")]
     [InlineData("/test/a/..;/boom")]
-    public async Task Firewall_rejectedPaths_return400SpringErrorJson_withoutSecurityHeaders(string rawTarget)
+    public async Task Firewall_rejectedPaths_return400ErrorJson_withoutSecurityHeaders(string rawTarget)
     {
         await using var app = await StartAsync();
 
@@ -106,7 +99,7 @@ public class HttpParityTests
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         Raw(response, "Content-Type").Should().Be("application/json");
-        response.Headers.Contains("X-Frame-Options").Should().BeFalse("Java'da reddedilen istekte güvenlik başlıkları yok");
+        response.Headers.Contains("X-Frame-Options").Should().BeFalse("reddedilen istekte güvenlik başlıkları yok");
         var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
         json.EnumerateObject().Select(p => p.Name).Should().Equal("timestamp", "status", "error", "path");
         json.GetProperty("status").GetInt32().Should().Be(400);
@@ -119,19 +112,17 @@ public class HttpParityTests
     [InlineData("/test/%2Fboom")]
     [InlineData("/test%5cboom")]
     [InlineData("/test\\boom")]
-    public async Task Firewall_encodedSlashAndBackslash_returnTomcatHtmlPage(string rawTarget)
+    public async Task Firewall_encodedSlashAndBackslash_return400ErrorJson(string rawTarget)
     {
         await using var app = await StartAsync();
 
         var response = await RawAsync(app, "GET", rawTarget);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        Raw(response, "Content-Type").Should().Be("text/html;charset=utf-8");
-        Raw(response, "Content-Language").Should().Be("en");
-        var html = await response.Content.ReadAsStringAsync();
-        html.Should().StartWith("<!doctype html><html lang=\"en\"><head><title>HTTP Status 400 – Bad Request</title>");
-        html.Should().EndWith("<body><h1>HTTP Status 400 – Bad Request</h1></body></html>");
-        Encoding.UTF8.GetByteCount(html).Should().Be(435);   // Java yanıtının Content-Length değeri
+        Raw(response, "Content-Type").Should().Be("application/json");
+        var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+        json.GetProperty("status").GetInt32().Should().Be(400);
+        json.GetProperty("error").GetString().Should().Be("Bad Request");
     }
 
     [Fact]
@@ -143,8 +134,6 @@ public class HttpParityTests
         (await RawAsync(app, "GET", "/test/empty?x=;//..")).StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
-    // ---- 415 ayrıntıları ----
-
     [Theory]
     [InlineData("application/xml", "Content-Type 'application/xml;charset=UTF-8' is not supported.")]
     [InlineData("text/plain", "Content-Type 'text/plain;charset=UTF-8' is not supported.")]
@@ -153,7 +142,7 @@ public class HttpParityTests
     [InlineData("application/xml;foo=bar", "Content-Type 'application/xml;foo=bar;charset=UTF-8' is not supported.")]
     [InlineData("application/xml;charset=utf-8", "Content-Type 'application/xml;charset=utf-8' is not supported.")]
     [InlineData("application/xml;charset=foo", "Could not parse Content-Type.")]
-    public async Task UnsupportedMediaType_detailFollowsTomcatAndSpring(string contentType, string expectedDetail)
+    public async Task UnsupportedMediaType_detailDescribesTheContentType(string contentType, string expectedDetail)
     {
         await using var app = await StartAsync();
 
@@ -190,10 +179,8 @@ public class HttpParityTests
         FrameworkProblems.UnsupportedMediaType(null).Detail.Should().Be("Content-Type 'application/octet-stream' is not supported.");
     }
 
-    // ---- 405 / OPTIONS ----
-
     [Fact]
-    public async Task MethodNotAllowed_allowHeaderHasNoHead_andFollowsJavaHashOrder()
+    public async Task MethodNotAllowed_allowHeaderHasNoHead_andIsSorted()
     {
         await using var app = await StartAsync();
 
@@ -204,7 +191,7 @@ public class HttpParityTests
         multi.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
         Raw(multi, "Allow").Should().Be("GET, PATCH");
         Raw(single, "Allow").Should().Be("POST");
-        Raw(getOnly, "Allow").Should().Be("GET");   // Java: "Allow: GET" (HEAD listelenmez)
+        Raw(getOnly, "Allow").Should().Be("GET");
     }
 
     [Theory]
@@ -234,8 +221,6 @@ public class HttpParityTests
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
-    // ---- Bean Validation: eksik/null alanlar ----
-
     [Theory]
     [InlineData("{}")]
     [InlineData("{\"firstName\":null,\"email\":null}")]
@@ -250,8 +235,6 @@ public class HttpParityTests
             "{\"detail\":\"One or more fields are invalid.\",\"status\":400,\"title\":\"Validation failed\","
             + "\"errors\":{\"firstName\":[\"First name is required\"],\"email\":[\"Email is required\"]}}");
     }
-
-    // ---- JSON gövde charset'i ----
 
     [Fact]
     public async Task JsonBody_withLatin1Charset_isDecodedWithThatCharset()
@@ -302,8 +285,6 @@ public class HttpParityTests
         (await response.Content.ReadAsStringAsync()).Should().Contain("Could not parse Content-Type.");
     }
 
-    // ---- Content-Language ----
-
     [Theory]
     [InlineData(null, "en-US")]
     [InlineData("", "en-US")]
@@ -314,6 +295,6 @@ public class HttpParityTests
     [InlineData("xx-YY", "xx-YY")]
     [InlineData("*", "und")]
     [InlineData("garbage;;", "en-US")]
-    public void RequestLocale_matchesMeasuredJavaContentLanguage(string? acceptLanguage, string expected)
+    public void RequestLocale_resolvesContentLanguage(string? acceptLanguage, string expected)
         => RequestLocale.FromAcceptLanguage(acceptLanguage).Should().Be(expected);
 }

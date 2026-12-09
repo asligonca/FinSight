@@ -2,8 +2,6 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace FinSight.UnitTests.Support;
 
-// BackgroundService.ExecuteAsync eşzamansız başlayabilir: test zamanı ilerletmeden önce servisin gecikmesini (zamanlayıcısını)
-// gerçekten kurduğundan emin olmalı. Aksi halde Advance boşa gider ve test zamanlamaya bağlı (flaky) olur.
 public sealed class TrackedFakeTimeProvider : FakeTimeProvider
 {
     private int _timersCreated;

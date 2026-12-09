@@ -1,10 +1,7 @@
 namespace FinSight.Modules.Auth.Entities;
 
-// refresh_tokens tablosu. Public setter YOK. Ham token değil, SHA-256 hash'i saklanır.
-// revoked_at toplu UPDATE ile (RevokeFamily/RevokeAllForUser) yazılır, entity'de iş metodu yoktur (Java'da da yoktu).
 internal sealed class RefreshToken
 {
-    // EF için
     private RefreshToken()
     {
     }
@@ -43,12 +40,10 @@ internal sealed class RefreshToken
 
     public bool IsRevoked => RevokedAt is not null;
 
-    // Ya kendi süresi ya da ailenin mutlak süresi dolmuşsa
     public bool IsExpired(DateTimeOffset now) => now >= ExpiresAt || now >= FamilyExpiresAt;
 
     public bool IsActive(DateTimeOffset now) => !IsUsed && !IsRevoked && !IsExpired(now);
 
-    // Bellekteki durum. Çok istekli ortamda "kullanıldı" işaretinin KALICI hali RefreshTokenService'te tek atomik UPDATE ile yazılır
     public void MarkUsed(DateTimeOffset now)
     {
         if (IsUsed)

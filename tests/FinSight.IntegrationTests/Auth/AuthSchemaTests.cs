@@ -8,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FinSight.IntegrationTests.Auth;
 
-// Java contextLoads (ddl-auto=validate) karşılığı: Auth EF modeli <-> migrate edilmiş V2/V3/V5 şeması, ad ve kısıt eşlemesi
 [Collection(DatabaseCollection.Name)]
 public class AuthSchemaTests(PostgresTemplateFixture fixture)
 {
@@ -74,7 +73,6 @@ public class AuthSchemaTests(PostgresTemplateFixture fixture)
             [("uk_refresh_tokens_token_hash", true), ("idx_refresh_tokens_user_id", false), ("idx_refresh_tokens_family_id", false)]);
         refresh.GetCheckConstraints().Select(c => c.Name).Should().Equal("chk_refresh_tokens_expires");
 
-        // Modelin adları gerçek veritabanında da var (model ve migration aynı şeyi söylüyor)
         (await db.StringsAsync("SELECT conname FROM pg_constraint WHERE conrelid = 'user_identities'::regclass ORDER BY conname")).Should().Equal(
             "chk_user_identities_external_puid", "chk_user_identities_local_password", "chk_user_identities_provider", "fk_user_identities_user",
             "pk_user_identities", "uk_user_identities_provider_puid", "uk_user_identities_user_provider");

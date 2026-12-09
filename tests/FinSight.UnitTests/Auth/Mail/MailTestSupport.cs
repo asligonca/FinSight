@@ -5,7 +5,6 @@ using NSubstitute;
 
 namespace FinSight.UnitTests.Auth.Mail;
 
-// Gerçek Razor render + gerçek HtmlMailer; yalnızca SMTP kısmı IMailSender mock'u (Java testlerindeki mock JavaMailSender karşılığı)
 internal sealed class MailFixture : IAsyncDisposable
 {
     public const string From = "no-reply@finsight.local";

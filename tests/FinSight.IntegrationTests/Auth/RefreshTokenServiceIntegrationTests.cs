@@ -7,7 +7,6 @@ using static FinSight.IntegrationTests.Auth.AuthTestSupport;
 
 namespace FinSight.IntegrationTests.Auth;
 
-// RefreshTokenService + gerçek UnitOfWork + gerçek PostgreSQL: rotation, reuse tespiti ve eşzamanlı refresh (Java hatası #3)
 [Collection(DatabaseCollection.Name)]
 public class RefreshTokenServiceIntegrationTests(PostgresTemplateFixture fixture)
 {
@@ -27,7 +26,7 @@ public class RefreshTokenServiceIntegrationTests(PostgresTemplateFixture fixture
         first.ExpiresAt.Should().Be(Now + RefreshTtl);
         harness.Clock.Advance(TimeSpan.FromDays(10));
         var middle = await Service(harness, s => s.RotateAsync(first.RawToken).SessionAsync());
-        middle!.RefreshToken.ExpiresAt.Should().Be(Now.AddDays(24));   // kayan süre, sınırın altında
+        middle!.RefreshToken.ExpiresAt.Should().Be(Now.AddDays(24));
         harness.Clock.Advance(TimeSpan.FromDays(10));
         var rotated = await Service(harness, s => s.RotateAsync(middle.RefreshToken.RawToken).SessionAsync());
 
@@ -35,12 +34,10 @@ public class RefreshTokenServiceIntegrationTests(PostgresTemplateFixture fixture
         rotated!.UserId.Should().Be(userId);
         rotated.EmailVerified.Should().BeTrue();
         rotated.RefreshToken.RawToken.Should().NotBe(first.RawToken);
-        // 20. günde kayan süre 34. gün olurdu ama ailenin mutlak sınırı 30. gün
         rotated.RefreshToken.ExpiresAt.Should().Be(Now + RefreshAbsoluteTtl);
         (await db.ScalarAsync<long>("SELECT count(DISTINCT family_id) FROM refresh_tokens")).Should().Be(1);
         (await db.ScalarAsync<long>("SELECT count(*) FROM refresh_tokens WHERE used_at IS NOT NULL")).Should().Be(2);
         (await db.ScalarAsync<DateTimeOffset>("SELECT max(used_at) FROM refresh_tokens")).Should().Be(Now.AddDays(20));
-        // DB'de ham değer yok, yalnız 64 haneli hash
         (await db.StringsAsync("SELECT token_hash FROM refresh_tokens")).Should().AllSatisfy(h => h.Should().HaveLength(64).And.NotBe(first.RawToken));
     }
 
@@ -55,8 +52,7 @@ public class RefreshTokenServiceIntegrationTests(PostgresTemplateFixture fixture
 
         var reused = await Service(harness, s => s.RotateAsync(first.RawToken));
 
-        reused.Should().Be(RotationResult.Invalid);   // yarış kaybı DEĞİL: gerçek yeniden kullanım
-        // exception FIRLATILMADI: iptal kalıcı (transaction geri alınmadı)
+        reused.Should().Be(RotationResult.Invalid);
         (await db.ScalarAsync<long>("SELECT count(*) FROM refresh_tokens WHERE revoked_at IS NOT NULL")).Should().Be(2);
         (await Service(harness, s => s.RotateAsync(second.RawToken).SessionAsync())).Should().BeNull();
     }
@@ -85,7 +81,6 @@ public class RefreshTokenServiceIntegrationTests(PostgresTemplateFixture fixture
     [Fact]
     public async Task Rotate_twoConcurrentRefreshesWithTheSameToken_onlyOneSucceedsAndFamilyIsNotRevoked()
     {
-        // Java hatası #3: iki istek de token'ı "kullanılmamış" okur (bariyer bunu garanti eder); atomik UPDATE yalnız birine 1 satır verir
         await using var db = await fixture.CreateDatabaseAsync();
         var barrier = new AsyncBarrier(2);
         await using var harness = CreateHarness(db, Now, services => services.AddScoped<IRefreshTokenRepository>(sp =>
@@ -97,12 +92,11 @@ public class RefreshTokenServiceIntegrationTests(PostgresTemplateFixture fixture
             Task.Run(() => Service(harness, s => s.RotateAsync(first.RawToken))),
             Task.Run(() => Service(harness, s => s.RotateAsync(first.RawToken))));
 
-        // Opus bulgusu 9: kaybeden "geçersiz" DEĞİL "yarışı kaybetti" (controller bu yüzden cookie'yi silmez)
         results.Select(r => r.Outcome).Should().BeEquivalentTo([RefreshOutcome.Rotated, RefreshOutcome.LostRace]);
-        (await db.ScalarAsync<long>("SELECT count(*) FROM refresh_tokens")).Should().Be(2);   // eski + TEK yeni token
-        (await db.ScalarAsync<long>("SELECT count(*) FROM refresh_tokens WHERE revoked_at IS NOT NULL")).Should().Be(0);   // aile iptal EDİLMEDİ
+        (await db.ScalarAsync<long>("SELECT count(*) FROM refresh_tokens")).Should().Be(2);
+        (await db.ScalarAsync<long>("SELECT count(*) FROM refresh_tokens WHERE revoked_at IS NOT NULL")).Should().Be(0);
         var winner = results.Single(r => r.Session is not null).Session!;
-        (await Service(harness, s => s.RotateAsync(winner.RefreshToken.RawToken).SessionAsync())).Should().NotBeNull();   // kazananın oturumu çalışır
+        (await Service(harness, s => s.RotateAsync(winner.RefreshToken.RawToken).SessionAsync())).Should().NotBeNull();
     }
 
     [Fact]
@@ -115,7 +109,6 @@ public class RefreshTokenServiceIntegrationTests(PostgresTemplateFixture fixture
 
         var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Task.Run(() => Service(harness, s => s.RotateAsync(first.RawToken).SessionAsync()))));
 
-        // sıra gecikmesiyle bazıları "yeniden kullanım" olarak aileyi iptal edebilir; ama ikinci bir geçerli halef ASLA çıkmaz
         results.Count(r => r is not null).Should().Be(1);
         (await db.ScalarAsync<long>("SELECT count(*) FROM refresh_tokens")).Should().Be(2);
     }
@@ -143,9 +136,6 @@ public class RefreshTokenServiceIntegrationTests(PostgresTemplateFixture fixture
         (await db.ScalarAsync<long>("SELECT count(*) FROM refresh_tokens")).Should().Be(0);
     }
 
-    // ---- Opus bulgusu 2: kullanıcı başına advisory lock (rotate <-> revoke yarışı) ----
-
-    // Başka bir transaction kullanıcının refresh kilidini tutarken ilgili işlem BEKLEMELİ, kilit bırakılınca tamamlanmalı
     private async Task AssertBlockedWhileUserLockIsHeldAsync(Func<TestHarness, long, Task> operation, string label)
     {
         await using var db = await fixture.CreateDatabaseAsync();

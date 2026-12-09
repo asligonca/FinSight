@@ -8,17 +8,15 @@ public class JsonTests
 {
     private static readonly JsonSerializerOptions Options = FinSightJson.CreateOptions();
 
-    // ---- Instant: ISO_INSTANT ----
-
     [Theory]
-    [InlineData(0L, "1970-01-01T00:00:00Z")]                              // kesir yok
+    [InlineData(0L, "1970-01-01T00:00:00Z")]
     [InlineData(1_000_000_000L, "1970-01-01T00:00:01Z")]
-    [InlineData(120_000_000L, "1970-01-01T00:00:00.120Z")]                // 3 hane
+    [InlineData(120_000_000L, "1970-01-01T00:00:00.120Z")]
     [InlineData(123_000_000L, "1970-01-01T00:00:00.123Z")]
     [InlineData(1_000_000L, "1970-01-01T00:00:00.001Z")]
-    [InlineData(123_456_000L, "1970-01-01T00:00:00.123456Z")]             // 6 hane
+    [InlineData(123_456_000L, "1970-01-01T00:00:00.123456Z")]
     [InlineData(1_000L, "1970-01-01T00:00:00.000001Z")]
-    [InlineData(123_456_700L, "1970-01-01T00:00:00.123456700Z")]          // 9 hane (100 ns tick)
+    [InlineData(123_456_700L, "1970-01-01T00:00:00.123456700Z")]
     [InlineData(100L, "1970-01-01T00:00:00.000000100Z")]
     public void Format_followsIsoInstantFractionGroups(long nanos, string expected)
     {
@@ -58,15 +56,13 @@ public class JsonTests
     [InlineData("\"2024-05-01 10:00:00Z\"")]
     [InlineData("\"not a date\"")]
     [InlineData("1714557600")]
-    [InlineData("\"2024-05-01T10:00:00\"")]   // ofsetsiz: Instant olamaz
+    [InlineData("\"2024-05-01T10:00:00\"")]
     public void Deserialize_invalidInstant_throwsJsonException(string json)
     {
         var act = () => JsonSerializer.Deserialize<DateTimeOffset>(json, Options);
 
         act.Should().Throw<JsonException>();
     }
-
-    // ---- DateOnly ----
 
     [Fact]
     public void DateOnly_roundTripsAsIsoLocalDate()
@@ -86,8 +82,6 @@ public class JsonTests
 
         act.Should().Throw<JsonException>();
     }
-
-    // ---- string coercion ----
 
     [Theory]
     [InlineData("123", "123")]
@@ -116,8 +110,6 @@ public class JsonTests
     {
         JsonSerializer.Deserialize<string>("null", Options).Should().BeNull();
     }
-
-    // ---- naming, case sensitivity, unknown, null ----
 
     [Fact]
     public void Deserialize_propertyNames_areCaseSensitive()
@@ -162,8 +154,6 @@ public class JsonTests
         JsonSerializer.Deserialize<SampleJsonBody>("{\"count\":\"12\"}", Options)!.Count.Should().Be(12);
     }
 
-    // ---- enum ----
-
     [Fact]
     public void Enum_isCaseSensitiveAndRejectsNumbers()
     {
@@ -174,8 +164,6 @@ public class JsonTests
             act.Should().Throw<JsonException>();
         });
     }
-
-    // ---- HTTP uçtan uca ----
 
     [Fact]
     public async Task Http_roundTrip_usesFinSightJsonSettings()

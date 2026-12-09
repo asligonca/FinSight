@@ -7,7 +7,6 @@ using NSubstitute;
 
 namespace FinSight.UnitTests.Scheduling;
 
-// ACCOUNT_PURGE_CRON bağlantısı: zamanlama -> yeni kapsam -> AccountPurgeJob -> IUserService
 public class AccountPurgeBackgroundServiceTests
 {
     private static (AccountPurgeBackgroundService Service, IUserService Users, TrackedFakeTimeProvider Clock) Create(string cron)
@@ -48,7 +47,7 @@ public class AccountPurgeBackgroundServiceTests
         var cutoff = await called.Task.WaitAsync(TimeSpan.FromSeconds(10));
         await service.StopAsync(CancellationToken.None);
 
-        cutoff.Should().Be(DateTimeOffset.Parse("2026-12-11T03:00:00Z"));   // 2027-01-10 03:00 - 30 gün
+        cutoff.Should().Be(DateTimeOffset.Parse("2026-12-11T03:00:00Z"));
     }
 
     [Fact]

@@ -7,7 +7,7 @@ namespace FinSight.IntegrationTests.Migrations;
 [Collection(DatabaseCollection.Name)]
 public class MigrationRunnerTests(PostgresTemplateFixture fixture)
 {
-    private static IReadOnlyList<MigrationScript> JavaScripts() => MigrationScript.LoadEmbedded(typeof(StartupDatabase).Assembly);
+    private static IReadOnlyList<MigrationScript> EmbeddedScripts() => MigrationScript.LoadEmbedded(typeof(StartupDatabase).Assembly);
 
     private static MigrationRunner RunnerFor(TestDatabase db) => new(db.ConnectionString);
 
@@ -18,7 +18,7 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
         var rows = new List<HistoryRow>();
         await using var connection = await db.OpenAsync();
         await using var command = new Npgsql.NpgsqlCommand(
-            "SELECT installed_rank, version, description, type, script, checksum, installed_by, execution_time, success FROM flyway_schema_history ORDER BY installed_rank",
+            "SELECT installed_rank, version, description, type, script, checksum, installed_by, execution_time, success FROM schema_migrations ORDER BY installed_rank",
             connection);
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
@@ -30,14 +30,12 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
         return rows;
     }
 
-    // ---- boş veritabanında V1-V5 ----
-
     [Fact]
-    public async Task Migrate_emptyDatabase_appliesAllFiveMigrationsAndRecordsFlywayHistory()
+    public async Task Migrate_emptyDatabase_appliesAllFiveMigrationsAndRecordsHistory()
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
 
-        var report = await RunnerFor(db).MigrateAsync(JavaScripts());
+        var report = await RunnerFor(db).MigrateAsync(EmbeddedScripts());
 
         report.Should().Be(new MigrationReport(5, 0));
         var history = await HistoryAsync(db);
@@ -46,32 +44,32 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
         history.Select(h => h.Description).Should().Equal(
             "create users", "create user identities", "create email verification tokens", "add pending email to users", "create refresh tokens");
         history.Select(h => h.Script).Should().Equal(
-            "V1__create_users.sql", "V2__create_user_identities.sql", "V3__create_email_verification_tokens.sql",
-            "V4__add_pending_email_to_users.sql", "V5__create_refresh_tokens.sql");
-        history.Select(h => h.Checksum).Should().Equal(1446329963, -758880030, 468865465, -577843448, 785918110);
+            "0001_create_users.sql", "0002_create_user_identities.sql", "0003_create_email_verification_tokens.sql",
+            "0004_add_pending_email_to_users.sql", "0005_create_refresh_tokens.sql");
+        history.Select(h => h.Checksum).Should().Equal(1446329963, -758880030, 468865465, 223044794, 678366803);
         history.Should().OnlyContain(h => h.Type == "SQL" && h.Success && h.InstalledBy == "postgres" && h.ExecutionTime >= 0);
     }
 
     [Fact]
-    public async Task Migrate_emptyDatabase_createsTablesWithJavaNames()
+    public async Task Migrate_emptyDatabase_createsExpectedTables()
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
 
-        await RunnerFor(db).MigrateAsync(JavaScripts());
+        await RunnerFor(db).MigrateAsync(EmbeddedScripts());
 
         var tables = await db.StringsAsync("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1");
-        tables.Should().Equal("email_verification_tokens", "flyway_schema_history", "refresh_tokens", "user_identities", "users");
+        tables.Should().Equal("email_verification_tokens", "refresh_tokens", "schema_migrations", "user_identities", "users");
     }
 
     [Fact]
-    public async Task Migrate_emptyDatabase_createsConstraintsAndIndexesWithExactJavaSqlNames()
+    public async Task Migrate_emptyDatabase_createsConstraintsAndIndexesWithExpectedNames()
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
 
-        await RunnerFor(db).MigrateAsync(JavaScripts());
+        await RunnerFor(db).MigrateAsync(EmbeddedScripts());
 
         var constraints = await db.StringsAsync(
-            "SELECT conname FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = 'public' AND c.contype IN ('p','u','f','c') AND conrelid::regclass::text <> 'flyway_schema_history' ORDER BY 1");
+            "SELECT conname FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = 'public' AND c.contype IN ('p','u','f','c') AND conrelid::regclass::text <> 'schema_migrations' ORDER BY 1");
         constraints.Should().Equal(
             "chk_email_verification_tokens_expires",
             "chk_refresh_tokens_expires",
@@ -93,7 +91,7 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
             "uk_users_email",
             "uk_users_phone");
 
-        var indexes = await db.StringsAsync("SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename <> 'flyway_schema_history' ORDER BY 1");
+        var indexes = await db.StringsAsync("SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename <> 'schema_migrations' ORDER BY 1");
         indexes.Should().Equal(
             "idx_refresh_tokens_family_id",
             "idx_refresh_tokens_user_id",
@@ -113,11 +111,11 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
     }
 
     [Fact]
-    public async Task Migrate_emptyDatabase_usersTableHasJavaColumnsTypesAndDefaults()
+    public async Task Migrate_emptyDatabase_usersTableHasExpectedColumnsTypesAndDefaults()
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
 
-        await RunnerFor(db).MigrateAsync(JavaScripts());
+        await RunnerFor(db).MigrateAsync(EmbeddedScripts());
 
         var columns = await db.StringsAsync(
             "SELECT column_name || ':' || data_type || ':' || coalesce(character_maximum_length::text, '-') || ':' || is_nullable || ':' || coalesce(identity_generation, '-') || ':' || coalesce(column_default, '-') " +
@@ -137,15 +135,15 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
     }
 
     [Fact]
-    public async Task Migrate_createsFlywayHistoryTableWithFlywayDdl()
+    public async Task Migrate_createsHistoryTable()
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
 
-        await RunnerFor(db).MigrateAsync(JavaScripts());
+        await RunnerFor(db).MigrateAsync(EmbeddedScripts());
 
         var columns = await db.StringsAsync(
             "SELECT column_name || ':' || data_type || ':' || coalesce(character_maximum_length::text, '-') || ':' || is_nullable || ':' || coalesce(column_default, '-') " +
-            "FROM information_schema.columns WHERE table_name = 'flyway_schema_history' ORDER BY ordinal_position");
+            "FROM information_schema.columns WHERE table_name = 'schema_migrations' ORDER BY ordinal_position");
         columns.Should().Equal(
             "installed_rank:integer:-:NO:-",
             "version:character varying:50:YES:-",
@@ -157,16 +155,16 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
             "installed_on:timestamp without time zone:-:NO:now()",
             "execution_time:integer:-:NO:-",
             "success:boolean:-:NO:-");
-        (await db.StringsAsync("SELECT conname FROM pg_constraint WHERE conrelid = 'flyway_schema_history'::regclass")).Should().Equal("flyway_schema_history_pk");
-        (await db.StringsAsync("SELECT indexdef FROM pg_indexes WHERE tablename = 'flyway_schema_history' AND indexname = 'flyway_schema_history_s_idx'"))
-            .Should().Equal("CREATE INDEX flyway_schema_history_s_idx ON public.flyway_schema_history USING btree (success)");
+        (await db.StringsAsync("SELECT conname FROM pg_constraint WHERE conrelid = 'schema_migrations'::regclass")).Should().Equal("schema_migrations_pk");
+        (await db.StringsAsync("SELECT indexdef FROM pg_indexes WHERE tablename = 'schema_migrations' AND indexname = 'schema_migrations_success_idx'"))
+            .Should().Equal("CREATE INDEX schema_migrations_success_idx ON public.schema_migrations USING btree (success)");
     }
 
     [Fact]
-    public async Task Migrate_checkConstraintsFromJavaSql_areEnforced()
+    public async Task Migrate_checkConstraints_areEnforced()
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
-        await RunnerFor(db).MigrateAsync(JavaScripts());
+        await RunnerFor(db).MigrateAsync(EmbeddedScripts());
         await db.ExecuteAsync("INSERT INTO users (first_name, email) VALUES ('A', 'a@example.com')");
 
         var duplicate = async () => await db.ExecuteAsync("INSERT INTO users (first_name, email) VALUES ('B', 'a@example.com')");
@@ -180,16 +178,14 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
         (await pendingSameAsEmail.Should().ThrowAsync<Npgsql.PostgresException>()).Which.ConstraintName.Should().Be("chk_users_pending_email_differs");
     }
 
-    // ---- idempotency ----
-
     [Fact]
     public async Task Migrate_secondRun_isNoOp()
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
-        await RunnerFor(db).MigrateAsync(JavaScripts());
+        await RunnerFor(db).MigrateAsync(EmbeddedScripts());
         var before = await HistoryAsync(db);
 
-        var report = await RunnerFor(db).MigrateAsync(JavaScripts());
+        var report = await RunnerFor(db).MigrateAsync(EmbeddedScripts());
 
         report.Should().Be(new MigrationReport(0, 5));
         (await HistoryAsync(db)).Should().BeEquivalentTo(before, o => o.WithStrictOrdering());
@@ -200,7 +196,7 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
 
-        var report = await RunnerFor(db).MigrateAsync(JavaScripts());
+        var report = await RunnerFor(db).MigrateAsync(EmbeddedScripts());
 
         report.Should().Be(new MigrationReport(0, 5));
     }
@@ -209,8 +205,8 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
     public async Task Migrate_newerMigrationAdded_appliesOnlyThePendingOne()
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
-        await RunnerFor(db).MigrateAsync(JavaScripts());
-        var scripts = JavaScripts().Append(MigrationScript.Create("V6__add_note.sql", "ALTER TABLE users ADD COLUMN note TEXT;")).ToList();
+        await RunnerFor(db).MigrateAsync(EmbeddedScripts());
+        var scripts = EmbeddedScripts().Append(MigrationScript.Create("0006_add_note.sql", "ALTER TABLE users ADD COLUMN note TEXT;")).ToList();
 
         var report = await RunnerFor(db).MigrateAsync(scripts);
 
@@ -223,8 +219,8 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
     public async Task Migrate_lineEndingChange_doesNotBreakChecksumValidation()
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
-        await RunnerFor(db).MigrateAsync(JavaScripts());
-        var crlf = JavaScripts().Select(s => MigrationScript.Create(s.Script, s.Sql.Replace("\n", "\r\n"))).ToList();
+        await RunnerFor(db).MigrateAsync(EmbeddedScripts());
+        var crlf = EmbeddedScripts().Select(s => MigrationScript.Create(s.Script, s.Sql.Replace("\n", "\r\n"))).ToList();
 
         var act = async () => await RunnerFor(db).MigrateAsync(crlf);
 
@@ -232,49 +228,46 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
     }
 
     [Fact]
-    public async Task Migrate_javaFlywayDatabase_isAdoptedWithoutReapplying()
+    public async Task Migrate_alreadyMigratedDatabase_isNotReapplied()
     {
-        // Java uygulaması (Flyway) ile açılmış veritabanı: tablolar ve flyway_schema_history VAR, kayıtlar Flyway'in checksum'larıyla
         await using var db = await fixture.CreateEmptyDatabaseAsync();
-        foreach (var script in JavaScripts())
+        foreach (var script in EmbeddedScripts())
         {
             await db.ExecuteAsync(script.Sql);
         }
-        await RunnerFor(db).MigrateAsync([]);   // yalnızca history tablosunu kur (kayıt yok, kod tarafı boş)
+        await RunnerFor(db).MigrateAsync([]);
         var rank = 0;
-        foreach (var script in JavaScripts())
+        foreach (var script in EmbeddedScripts())
         {
             await db.ExecuteAsync(
-                "INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success) VALUES (@r, @v, @d, 'SQL', @s, @c, 'postgres', 5, TRUE)",
+                "INSERT INTO schema_migrations (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success) VALUES (@r, @v, @d, 'SQL', @s, @c, 'postgres', 5, TRUE)",
                 ("r", ++rank), ("v", script.Version), ("d", script.Description), ("s", script.Script), ("c", script.Checksum));
         }
 
-        var report = await RunnerFor(db).MigrateAsync(JavaScripts());
+        var report = await RunnerFor(db).MigrateAsync(EmbeddedScripts());
 
         report.Should().Be(new MigrationReport(0, 5));
     }
-
-    // ---- hata durumları ----
 
     [Fact]
     public async Task Migrate_checksumChangedInDatabase_failsWithMismatch()
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
-        await RunnerFor(db).MigrateAsync(JavaScripts());
-        await db.ExecuteAsync("UPDATE flyway_schema_history SET checksum = checksum + 1 WHERE version = '2'");
+        await RunnerFor(db).MigrateAsync(EmbeddedScripts());
+        await db.ExecuteAsync("UPDATE schema_migrations SET checksum = checksum + 1 WHERE version = '2'");
 
-        var act = async () => await RunnerFor(db).MigrateAsync(JavaScripts());
+        var act = async () => await RunnerFor(db).MigrateAsync(EmbeddedScripts());
 
-        (await act.Should().ThrowAsync<MigrationException>()).Which.Message.Should().Contain("checksum mismatch").And.Contain("V2__create_user_identities.sql");
+        (await act.Should().ThrowAsync<MigrationException>()).Which.Message.Should().Contain("checksum mismatch").And.Contain("0002_create_user_identities.sql");
     }
 
     [Fact]
     public async Task Migrate_scriptContentChanged_failsWithMismatchAndAppliesNothingMore()
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
-        await RunnerFor(db).MigrateAsync(JavaScripts());
-        var tampered = JavaScripts().Select(s => s.Version == "1" ? MigrationScript.Create(s.Script, s.Sql + "\n-- edited") : s)
-            .Append(MigrationScript.Create("V6__extra.sql", "CREATE TABLE should_not_exist (id INT);")).ToList();
+        await RunnerFor(db).MigrateAsync(EmbeddedScripts());
+        var tampered = EmbeddedScripts().Select(s => s.Version == "1" ? MigrationScript.Create(s.Script, s.Sql + "\n-- edited") : s)
+            .Append(MigrationScript.Create("0006_extra.sql", "CREATE TABLE should_not_exist (id INT);")).ToList();
 
         var act = async () => await RunnerFor(db).MigrateAsync(tampered);
 
@@ -287,10 +280,10 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
     public async Task Migrate_descriptionChanged_fails()
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
-        await RunnerFor(db).MigrateAsync(JavaScripts());
-        await db.ExecuteAsync("UPDATE flyway_schema_history SET description = 'something else' WHERE version = '3'");
+        await RunnerFor(db).MigrateAsync(EmbeddedScripts());
+        await db.ExecuteAsync("UPDATE schema_migrations SET description = 'something else' WHERE version = '3'");
 
-        var act = async () => await RunnerFor(db).MigrateAsync(JavaScripts());
+        var act = async () => await RunnerFor(db).MigrateAsync(EmbeddedScripts());
 
         (await act.Should().ThrowAsync<MigrationException>()).Which.Message.Should().Contain("description mismatch");
     }
@@ -299,9 +292,9 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
     public async Task Migrate_appliedMigrationMissingLocally_fails()
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
-        await RunnerFor(db).MigrateAsync(JavaScripts());
+        await RunnerFor(db).MigrateAsync(EmbeddedScripts());
 
-        var act = async () => await RunnerFor(db).MigrateAsync(JavaScripts().Where(s => s.Version != "5").ToList());
+        var act = async () => await RunnerFor(db).MigrateAsync(EmbeddedScripts().Where(s => s.Version != "5").ToList());
 
         (await act.Should().ThrowAsync<MigrationException>()).Which.Message.Should().Contain("not resolved locally");
     }
@@ -310,7 +303,7 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
     public async Task Migrate_outOfOrderPendingMigration_fails()
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
-        var all = JavaScripts();
+        var all = EmbeddedScripts();
         await RunnerFor(db).MigrateAsync(all.Where(s => s.Version is "1" or "3").ToList());
 
         var act = async () => await RunnerFor(db).MigrateAsync(all);
@@ -323,10 +316,10 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
     public async Task Migrate_previousFailedHistoryRow_stopsTheRun()
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
-        await RunnerFor(db).MigrateAsync(JavaScripts());
-        await db.ExecuteAsync("UPDATE flyway_schema_history SET success = FALSE WHERE version = '5'");
+        await RunnerFor(db).MigrateAsync(EmbeddedScripts());
+        await db.ExecuteAsync("UPDATE schema_migrations SET success = FALSE WHERE version = '5'");
 
-        var act = async () => await RunnerFor(db).MigrateAsync(JavaScripts());
+        var act = async () => await RunnerFor(db).MigrateAsync(EmbeddedScripts());
 
         (await act.Should().ThrowAsync<MigrationException>()).Which.Message.Should().Contain("failed migration");
     }
@@ -335,13 +328,12 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
     public async Task Migrate_failingScript_rollsBackItsOwnTransactionOnly()
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
-        var broken = JavaScripts().Take(2).Append(MigrationScript.Create(
-            "V3__broken.sql", "CREATE TABLE half_done (id INT);\nINSERT INTO table_that_does_not_exist VALUES (1);")).ToList();
+        var broken = EmbeddedScripts().Take(2).Append(MigrationScript.Create(
+            "0003_broken.sql", "CREATE TABLE half_done (id INT);\nINSERT INTO table_that_does_not_exist VALUES (1);")).ToList();
 
         var act = async () => await RunnerFor(db).MigrateAsync(broken);
 
-        (await act.Should().ThrowAsync<MigrationException>()).Which.Message.Should().Contain("V3__broken.sql");
-        // V1-V2 kendi transaction'larında commit oldu, V3'ün yarım DDL'i ve geçmiş kaydı YOK
+        (await act.Should().ThrowAsync<MigrationException>()).Which.Message.Should().Contain("0003_broken.sql");
         (await HistoryAsync(db)).Select(h => h.Version).Should().Equal("1", "2");
         (await db.ScalarAsync<string>("SELECT to_regclass('half_done')::text")).Should().BeNull();
         (await db.ScalarAsync<string>("SELECT to_regclass('user_identities')::text")).Should().Be("user_identities");
@@ -351,11 +343,11 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
     public async Task Migrate_failedRun_canBeRetriedAfterFixing()
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
-        var broken = JavaScripts().Take(1).Append(MigrationScript.Create("V2__x.sql", "SELECT * FROM nope;")).ToList();
+        var broken = EmbeddedScripts().Take(1).Append(MigrationScript.Create("0002_x.sql", "SELECT * FROM nope;")).ToList();
         var act = async () => await RunnerFor(db).MigrateAsync(broken);
         await act.Should().ThrowAsync<MigrationException>();
 
-        var report = await RunnerFor(db).MigrateAsync(JavaScripts());
+        var report = await RunnerFor(db).MigrateAsync(EmbeddedScripts());
 
         report.Should().Be(new MigrationReport(4, 1));
     }
@@ -365,7 +357,7 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
 
-        var reports = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => RunnerFor(db).MigrateAsync(JavaScripts())));
+        var reports = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => RunnerFor(db).MigrateAsync(EmbeddedScripts())));
 
         reports.Sum(r => r.Applied).Should().Be(5);
         reports.Count(r => r.Applied == 5).Should().Be(1);
@@ -377,7 +369,7 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
 
-        await RunnerFor(db).MigrateAsync(JavaScripts());
+        await RunnerFor(db).MigrateAsync(EmbeddedScripts());
 
         (await db.ScalarAsync<long>("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND database = (SELECT oid FROM pg_database WHERE datname = current_database())"))
             .Should().Be(0);
@@ -390,7 +382,7 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
 
-        var act = async () => await RunnerFor(db).MigrateAsync(JavaScripts(), cts.Token);
+        var act = async () => await RunnerFor(db).MigrateAsync(EmbeddedScripts(), cts.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
     }

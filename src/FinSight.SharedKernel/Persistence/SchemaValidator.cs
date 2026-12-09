@@ -13,10 +13,6 @@ public sealed class SchemaValidationException(IReadOnlyList<string> problems)
     public IReadOnlyList<string> Problems { get; } = problems;
 }
 
-// Java spring.jpa.hibernate.ddl-auto=validate karşılığı: EF modelini information_schema ile karşılaştırır.
-// Hibernate tablo + kolon varlığını ve kolon TİPİNİ doğrular; biz buna uzunluk, NULL'lanabilirlik ve identity biçimini ekledik
-// (migration SQL'i ile entity eşlemesinin sessizce ayrışmasını yakalamak için). DB'de fazladan kolon/tablo hata DEĞİLDİR (Hibernate gibi).
-// Model boşken (henüz modül entity'si yok) doğrulama başarıyla geçer; entity eklendikçe kapsam kendiliğinden genişler.
 public static partial class SchemaValidator
 {
     [GeneratedRegex(@"^(?<base>[a-z ]+?)\s*(\((?<args>[^)]*)\))?$")]
@@ -24,7 +20,6 @@ public static partial class SchemaValidator
 
     private sealed record DbColumn(string DataType, int? MaxLength, bool Nullable, string? IdentityGeneration);
 
-    // Hata varsa SchemaValidationException fırlatır
     public static async Task ValidateAsync(FinSightDbContext context, CancellationToken cancellationToken = default)
     {
         var problems = await FindProblemsAsync(context, cancellationToken);
@@ -102,7 +97,6 @@ public static partial class SchemaValidator
             problems.Add($"Schema-validation: wrong nullability in column [{column.Name}] in table [{table}]; found [{(db.Nullable ? "NULL" : "NOT NULL")}], expecting [{(column.IsNullable ? "NULL" : "NOT NULL")}]");
         }
 
-        // GENERATED ALWAYS AS IDENTITY (Java: GenerationType.IDENTITY + SQL) ↔ UseIdentityAlwaysColumn
         var strategy = column.PropertyMappings.Select(m => m.Property.GetValueGenerationStrategy()).FirstOrDefault();
         var expectedIdentity = strategy switch
         {

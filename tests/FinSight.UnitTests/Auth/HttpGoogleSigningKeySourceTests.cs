@@ -87,7 +87,6 @@ public class HttpGoogleSigningKeySourceTests
         var source = Source();
         await source.GetSigningKeysAsync("kid-1", default);
 
-        // Google anahtarı döndürdü; yeni kid'li token geldi
         _clock.Advance(TimeSpan.FromMinutes(2));
         _handler.Respond = () => Json(Jwk(_key1), Jwk(_key2));
         var keys = await source.GetSigningKeysAsync("kid-2", default);
@@ -101,9 +100,8 @@ public class HttpGoogleSigningKeySourceTests
     {
         _handler.Respond = () => Json(Jwk(_key1));
         var source = Source();
-        await source.GetSigningKeysAsync("kid-1", default);   // 1. çekme
+        await source.GetSigningKeysAsync("kid-1", default);
 
-        // Sahte kid'li token'lar Google'a istek yağdıramaz
         for (var i = 0; i < 5; i++)
         {
             (await source.GetSigningKeysAsync($"fake-{i}", default)).Should().BeEmpty();
@@ -152,17 +150,14 @@ public class HttpGoogleSigningKeySourceTests
         var source = Source();
         await source.GetSigningKeysAsync("kid-1", default);
 
-        // Önbellek süresi doldu ve Google erişilemez: eski anahtarlarla devam (kesinti toleransı)
         _clock.Advance(TimeSpan.FromMinutes(20));
         _handler.Respond = () => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
         (await source.GetSigningKeysAsync("kid-1", default)).Should().ContainSingle();
         _handler.Calls.Should().Be(2);
 
-        // Hemen yeniden denenmez
         (await source.GetSigningKeysAsync("kid-1", default)).Should().ContainSingle();
         _handler.Calls.Should().Be(2);
 
-        // Bir dakika sonra yeniden dener ve düzelmişse yeni kümeyi alır
         _clock.Advance(TimeSpan.FromSeconds(61));
         _handler.Respond = () => Json(Jwk(_key2));
         (await source.GetSigningKeysAsync("kid-2", default)).Should().ContainSingle().Which.KeyId.Should().Be("kid-2");

@@ -2,18 +2,12 @@ using Npgsql;
 
 namespace FinSight.SharedKernel.Configuration;
 
-// Java application.properties'teki finsight.* ayarlarının tipli karşılıkları. Env adları ve varsayılanlar AYNEN korunur.
-// Bilinçli olarak record DEĞİL: record'un ToString'i tüm alanları (JWT sırrı, parola) basar; sınıfların ToString'i sır içermez.
-
 public sealed class JwtOptions
 {
-    // JWT_SECRET: varsayılanı yok, zorunlu (Java'da ${JWT_SECRET} çözülemezse uygulama açılmaz)
     public required string Secret { get; init; }
 
-    // finsight.jwt.access-token-ttl = ${JWT_ACCESS_TOKEN_TTL:5m}
     public TimeSpan AccessTokenTtl { get; init; } = TimeSpan.FromMinutes(5);
 
-    // Java JwtConfig: Base64.getDecoder().decode(secret), HS256 anahtarı. Karar #12: 32 baytdan kısa (zayıf) sır açılışta durdurur.
     public byte[] GetSecretBytes()
     {
         byte[] bytes;
@@ -72,8 +66,8 @@ public sealed class MailOptions
         Port = s.GetInt("MAIL_PORT", 1025),
         Username = s.Get("MAIL_USERNAME", ""),
         Password = s.Get("MAIL_PASSWORD", ""),
-        SmtpAuth = s.GetJavaMailBool("MAIL_SMTP_AUTH"),
-        SmtpStartTls = s.GetJavaMailBool("MAIL_SMTP_STARTTLS"),
+        SmtpAuth = s.GetStrictBool("MAIL_SMTP_AUTH"),
+        SmtpStartTls = s.GetStrictBool("MAIL_SMTP_STARTTLS"),
         From = s.Get("MAIL_FROM", "no-reply@finsight.local"),
         FromName = s.Get("MAIL_FROM_NAME", "FinSight"),
     };
@@ -90,10 +84,8 @@ public sealed class AccountOptions
 {
     public TimeSpan DeletionGrace { get; init; } = TimeSpan.FromDays(30);
 
-    // E-postasını doğrulamayan hesaplar kayıttan bu kadar sonra silinir (tablo şişmesi ve e-posta adresi kilitleme önlemi)
     public TimeSpan UnverifiedTtl { get; init; } = TimeSpan.FromDays(7);
 
-    // Spring cron (saniye dahil 6 alan); "-" = zamanlanmış iş kapalı (Scheduled.CRON_DISABLED)
     public string PurgeCron { get; init; } = "0 0 3 * * *";
 
     internal static AccountOptions FromSettings(SettingsReader s) => new()
@@ -122,7 +114,6 @@ public sealed class RefreshCookieOptions
 {
     public bool Secure { get; init; } = true;
 
-    // Java'da düz metin (Strict/Lax/None); biçimlendirme cookie üreticisinde
     public string SameSite { get; init; } = "Strict";
 
     internal static RefreshCookieOptions FromSettings(SettingsReader s) => new()
@@ -146,24 +137,19 @@ public sealed class GoogleOptions
 
 public sealed class ServerOptions
 {
-    // SERVER_PORT (Spring server.port env ilişkili bağlama); Java varsayılanı 8080
     public int Port { get; init; } = 8080;
 
     internal static ServerOptions FromSettings(SettingsReader s) => new() { Port = s.GetInt("SERVER_PORT", 8080) };
 }
 
-// spring.datasource.* + FinSight'a özgü iki anahtar (Java'da karşılığı yok, Karar: mimari notu §3)
 public sealed class DatabaseOptions
 {
     public required string ConnectionString { get; init; }
 
-    // FINSIGHT_MIGRATE (varsayılan true): açılışta migration. Yalnızca DB'siz web testlerinde kapatılır.
     public bool Migrate { get; init; } = true;
 
-    // FINSIGHT_SCHEMA_VALIDATE=true: Java ddl-auto=validate karşılığı şema doğrulaması
     public bool SchemaValidate { get; init; }
 
-    // Log/diagnostik için: parola maskeli
     public string RedactedConnectionString
     {
         get
@@ -181,21 +167,18 @@ public sealed class DatabaseOptions
 
     internal static DatabaseOptions FromSettings(SettingsReader s)
     {
-        // Spring ilişkili bağlama: SPRING_DATASOURCE_* ortam değişkeni application.properties'teki ${DB_*} değerini ezer
-        var url = s.Get("SPRING_DATASOURCE_URL") ?? s.Get("DB_URL", "jdbc:postgresql://localhost:5432/finsight");
-        var username = s.Get("SPRING_DATASOURCE_USERNAME") ?? s.Get("DB_USERNAME", "postgres");
-        // DB_PASSWORD varsayılansız: yoksa Java açılmaz
-        var password = s.Get("SPRING_DATASOURCE_PASSWORD") ?? s.Require("DB_PASSWORD");
+        var url = s.Get("DB_URL", "postgresql://localhost:5432/finsight");
+        var username = s.Get("DB_USERNAME", "postgres");
+        var password = s.Require("DB_PASSWORD");
         return new DatabaseOptions
         {
-            ConnectionString = JdbcUrlConverter.ToNpgsql(url, username, password),
+            ConnectionString = DatabaseUrl.ToConnectionString(url, username, password),
             Migrate = s.GetBool("FINSIGHT_MIGRATE", true),
             SchemaValidate = s.GetBool("FINSIGHT_SCHEMA_VALIDATE", false),
         };
     }
 }
 
-// Tüm ayarların toplu yükleyicisi; her sınıf yalnızca kendi env adlarını bilir
 public sealed class FinSightSettings
 {
     public required ServerOptions Server { get; init; }

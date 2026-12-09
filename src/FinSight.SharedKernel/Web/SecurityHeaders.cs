@@ -4,12 +4,6 @@ using Microsoft.Net.Http.Headers;
 
 namespace FinSight.SharedKernel.Web;
 
-// Spring Security varsayılan yanıt başlıkları (HeaderWriterFilter): çalışan Java uygulamasında HER yanıtta görülür.
-//  - X-Content-Type-Options: nosniff, X-Frame-Options: DENY, X-XSS-Protection: 0
-//  - Cache-Control: no-cache, no-store, max-age=0, must-revalidate + Pragma: no-cache + Expires: 0
-//    (yalnız yanıt bu üçünden birini kendisi koymadıysa; ör. doğrulama sayfası Cache-Control: no-store koyar ve Pragma/Expires gelmez)
-// HSTS yalnız https isteğinde yazılır (Spring: includeSubDomains, 1 yıl); bu uygulama düz http dinler, yine de aynı kural uygulanır.
-// Başlıklar yanıt kesinleştiği anda eklenir: controller/hata yazıcı ne koyduysa ona dokunulmaz.
 public static class SecurityHeaders
 {
     public static IApplicationBuilder UseFinSightSecurityHeaders(this IApplicationBuilder app)

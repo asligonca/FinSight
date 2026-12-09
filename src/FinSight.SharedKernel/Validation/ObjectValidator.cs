@@ -5,10 +5,6 @@ using System.Text.Json.Serialization;
 
 namespace FinSight.SharedKernel.Validation;
 
-// Bean Validation (@Valid) karşılığı. Çıktı: alan -> mesaj listesi.
-// Alan adı JSON adıdır (camelCase; [JsonPropertyName] varsa o) — Java'da FieldError.getField() de JSON/record adıdır.
-// Sıra: burada alanlar bildirim sırasında, bir alanın mesajları attribute sırasında. JSON'daki alan sırası ise Java HashMap sırasıdır:
-// ValidationProblem.CreateFromBeanValidation uygular (Java'da groupingBy HashMap'e toplar; çalışan uygulamadan ölçüldü).
 public static class ObjectValidator
 {
     private sealed record FieldInfo(string JsonName, PropertyInfo Property, FieldRuleAttribute[] Rules);
@@ -17,7 +13,6 @@ public static class ObjectValidator
 
     public static Dictionary<string, List<string>> Validate(object? model)
     {
-        // Dictionary yalnız Add ile büyüdüğü için ekleme sırasını korur (System.Text.Json de bu sırayla yazar)
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         if (model is null)
         {
@@ -46,7 +41,6 @@ public static class ObjectValidator
 
     private static FieldInfo[] BuildFields(Type type)
     {
-        // Record'larda [NotBlank] parametre üzerinde yazılabilir: aynı adlı kurucu parametresinin attribute'ları da okunur
         var ctorParameters = type.GetConstructors()
             .SelectMany(c => c.GetParameters())
             .Where(p => p.Name is not null)
@@ -65,7 +59,6 @@ public static class ObjectValidator
             {
                 foreach (var rule in parameter.GetCustomAttributes<FieldRuleAttribute>(true))
                 {
-                    // Derleyici hem parametreye hem özelliğe yazdıysa çiftleme (Attribute.Equals alan değerlerini karşılaştırır)
                     if (!rules.Any(r => r.Equals(rule)))
                     {
                         rules.Add(rule);

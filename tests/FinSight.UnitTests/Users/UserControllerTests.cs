@@ -12,9 +12,6 @@ using NSubstitute.ExceptionExtensions;
 
 namespace FinSight.UnitTests.Users;
 
-// Java UserControllerTest (MockMvc -> TestServer). Gerçek: controller + ProfilePatchParser + doğrulama filtresi + hata eşleme hattı.
-// Servis NSubstitute dublörü. Kimlik: GERÇEK JWT hattı (JwtService ile imzalı Bearer token -> JwtBearer -> FallbackPolicy -> ICurrentUser);
-// Java'daki jwt().subject("2") post-processor'ünün karşılığı gerçek imzalı token'dır.
 public class UserControllerTests
 {
     private static readonly DateTimeOffset CreatedAt = DateTimeOffset.Parse("2026-12-05T21:03:38Z");
@@ -30,7 +27,6 @@ public class UserControllerTests
         services.AddSingleton(_userService);
     });
 
-    // Token, uygulamayla aynı sabit saat ve aynı JWT_SECRET ile üretilir; subject null ise Authorization başlığı yok
     private static string TokenFor(string subject)
         => new JwtService(JwtTestSupport.Settings().Jwt, TestClock.Create(JwtTestSupport.Now)).GenerateAccessToken(long.Parse(subject), true);
 
@@ -66,13 +62,11 @@ public class UserControllerTests
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
-        // JSON biçimi Java record'uyla birebir: alan sırası, null yazılır, tarih ISO_INSTANT
         (await response.Content.ReadAsStringAsync()).Should().Be(
             "{\"id\":2,\"firstName\":\"Mehmet\",\"lastName\":null,\"email\":\"mehmet@example.com\",\"pendingEmail\":\"mehmet.yeni@example.com\","
             + "\"phone\":null,\"birthday\":null,\"emailVerified\":false,\"createdAt\":\"2026-12-05T21:03:38Z\"}");
     }
 
-    // Spring GET eşlemesi HEAD'i de karşılar (Java ölçümü: HEAD /api/users/me -> 200); ASP.NET'te [AcceptVerbs("GET", "HEAD")] gerekir
     [Fact]
     public async Task Me_head_isAnsweredLikeGet_withEmptyBody()
     {
@@ -83,11 +77,9 @@ public class UserControllerTests
 
         var response = await app.Client.SendAsync(request);
 
-        // Gövdeyi HEAD'de Kestrel keser (TestServer kesmez): burada yönlendirmenin HEAD'i GET eylemine verdiği doğrulanır
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
-    // Java me_withoutToken_returns401ProblemDetail
     [Fact]
     public async Task Me_withoutToken_returns401ProblemDetail()
     {
@@ -101,7 +93,6 @@ public class UserControllerTests
         await _userService.DidNotReceiveWithAnyArgs().GetProfileAsync(default, default);
     }
 
-    // Java me_withInvalidToken_returns401WithoutLeakingReason
     [Fact]
     public async Task Me_withInvalidToken_returns401WithoutLeakingReason()
     {
@@ -117,7 +108,6 @@ public class UserControllerTests
             .Should().Be("Authentication required: token is missing, invalid or expired");
     }
 
-    // Java patchMe_withoutToken_returns401AndTouchesNothing
     [Fact]
     public async Task PatchMe_withoutToken_returns401AndTouchesNothing()
     {
@@ -126,7 +116,7 @@ public class UserControllerTests
         var response = await app.Client.SendAsync(Request(HttpMethod.Patch, "{\"firstName\":\"Fatma\"}", subject: null));
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        _userService.ReceivedCalls().Should().BeEmpty();   // Mockito verifyNoInteractions(userService)
+        _userService.ReceivedCalls().Should().BeEmpty();
     }
 
     [Fact]
@@ -147,7 +137,6 @@ public class UserControllerTests
         _userService.GetProfileAsync(Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Updated);
         await using var app = await StartAsync();
 
-        // URL'deki id başkasını işaret etse de kimlik yalnız 'sub'dan gelir
         var request = new HttpRequestMessage(HttpMethod.Get, "/api/users/me?id=99&userId=99");
         request.WithBearer(TokenFor("5"));
         await app.Client.SendAsync(request);
@@ -170,8 +159,6 @@ public class UserControllerTests
             "{\"detail\":\"User not found\",\"status\":404,\"title\":\"Not Found\"}");
     }
 
-    // ---------- PATCH /me ----------
-
     [Fact]
     public async Task PatchMe_validBody_updatesCallersOwnProfileAndReturnsIt()
     {
@@ -186,8 +173,8 @@ public class UserControllerTests
         captured.Should().NotBeNull();
         captured!.FirstName!.Value.Should().Be("Fatma");
         captured.Phone!.Value.Should().Be("+905551234567");
-        captured.LastName!.Value.Should().BeNull();   // null gönderildi = temizle
-        captured.Birthday.Should().BeNull();          // gönderilmedi = dokunma
+        captured.LastName!.Value.Should().BeNull();
+        captured.Birthday.Should().BeNull();
     }
 
     [Fact]
@@ -240,8 +227,6 @@ public class UserControllerTests
         (await response.Content.ReadAsStringAsync()).Should().Contain("\"detail\":\"Failed to read request\"");
         _userService.ReceivedCalls().Should().BeEmpty();
     }
-
-    // ---------- Java testinde olmayan ek web davranışları ----------
 
     [Theory]
     [InlineData("")]

@@ -4,13 +4,11 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace FinSight.Modules.User.Entities;
 
-// V1 + V4 şemasının birebir eşlemesi (kolon/constraint adları açık). ApplyConfigurationsFromAssembly bu internal sınıfı bulur.
 internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
 {
     public void Configure(EntityTypeBuilder<User> builder)
     {
         builder.ToTable("users", t =>
-            // V4: bekleyen adres mevcut adresle aynı olamaz (entity de aynı kuralı ArgumentException ile korur)
             t.HasCheckConstraint("chk_users_pending_email_differs", "pending_email IS NULL OR pending_email <> email"));
 
         builder.HasKey(u => u.Id).HasName("pk_users");

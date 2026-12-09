@@ -8,7 +8,6 @@ using Microsoft.Extensions.Options;
 
 namespace FinSight.IntegrationTests.Api;
 
-// Opus bulgusu 1: kimliksiz büyük non-UTF8 gövde okunmadan 401 alır (Spring Security gövdeyi okumaz); Kestrel gövde sınırı 1 MB.
 public class RequestBodyLimitTests
 {
     private static WebApplicationFactory<Program> Factory() => new WebApplicationFactory<Program>().WithWebHostBuilder(b =>

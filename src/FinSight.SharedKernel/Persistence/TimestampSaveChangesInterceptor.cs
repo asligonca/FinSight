@@ -4,10 +4,6 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace FinSight.SharedKernel.Persistence;
 
-// Java: @CreationTimestamp created_at (updatable=false) ve @UpdateTimestamp updated_at (yalnız User'da).
-// Hibernate davranışı: INSERT'te created_at = şimdi; updated_at VARSA INSERT'te de UPDATE'te de şimdi (kirli entity için).
-// Kolonlar C# özellik adına değil KOLON ADINA (created_at / updated_at) göre bulunur; yalnızca modelde olan kolon yazılır
-// (user_identities, refresh_tokens vb. updated_at'e sahip değildir). Tek zaman kaynağı TimeProvider (karar #6).
 public sealed class TimestampSaveChangesInterceptor(TimeProvider timeProvider) : SaveChangesInterceptor
 {
     private const string CreatedAtColumn = "created_at";
@@ -33,9 +29,7 @@ public sealed class TimestampSaveChangesInterceptor(TimeProvider timeProvider) :
             return;
         }
 
-        // Hibernate "kirli mi?" kontrolünün karşılığı: önce değişiklikleri tespit et, sonra Modified durumuna bak
         context.ChangeTracker.DetectChanges();
-        // Npgsql timestamptz için yalnızca UTC ofsetli DateTimeOffset kabul eder
         var now = timeProvider.GetUtcNow().ToUniversalTime();
 
         foreach (var entry in context.ChangeTracker.Entries())
@@ -48,7 +42,6 @@ public sealed class TimestampSaveChangesInterceptor(TimeProvider timeProvider) :
                     break;
                 case EntityState.Modified when entry.Properties.Any(p => p.IsModified):
                     Set(entry, UpdatedAtColumn, now);
-                    // updatable=false: created_at hiçbir koşulda güncellenmez
                     if (Find(entry, CreatedAtColumn) is { } createdAt)
                     {
                         createdAt.IsModified = false;

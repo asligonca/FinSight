@@ -17,8 +17,6 @@ using NSubstitute.ExceptionExtensions;
 
 namespace FinSight.UnitTests.Auth;
 
-// Java AuthServiceTest. Fark: Java'da AuthenticationManager mock'lanırdı; C#'ta kimlik doğrulama AuthService'in içinde
-// (IUserService.FindIdByEmail + LOCAL kimlik + IPasswordHasher.Verify), testler bu üç bağımlılığı kurar.
 public class AuthServiceTests
 {
     private static readonly DateTimeOffset FixedNow = DateTimeOffset.Parse("2026-12-05T12:00:00Z");
@@ -45,7 +43,6 @@ public class AuthServiceTests
             new PassThroughUnitOfWork(), _refreshTokenRepository);
     }
 
-    // Başarılı kimlik doğrulama: kullanıcı var, LOCAL kimlik var, şifre eşleşir
     private UserIdentity StubSuccessfulAuthentication()
     {
         var identity = UserIdentity.Local(UserId, Hash);
@@ -70,8 +67,6 @@ public class AuthServiceTests
         var call = _identities.ReceivedCalls().Single(c => c.GetMethodInfo().Name == nameof(IUserIdentityRepository.Add));
         return (UserIdentity)call.GetArguments()[0]!;
     }
-
-    // ---------- Register ----------
 
     [Fact]
     public async Task Register_newEmail_issuesTokenAndRaisesEventAfterSavingIdentity()
@@ -126,7 +121,6 @@ public class AuthServiceTests
         _identities.ReceivedCalls().Should().BeEmpty();
         _emailVerification.ReceivedCalls().Should().BeEmpty();
         _events.ReceivedCalls().Should().BeEmpty();
-        // Zamanlama kanalı: mevcut e-posta yolu da yeni kayıt kadar BCrypt hash'i hesaplar
         _hasher.Received(1).Hash(Password);
     }
 
@@ -159,8 +153,6 @@ public class AuthServiceTests
         _events.ReceivedCalls().Should().BeEmpty();
         _hasher.Received(1).Hash(Password);
     }
-
-    // ---------- Login ----------
 
     [Fact]
     public async Task Login_validCredentials_recordsLoginTimeAndReturnsAccessAndRefreshToken()
@@ -196,7 +188,6 @@ public class AuthServiceTests
     [Fact]
     public async Task Login_unknownEmail_verifiesAgainstDummyHashAndThrowsBadCredentials()
     {
-        // AuthUserDetailsService'in işi: olmayan kullanıcıda da Verify(raw, null) çalışır (süre farkı user enumeration'a yol açmasın)
         _userService.FindIdByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns((long?)null);
 
         var act = () => _authService.LoginAsync(new LoginRequest(Email, Password));
@@ -231,8 +222,6 @@ public class AuthServiceTests
         _hasher.Received(1).Verify(Password, Hash);
     }
 
-    // ---------- Faz 4 kararı: doğrulanmamış kullanıcı login olabilir ----------
-
     [Fact]
     public async Task Login_unverifiedUser_stillGetsTokenWithEmailVerifiedClaimFalse()
     {
@@ -246,12 +235,9 @@ public class AuthServiceTests
         session.AccessToken.Should().Be("test-token");
     }
 
-    // ---------- Silinme bekleyen hesapla login ----------
-
     [Fact]
     public async Task Login_pendingDeletion_throwsWithPurgeDateAndDoesNotIssueToken()
     {
-        // 5 gün önce silme istenmiş, bekleme 30 gün → 25 gün sonra kalıcı silinir
         var requestedAt = FixedNow.AddDays(-5);
         StubSuccessfulAuthentication();
         _userService.FindDeletionRequestedAtAsync(UserId, Arg.Any<CancellationToken>()).Returns(requestedAt);
@@ -265,7 +251,6 @@ public class AuthServiceTests
     [Fact]
     public async Task Login_deletionPeriodPassedButNotPurgedYet_behavesLikeBadCredentials()
     {
-        // purge job'u henüz çalışmadı ama süre doldu → hesap fiilen yok
         StubSuccessfulAuthentication();
         _userService.FindDeletionRequestedAtAsync(UserId, Arg.Any<CancellationToken>()).Returns(FixedNow.AddDays(-30));
 
@@ -278,7 +263,6 @@ public class AuthServiceTests
     [Fact]
     public async Task Login_pendingDeletionWithWrongPassword_throwsBadCredentialsNotPendingDeletion()
     {
-        // yanlış şifrede hesabın silinme bekleyip beklemediği ASLA öğrenilmemeli
         _userService.FindIdByEmailAsync(Email, Arg.Any<CancellationToken>()).Returns(UserId);
         GivenLocalIdentity(passwordMatches: false, password: "yanlis-sifre-123456");
 
@@ -287,10 +271,6 @@ public class AuthServiceTests
         await act.Should().ThrowAsync<BadCredentialsException>();
         await _userService.DidNotReceiveWithAnyArgs().FindDeletionRequestedAtAsync(default, default);
     }
-
-    // ---------- Şifre değiştirme ----------
-
-    // ---------- Login/Restore: kullanıcı kilidi (Opus K9#1) ----------
 
     [Fact]
     public async Task Login_locksTheUserBeforeReadingTheIdentityAndVerifyingThePassword()
@@ -343,7 +323,6 @@ public class AuthServiceTests
 
         await _authService.ChangePasswordAsync(UserId, new ChangePasswordRequest(Password, null, "yeni-cok-uzun-sifre-456"));
 
-        // Add yok: dirty checking. Tüm oturumlar kapanır
         identity.PasswordHash.Should().Be("new-hash");
         await _refreshTokens.Received(1).RevokeAllForUserAsync(UserId, Arg.Any<CancellationToken>());
     }
@@ -361,8 +340,6 @@ public class AuthServiceTests
         await _refreshTokens.DidNotReceiveWithAnyArgs().RevokeAllForUserAsync(default, default);
     }
 
-    // ---------- Hesap silme isteği ----------
-
     [Fact]
     public async Task RequestAccountDeletion_correctPassword_marksUserForDeletionAtCurrentTime()
     {
@@ -370,7 +347,6 @@ public class AuthServiceTests
 
         await _authService.RequestAccountDeletionAsync(UserId, new ConfirmPasswordRequest(Password, null));
 
-        // işaretlenir ve tüm oturumlar kapanır
         await _userService.Received(1).RequestDeletionAsync(UserId, FixedNow, Arg.Any<CancellationToken>());
         await _refreshTokens.Received(1).RevokeAllForUserAsync(UserId, Arg.Any<CancellationToken>());
     }
@@ -386,8 +362,6 @@ public class AuthServiceTests
         await _userService.DidNotReceiveWithAnyArgs().RequestDeletionAsync(default, default, default);
         await _refreshTokens.DidNotReceiveWithAnyArgs().RevokeAllForUserAsync(default, default);
     }
-
-    // ---------- Geri alma ----------
 
     [Fact]
     public async Task RestoreAccount_pendingDeletionWithinPeriod_restoresUser()
@@ -431,12 +405,9 @@ public class AuthServiceTests
         var act = () => _authService.RestoreAccountAsync(new LoginRequest(Email, "yanlis-sifre-123456"));
 
         await act.Should().ThrowAsync<BadCredentialsException>();
-        // Java'da verifyNoInteractions(userService) idi; C#'ta e-posta araması kimlik doğrulamanın parçası, başka hiçbir çağrı yok
         await _userService.DidNotReceiveWithAnyArgs().FindDeletionRequestedAtAsync(default, default);
         await _userService.DidNotReceiveWithAnyArgs().RestoreAsync(default, default);
     }
-
-    // ---------- Email değiştirme ----------
 
     [Fact]
     public async Task ChangeEmail_verifiedUserCorrectPassword_requestsChangeAndSendsVerificationToNewAddress()
@@ -449,7 +420,6 @@ public class AuthServiceTests
 
         await _authService.ChangeEmailAsync(UserId, new ChangeEmailRequest(Password, null, "Yeni@Example.com"));
 
-        // doğrulama maili NORMALİZE yeni adrese gider, ESKİ adrese de uyarı olayı yayınlanır
         Received.InOrder(() =>
         {
             _userService.RequestEmailChangeAsync(UserId, "Yeni@Example.com", Arg.Any<CancellationToken>());
@@ -485,8 +455,6 @@ public class AuthServiceTests
         await _userService.DidNotReceiveWithAnyArgs().RequestEmailChangeAsync(default, default!, default);
         _emailVerification.ReceivedCalls().Should().BeEmpty();
     }
-
-    // ---------- Refresh / logout ----------
 
     [Fact]
     public async Task Refresh_validToken_issuesAccessTokenWithFreshVerifiedClaim()
@@ -535,8 +503,6 @@ public class AuthServiceTests
         await _refreshTokens.Received(1).RevokeAllForUserAsync(UserId, Arg.Any<CancellationToken>());
     }
 
-    // ---------- Kimliği tekrar doğrulama: Google token'ı ve şifresiz (Google-only) hesaplar ----------
-
     private static readonly GoogleProfile OwnGoogle = new("google-sub-1", Email, true, "Mehmet", null);
 
     private void GivenLinkedGoogleIdentity()
@@ -559,7 +525,6 @@ public class AuthServiceTests
     [Fact]
     public async Task RequestAccountDeletion_googleTokenOfAnotherGoogleAccount_isRejected()
     {
-        // geçerli bir Google token'ı ama bu kullanıcıya bağlı hesap değil
         _google.VerifyAsync("google-token", Arg.Any<CancellationToken>()).Returns(new GoogleProfile("baska-sub", Email, true, "X", null));
         GivenLinkedGoogleIdentity();
 
@@ -572,7 +537,6 @@ public class AuthServiceTests
     [Fact]
     public async Task RequestAccountDeletion_invalidGoogleToken_isRejectedAs400NotAs401()
     {
-        // 401 frontend'de "access token düştü, refresh et" demektir; yeniden doğrulama hatası 400 olmalı
         _google.VerifyAsync("expired-token", Arg.Any<CancellationToken>()).Throws(new GoogleTokenInvalidException());
 
         var act = () => _authService.RequestAccountDeletionAsync(UserId, new ConfirmPasswordRequest(null, "expired-token"));
@@ -594,7 +558,6 @@ public class AuthServiceTests
     [Fact]
     public async Task RequestAccountDeletion_passwordForAccountWithoutPassword_isRejected()
     {
-        // Google-only hesap, LOCAL kimlik yok
         _identities.FindByUserIdAndProviderAsync(UserId, AuthProvider.LOCAL, Arg.Any<CancellationToken>()).Returns((UserIdentity?)null);
 
         var act = () => _authService.RequestAccountDeletionAsync(UserId, new ConfirmPasswordRequest(Password, null));
@@ -606,7 +569,6 @@ public class AuthServiceTests
     [Fact]
     public async Task ChangePassword_googleOnlyAccountWithGoogleProof_createsFirstPasswordIdentity()
     {
-        // "şifre belirleme"
         _google.VerifyAsync("google-token", Arg.Any<CancellationToken>()).Returns(OwnGoogle);
         GivenLinkedGoogleIdentity();
         _identities.FindByUserIdAndProviderAsync(UserId, AuthProvider.LOCAL, Arg.Any<CancellationToken>()).Returns((UserIdentity?)null);
@@ -623,7 +585,6 @@ public class AuthServiceTests
     [Fact]
     public async Task ChangePassword_googleOnlyConcurrentFirstPassword_uniqueViolationRetriesAndUpdatesTheWinnersIdentity()
     {
-        // Opus bulgusu 8: iki eşzamanlı "şifre belirleme" ikisi de LOCAL kimliği yok görür, ikincisinin INSERT'i uk_user_identities_user_provider'a çarpar
         _google.VerifyAsync("google-token", Arg.Any<CancellationToken>()).Returns(OwnGoogle);
         GivenLinkedGoogleIdentity();
         var winners = UserIdentity.Local(UserId, "winner-hash");
@@ -634,7 +595,7 @@ public class AuthServiceTests
 
         await _authService.ChangePasswordAsync(UserId, new ChangePasswordRequest(null, "google-token", "yeni-cok-uzun-sifre-456"));
 
-        winners.PasswordHash.Should().Be("new-hash");   // ikinci deneme mevcut kimliği buldu ve hash'i güncelledi
+        winners.PasswordHash.Should().Be("new-hash");
         _identities.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IUserIdentityRepository.Add)).Should().Be(1);
         await _refreshTokens.Received(1).RevokeAllForUserAsync(UserId, Arg.Any<CancellationToken>());
     }

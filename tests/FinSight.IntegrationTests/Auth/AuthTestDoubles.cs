@@ -7,7 +7,6 @@ using FinSight.SharedKernel.Persistence;
 
 namespace FinSight.IntegrationTests.Auth;
 
-// N katılımcı aynı noktaya varana kadar bekler: eşzamanlılık testlerinde iki isteğin YARIŞA GİRDİĞİNİ kanıtlamak için (zamanlamaya güvenmeden)
 public sealed class AsyncBarrier(int participants)
 {
     private readonly TaskCompletionSource _all = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -23,7 +22,6 @@ public sealed class AsyncBarrier(int participants)
     }
 }
 
-// Commit sonrası olayları toplar (Spring @TransactionalEventListener testlerinin karşılığı)
 public sealed class EventCollector<T> : IAfterCommitHandler<T>
 {
     private readonly List<T> _events = [];
@@ -49,7 +47,6 @@ public sealed class EventCollector<T> : IAfterCommitHandler<T>
     }
 }
 
-// Refresh token okunduktan HEMEN sonra bekler: iki istek de "kullanılmamış" görür, sonra atomik UPDATE'e yarışarak girer
 internal sealed class BarrierRefreshTokenRepository(IRefreshTokenRepository inner, AsyncBarrier barrier) : IRefreshTokenRepository
 {
     public async Task<RefreshToken?> FindByTokenHashAsync(string tokenHash, CancellationToken cancellationToken)
@@ -72,7 +69,6 @@ internal sealed class BarrierRefreshTokenRepository(IRefreshTokenRepository inne
     public Task<int> DeleteExpiredAsync(DateTimeOffset now, CancellationToken cancellationToken) => inner.DeleteExpiredAsync(now, cancellationToken);
 }
 
-// Kilit isteği (LockUserAsync) ya da silme (DeleteUnused) NOKTASINDA iki isteği buluşturur; ikincisi hangi noktada bekleyeceğini seçer
 internal sealed class BarrierVerificationTokenRepository(
     IEmailVerificationTokenRepository inner, AsyncBarrier barrier, bool beforeLock) : IEmailVerificationTokenRepository
 {
@@ -106,7 +102,6 @@ internal sealed class BarrierVerificationTokenRepository(
     }
 }
 
-// Token ilk okunduktan HEMEN sonra (Verify'ın kilitsiz ön okuması) bir kez araya girer: orada başka bir işlem (resend) tamamlanır
 internal sealed class HookedVerificationTokenRepository(
     IEmailVerificationTokenRepository inner, Func<Task> afterFirstRead) : IEmailVerificationTokenRepository
 {
@@ -145,7 +140,6 @@ internal sealed class HookedVerificationTokenRepository(
     public Task LockUserAsync(long userId, CancellationToken cancellationToken) => inner.LockUserAsync(userId, cancellationToken);
 }
 
-// Email değişikliği onaylandıktan HEMEN sonra (commit'ten önce) başka biri aynı adresi alır: Java hatası #5'in yarışı
 internal sealed class RacingUserService(IUserService inner, Func<Task> afterConfirm) : IUserService
 {
     public Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken = default) => inner.ExistsByEmailAsync(email, cancellationToken);
@@ -189,7 +183,6 @@ internal sealed class RacingUserService(IUserService inner, Func<Task> afterConf
         => inner.PurgeUnverifiedBeforeAsync(cutoff, cancellationToken);
 }
 
-// İlk `participants` çağrıyı bariyerde bekletir; sonraki (yeniden deneme) çağrılar beklemeden geçer
 public sealed class BarrierGate(int participants)
 {
     private readonly AsyncBarrier _barrier = new(participants);
@@ -198,8 +191,6 @@ public sealed class BarrierGate(int participants)
     public Task PassAsync() => Interlocked.Increment(ref _calls) <= participants ? _barrier.SignalAndWaitAsync() : Task.CompletedTask;
 }
 
-// Yarışı deterministik kurar: iki istek de "kayıt yok" okuyup birlikte yazmaya geçer.
-// waitOnGoogleLookup: Google sub araması sonrası bekle (ilk Google girişi); waitOnLocalLookup: LOCAL kimlik araması sonrası bekle (şifre belirleme)
 internal sealed class BarrierUserIdentityRepository(
     IUserIdentityRepository inner, BarrierGate gate, bool waitOnGoogleLookup = false, bool waitOnLocalLookup = false) : IUserIdentityRepository
 {

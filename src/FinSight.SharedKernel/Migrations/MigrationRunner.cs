@@ -6,20 +6,14 @@ namespace FinSight.SharedKernel.Migrations;
 
 public sealed record MigrationReport(int Applied, int AlreadyApplied);
 
-// Flyway uyumlu migration runner (OPUS-ARCH §3). Flyway ile aynı flyway_schema_history tablosunu ve checksum'ı kullanır;
-// böylece Java ile açılmış bir veritabanı doğrudan devralınır. Baseline yok: boş veritabanı V1'den başlar.
-// Kurallar: pg_advisory_lock (çok örnekli açılışta seri), her migration AYRI transaction, checksum/açıklama değişmişse DUR,
-// uygulanmış ama kodda olmayan migration'da DUR, uygulanmış en yüksek sürümden DÜŞÜK bekleyen migration'da DUR (out-of-order yok).
 public sealed class MigrationRunner(string connectionString, ILogger<MigrationRunner>? logger = null)
 {
-    // Sabit, FinSight'a özgü advisory lock anahtarı
-    private const long AdvisoryLockKey = 0x46_69_6E_53_69_67_68_74; // "FinSight"
+    private const long AdvisoryLockKey = 0x46_69_6E_53_69_67_68_74;
 
-    private const string TableName = "flyway_schema_history";
+    private const string TableName = "schema_migrations";
 
-    // Flyway'in PostgreSQL için ürettiği DDL (şema = bağlantının geçerli şeması, varsayılan public)
     private const string CreateHistoryTableSql = """
-        CREATE TABLE flyway_schema_history (
+        CREATE TABLE schema_migrations (
             installed_rank INT NOT NULL,
             version VARCHAR(50),
             description VARCHAR(200) NOT NULL,
@@ -31,15 +25,14 @@ public sealed class MigrationRunner(string connectionString, ILogger<MigrationRu
             execution_time INTEGER NOT NULL,
             success BOOLEAN NOT NULL
         );
-        ALTER TABLE flyway_schema_history ADD CONSTRAINT flyway_schema_history_pk PRIMARY KEY (installed_rank);
-        CREATE INDEX flyway_schema_history_s_idx ON flyway_schema_history (success);
+        ALTER TABLE schema_migrations ADD CONSTRAINT schema_migrations_pk PRIMARY KEY (installed_rank);
+        CREATE INDEX schema_migrations_success_idx ON schema_migrations (success);
         """;
 
     private sealed record AppliedRow(int Rank, string? Version, string Description, string Type, string Script, int? Checksum, bool Success);
 
     public async Task<MigrationReport> MigrateAsync(IReadOnlyList<MigrationScript> scripts, CancellationToken cancellationToken = default)
     {
-        // Havuzlama kapalı: kilit oturum düzeyindedir, bağlantı kapanınca kesin serbest kalsın
         var csb = new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false };
         await using var connection = new NpgsqlConnection(csb.ConnectionString);
         await connection.OpenAsync(cancellationToken);
@@ -51,7 +44,6 @@ public sealed class MigrationRunner(string connectionString, ILogger<MigrationRu
         }
         finally
         {
-            // Bağlantı hata sonrası bozuksa kilit zaten oturumla düşer; unlock hatası asıl hatayı gizlemesin
             try
             {
                 await ExecuteAsync(connection, "SELECT pg_advisory_unlock(@k)", CancellationToken.None, ("k", AdvisoryLockKey));
@@ -103,7 +95,6 @@ public sealed class MigrationRunner(string connectionString, ILogger<MigrationRu
             }
             if (row.Version is null)
             {
-                // Tekrarlanabilir (R__) migration bu runner'ın kapsamı dışında
                 throw new MigrationException($"Applied migration '{row.Script}' has no version; repeatable migrations are not supported");
             }
 
@@ -152,7 +143,6 @@ public sealed class MigrationRunner(string connectionString, ILogger<MigrationRu
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            // Postgres DDL transaction'ı geri alınır: yarım şema ve başarısız satır kalmaz (Flyway de aynı)
             try
             {
                 await tx.RollbackAsync(CancellationToken.None);

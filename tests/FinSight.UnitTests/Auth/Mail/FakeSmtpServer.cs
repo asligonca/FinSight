@@ -4,8 +4,6 @@ using System.Text;
 
 namespace FinSight.UnitTests.Auth.Mail;
 
-// Yerel sahte SMTP dinleyicisi (TcpListener): EHLO/AUTH PLAIN/MAIL/RCPT/DATA/QUIT. Gerçek sunucuya hiçbir şey gitmez.
-// 8BITMIME ilan edilmez: MailKit gövdeyi 7 bitlik güvenli kodlamayla (quoted-printable/base64) yollar, test bunu çözerek doğrular.
 internal sealed class FakeSmtpServer : IAsyncDisposable
 {
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
@@ -82,7 +80,6 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
                     var data = new StringBuilder();
                     while (await reader.ReadLineAsync(_stop.Token) is { } dataLine && dataLine != ".")
                     {
-                        // Nokta doldurma (dot-stuffing) geri alınır
                         data.Append(dataLine.StartsWith("..", StringComparison.Ordinal) ? dataLine[1..] : dataLine).Append("\r\n");
                     }
                     lock (Messages)

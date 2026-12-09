@@ -1,5 +1,3 @@
-// Backend'i E2E için başlatır: önce boş veritabanı, sonra `dotnet run`.
-// Playwright webServer'ı globalSetup'tan ÖNCE başlattığı için DB burada hazırlanır.
 import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,7 +14,7 @@ const child = spawn('dotnet', ['run', '--project', path.join(repoRoot, 'src/FinS
     ...process.env,
     DOTNET_ENVIRONMENT: 'Production',
     SERVER_PORT: String(ports.api),
-    DB_URL: `jdbc:postgresql://${pg.host}:${pg.port}/${pg.database}`,
+    DB_URL: `postgresql://${pg.host}:${pg.port}/${pg.database}`,
     DB_USERNAME: pg.user,
     DB_PASSWORD: pg.password,
     JWT_SECRET: jwtSecret,
@@ -27,7 +25,6 @@ const child = spawn('dotnet', ['run', '--project', path.join(repoRoot, 'src/FinS
     MAIL_SMTP_STARTTLS: 'false',
     MAIL_FROM: 'no-reply@finsight.local',
     MAIL_FROM_NAME: 'FinSight',
-    // Doğrulama linki frontend'in /api vekili üzerinden açılsın (gerçek kullanımdaki gibi)
     APP_BASE_URL: webUrl,
     REFRESH_COOKIE_SECURE: 'false',
     GOOGLE_CLIENT_ID: '',

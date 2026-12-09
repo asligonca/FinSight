@@ -6,7 +6,6 @@ using NSubstitute;
 
 namespace FinSight.UnitTests.Users;
 
-// Java AccountPurgeJobTest
 public class AccountPurgeJobTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2027-01-10T03:00:00Z");

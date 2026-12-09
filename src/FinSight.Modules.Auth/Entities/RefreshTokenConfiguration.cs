@@ -4,7 +4,6 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace FinSight.Modules.Auth.Entities;
 
-// V5 şemasının birebir eşlemesi (fk_refresh_tokens_user için UserIdentityConfiguration'daki nota bak)
 internal sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
 {
     public void Configure(EntityTypeBuilder<RefreshToken> builder)

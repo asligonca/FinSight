@@ -3,11 +3,8 @@ using FinSight.Modules.Auth.Entities;
 
 namespace FinSight.UnitTests.Auth;
 
-// Java UserIdentityTest
 public class UserIdentityTests
 {
-    // ---------- Local() ----------
-
     [Fact]
     public void Local_withValidHash_createsLocalIdentity()
     {
@@ -25,8 +22,6 @@ public class UserIdentityTests
 
         act.Should().Throw<ArgumentNullException>().Which.Message.Should().StartWith("LOCAL kimlik için passwordHash zorunlu");
     }
-
-    // ---------- External() ----------
 
     [Fact]
     public void External_withGoogle_createsExternalIdentity()
@@ -54,8 +49,6 @@ public class UserIdentityTests
         act.Should().Throw<ArgumentNullException>().Which.Message.Should().StartWith("Harici kimlik için providerUserId zorunlu");
     }
 
-    // ---------- ChangePassword() ----------
-
     [Fact]
     public void ChangePassword_onLocalIdentity_updatesHash()
     {
@@ -76,8 +69,6 @@ public class UserIdentityTests
         act.Should().Throw<InvalidOperationException>().WithMessage("Sadece LOCAL kimliğin şifresi olur");
     }
 
-    // ---------- RecordLogin() ----------
-
     [Fact]
     public void RecordLogin_setsLastLoginAt()
     {
@@ -88,8 +79,6 @@ public class UserIdentityTests
 
         identity.LastLoginAt.Should().Be(now);
     }
-
-    // ---------- C# ek ----------
 
     [Fact]
     public void ChangePassword_withNullHash_throwsArgumentNullException()

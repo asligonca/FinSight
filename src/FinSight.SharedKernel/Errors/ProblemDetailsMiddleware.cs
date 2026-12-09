@@ -7,11 +7,6 @@ using System.Globalization;
 
 namespace FinSight.SharedKernel.Errors;
 
-// GlobalExceptionHandler + Spring çerçeve hata işleyicisinin tek noktası:
-//  1) kayıt defterindeki (modül/çerçeve) exception eşlemeleri -> ProblemDetail
-//  2) okunamayan gövde (JsonException, BadHttpRequestException 400) -> 400 "Failed to read request"
-//  3) 404 / 405 / 415 ve GÖVDESİZ yanıt -> aynı ProblemDetail gövdesi (Spring çerçeve hataları)
-//  4) yakalanmayan hata -> Spring Boot /error JSON'u {timestamp,status,error,path}, ayrıntı sızmaz, hata loglanır
 public sealed class ProblemDetailsMiddleware(
     RequestDelegate next,
     ExceptionProblemRegistry registry,
@@ -26,7 +21,6 @@ public sealed class ProblemDetailsMiddleware(
         }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {
-            // İstemci bağlantıyı kesti: yanıtlanacak kimse yok, hata değil
             return;
         }
         catch (Exception exception) when (!context.Response.HasStarted)
@@ -35,7 +29,6 @@ public sealed class ProblemDetailsMiddleware(
             return;
         }
 
-        // Spring DispatcherServlet: bilinen yola OPTIONS, 405 yerine 200 + Allow ile otomatik yanıtlanır
         if (!context.Response.HasStarted && context.Response.StatusCode == 405 && HttpMethods.IsOptions(context.Request.Method)
             && context.Response.ContentType is null && !string.IsNullOrEmpty(context.Response.Headers.Allow.ToString()))
         {
@@ -51,7 +44,6 @@ public sealed class ProblemDetailsMiddleware(
 
     private async Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
-        // Hata sonrası kısmen kurulmuş başlıklar (ör. Set-Cookie, Content-Type) yanıta sızmasın
         context.Response.Clear();
 
         if (registry.TryMap(exception, out var mapped))
@@ -66,8 +58,6 @@ public sealed class ProblemDetailsMiddleware(
             return;
         }
 
-        // Kestrel MaxRequestBodySize aşımı. Java/Tomcat JSON gövdesine sınır koymaz; en yakın Spring karşılığı
-        // MaxUploadSizeExceededException ProblemDetail'idir (413 "Content Too Large")
         if (exception is BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge })
         {
             await ProblemDetailWriter.WriteAsync(context, new ProblemResponse(413, "Content Too Large", "Maximum upload size exceeded"));
@@ -100,7 +90,6 @@ public sealed class ProblemDetailsMiddleware(
         };
     }
 
-    // Spring Boot BasicErrorController (JSON): timestamp ISO-8601 (ölçüldü: 2026-12-08T04:05:35.342Z), mesaj/iz YOK (server.error.include-* varsayılanı)
     private async Task WriteErrorBodyAsync(HttpContext context)
     {
         var body = new

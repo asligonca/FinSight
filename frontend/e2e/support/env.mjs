@@ -1,4 +1,3 @@
-// Tüm E2E ayarları tek yerde. Sır değil: yalnız yerel test DB'si ve testte üretilen anahtar.
 import crypto from 'node:crypto'
 
 export const ports = {
@@ -16,7 +15,6 @@ export const pg = {
   database: process.env.E2E_PG_DATABASE || 'finsight_e2e',
 }
 
-// Her çalıştırmada rastgele; uygulama >= 32 bayt Base64 ister.
 export const jwtSecret = process.env.E2E_JWT_SECRET || crypto.randomBytes(48).toString('base64')
 
 export const webUrl = `http://localhost:${ports.web}`

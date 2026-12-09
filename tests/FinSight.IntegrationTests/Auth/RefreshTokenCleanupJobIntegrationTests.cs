@@ -7,7 +7,6 @@ using static FinSight.IntegrationTests.Auth.AuthTestSupport;
 
 namespace FinSight.IntegrationTests.Auth;
 
-// RefreshTokenCleanupJob uçtan uca: servis + zaman + gerçek SQL. Sınır '<': tam şu an dolan token KALIR (deleteExpired / isExpired '>=' paritesi)
 [Collection(DatabaseCollection.Name)]
 public class RefreshTokenCleanupJobIntegrationTests(PostgresTemplateFixture fixture)
 {
@@ -45,7 +44,7 @@ public class RefreshTokenCleanupJobIntegrationTests(PostgresTemplateFixture fixt
     {
         await using var db = await fixture.CreateDatabaseAsync();
         await using var harness = CreateHarness(db, Now);
-        await RunAsync(harness);   // boş tablo: hata yok
+        await RunAsync(harness);
         var userId = await InsertUserAsync(db, "a@example.com");
         await InsertRefreshTokenAsync(db, userId, Guid.NewGuid(), "expired", Now.AddDays(-1), Now.AddDays(1));
         await InsertRefreshTokenAsync(db, userId, Guid.NewGuid(), "valid", Now.AddDays(1), Now.AddDays(2));

@@ -14,7 +14,6 @@ using NSubstitute;
 
 namespace FinSight.UnitTests.Auth;
 
-// OWASP A09: güvenlik olayları loglanır, ama e-posta/şifre/token asla loga girmez
 public class AuthAuditLogTests
 {
     private const long UserId = 2;

@@ -3,13 +3,11 @@ using FinSight.Modules.Auth.Mail;
 
 namespace FinSight.UnitTests.Auth.Mail;
 
-// Java EmailVerificationController'ın görünüm kısmı: durum kodu + başlık/mesaj eşlemesi
 public class VerifyEmailPagesTests
 {
     private static VerifyEmailPages Pages() => new();
 
-    // Java verify-email-page.html'in Thymeleaf çıktısı (çalışan Java uygulamasından alındı): BAYT BAYT aynı olmalı
-    private const string JavaPage = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n    <meta charset=\"UTF-8\">\n"
+    private const string ExpectedPage = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n    <meta charset=\"UTF-8\">\n"
         + "    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <meta name=\"referrer\" content=\"no-referrer\">\n"
         + "    <title>Email doğrulama</title>\n</head>\n"
         + "<body style=\"font-family: Arial, sans-serif; max-width: 480px; margin: 48px auto; padding: 0 16px; color: #222;\">\n"
@@ -20,24 +18,23 @@ public class VerifyEmailPagesTests
         + "            Email adresimi doğrula\n        </button>\n    </form>\n</body>\n</html>\n";
 
     [Fact]
-    public async Task RenderPage_isByteForByteTheJavaThymeleafOutput()
+    public async Task RenderPage_matchesTheExpectedHtml()
     {
-        (await Pages().RenderPageAsync("abc-123")).Should().Be(JavaPage.Replace("TOKEN", "abc-123"));
+        (await Pages().RenderPageAsync("abc-123")).Should().Be(ExpectedPage.Replace("TOKEN", "abc-123"));
     }
 
     [Fact]
-    public async Task RenderPage_escapesTokenLikeThymeleaf()
+    public async Task RenderPage_escapesToken()
     {
-        // Java çıktısı: value="a&#39;&lt;&gt;&amp;&quot;b ç"
         (await Pages().RenderPageAsync("a'<>&\"b ç")).Should().Contain("value=\"a&#39;&lt;&gt;&amp;&quot;b ç\">");
     }
 
     [Fact]
-    public async Task RenderResult_isByteForByteTheJavaThymeleafOutput()
+    public async Task RenderResult_matchesTheExpectedHtml()
     {
         var page = await Pages().RenderResultAsync(EmailVerificationResult.VERIFIED);
 
-        page.Html.Should().Be(JavaPage[..JavaPage.IndexOf("    <h2>", StringComparison.Ordinal)]
+        page.Html.Should().Be(ExpectedPage[..ExpectedPage.IndexOf("    <h2>", StringComparison.Ordinal)]
             + "    <h2>Email adresiniz doğrulandı</h2>\n    <p>Teşekkürler, hesabınız artık doğrulanmış durumda.</p>\n</body>\n</html>\n");
     }
 
@@ -88,7 +85,7 @@ public class VerifyEmailPagesTests
     }
 
     [Fact]
-    public void SensitivePageHeaderConstants_matchJavaController()
+    public void SensitivePageHeaderConstants_areExpected()
     {
         IVerifyEmailPages.ReferrerPolicyHeader.Should().Be("Referrer-Policy");
         IVerifyEmailPages.ReferrerPolicyValue.Should().Be("no-referrer");

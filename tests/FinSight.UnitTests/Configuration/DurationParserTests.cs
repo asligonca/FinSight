@@ -10,12 +10,12 @@ public class DurationParserTests
     [InlineData("30d", 30 * 86_400_000L)]
     [InlineData("60s", 60_000L)]
     [InlineData("500ms", 500L)]
-    [InlineData("1500", 1500L)]            // birimsiz sayı = milisaniye (Spring varsayılanı)
+    [InlineData("1500", 1500L)]
     [InlineData("0", 0L)]
     [InlineData("-5m", -5 * 60_000L)]
     [InlineData("+5m", 5 * 60_000L)]
-    [InlineData("5M", 5 * 60_000L)]         // Spring birimi büyük/küçük harf duyarsız arar
-    [InlineData(" 5m ", 5 * 60_000L)]       // değer kırpılır
+    [InlineData("5M", 5 * 60_000L)]
+    [InlineData(" 5m ", 5 * 60_000L)]
     public void Parse_simpleStyle_returnsExpectedMilliseconds(string text, long expectedMs)
     {
         DurationParser.Parse(text).TotalMilliseconds.Should().Be(expectedMs);
@@ -42,15 +42,15 @@ public class DurationParserTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("abc")]
-    [InlineData("5x")]          // bilinmeyen birim
-    [InlineData("5 m")]         // boşluk yok
-    [InlineData("1.5h")]        // ondalık sade biçimde yok
+    [InlineData("5x")]
+    [InlineData("5 m")]
+    [InlineData("1.5h")]
     [InlineData("5mm")]
-    [InlineData("P")]           // bileşensiz ISO
-    [InlineData("PT")]          // T var, zaman bileşeni yok
-    [InlineData("P1W")]         // java.time.Duration hafta kabul etmez
-    [InlineData("PT5")]         // birimsiz
-    [InlineData("P1Y")]         // yıl yok
+    [InlineData("P")]
+    [InlineData("PT")]
+    [InlineData("P1W")]
+    [InlineData("PT5")]
+    [InlineData("P1Y")]
     public void Parse_invalid_throwsSettingsException(string text)
     {
         var act = () => DurationParser.Parse(text);

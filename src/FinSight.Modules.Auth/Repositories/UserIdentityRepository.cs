@@ -16,12 +16,10 @@ internal sealed class UserIdentityRepository(FinSightDbContext db) : IUserIdenti
         => Identities.FirstOrDefaultAsync(i => i.Provider == provider && i.ProviderUserId == providerUserId, cancellationToken);
 
     public async Task<IReadOnlyList<UserIdentity>> FindAllByUserIdAsync(long userId, CancellationToken cancellationToken)
-        // Java sırası veritabanına bağlıydı (belirsiz); burada oluşturulma sırası (id) ile sabitlendi
         => await Identities.Where(i => i.UserId == userId).OrderBy(i => i.Id).ToListAsync(cancellationToken);
 
     public void Add(UserIdentity identity) => Identities.Add(identity);
 
-    // JPQL: DELETE FROM UserIdentity i WHERE i.userId = :userId AND i.provider = :provider
     public Task<int> DeleteByUserIdAndProviderAsync(long userId, AuthProvider provider, CancellationToken cancellationToken)
         => Identities.Where(i => i.UserId == userId && i.Provider == provider).ExecuteDeleteAsync(cancellationToken);
 }

@@ -6,7 +6,6 @@ using MimeKit;
 
 namespace FinSight.UnitTests.Auth.Mail;
 
-// Gerçek MailKit gönderici + yerel sahte SMTP: başlıklar, UTF-8 ve gönderen biçimi telde doğrulanır
 public class MailKitMailSenderTests
 {
     private static MailOptions Options(FakeSmtpServer server, bool auth = false) => new()
@@ -55,7 +54,6 @@ public class MailKitMailSenderTests
         received.HtmlBody!.Should().Contain("hoş geldin").And.Contain("FinSight’a");
         lock (server.Commands)
         {
-            // Zarf adresleri SMTP komutlarında
             server.Commands.Should().Contain(c => c.StartsWith("MAIL FROM:<no-reply@finsight.local>", StringComparison.Ordinal));
             server.Commands.Should().Contain(c => c.StartsWith("RCPT TO:<ayse@example.com>", StringComparison.Ordinal));
         }
@@ -79,7 +77,6 @@ public class MailKitMailSenderTests
         {
             raw = server.Messages.Single();
         }
-        // Telde yalnız ASCII: başlıklar RFC 2047 UTF-8 kodlu sözcük
         raw.Should().MatchRegex("(?im)^Subject: =\\?utf-8\\?");
         raw.Should().MatchRegex("(?im)^From: =\\?utf-8\\?");
         raw.Any(c => c > 127).Should().BeFalse();
@@ -106,7 +103,6 @@ public class MailKitMailSenderTests
         {
             var auth = server.Commands.Should().ContainSingle(c => c.StartsWith("AUTH ", StringComparison.Ordinal)).Which;
             auth.Should().StartWith("AUTH PLAIN ");
-            // PLAIN: \0kullanici\0parola
             var decoded = Encoding.UTF8.GetString(Convert.FromBase64String(auth["AUTH PLAIN ".Length..]));
             decoded.Should().Be("\0kullanici\0parola");
         }

@@ -2,7 +2,6 @@ using FinSight.Modules.Auth.Entities;
 
 namespace FinSight.UnitTests.Auth;
 
-// Java RefreshTokenTest
 public class RefreshTokenTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-12-07T12:00:00Z");
@@ -27,7 +26,6 @@ public class RefreshTokenTests
     [Fact]
     public void IsExpired_afterFamilyAbsoluteLimit_isTrueEvenIfOwnExpiryWouldAllow()
     {
-        // token'ın kendi süresi ailenin mutlak süresinden sonra (normalde olmaz, savunma amaçlı)
         var token = RefreshToken.Issue(1L, Guid.NewGuid(), "hash", FamilyExpires.AddSeconds(60), FamilyExpires);
 
         token.IsExpired(FamilyExpires).Should().BeTrue();
@@ -55,8 +53,6 @@ public class RefreshTokenTests
 
         act.Should().Throw<InvalidOperationException>();
     }
-
-    // ---------- C# ek ----------
 
     [Fact]
     public void RevokedToken_isNotActive()

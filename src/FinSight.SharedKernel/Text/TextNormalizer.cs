@@ -3,11 +3,7 @@ using System.Text;
 
 namespace FinSight.SharedKernel.Text;
 
-// Java String.toLowerCase(Locale.ROOT) davranışı. .NET ToLowerInvariant 1:1 harf eşler; Java ise Unicode SpecialCasing uygular:
-//  - 'İ' (U+0130) -> "i̇" (i + birleşik nokta U+0307)  — Java hatası değil, e-posta tekilliği için karar #2'nin çekirdeği
-//  - Yunanca 'Σ' kelime sonunda 'ς', diğer yerlerde 'σ' (final sigma)
-// Kullanıcı e-postası her yerde bununla küçültülür ki aynı adres iki farklı kayıt üretmesin ve Java veritabanıyla bire bir eşleşsin.
-public static class JavaCase
+public static class TextNormalizer
 {
     public static string Lower(string value)
     {
@@ -33,7 +29,6 @@ public static class JavaCase
         return sb.ToString();
     }
 
-    // Unicode "Final_Sigma": öncesinde harf (case-ignorable atlanarak) VAR, sonrasında harf YOK
     private static bool IsFinalSigma(Rune[] runes, int index)
     {
         var before = false;
@@ -68,4 +63,51 @@ public static class JavaCase
         => Rune.GetUnicodeCategory(r) is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark or UnicodeCategory.Format
                or UnicodeCategory.ModifierLetter or UnicodeCategory.ModifierSymbol
            || r.Value is '\'' or '.' or ':' or 0x00B7 or 0x2018 or 0x2019 or 0x2024 or 0x2027;
+
+    public static string Trim(string value)
+    {
+        var start = 0;
+        var end = value.Length;
+        while (start < end && value[start] <= ' ')
+        {
+            start++;
+        }
+        while (end > start && value[end - 1] <= ' ')
+        {
+            end--;
+        }
+        return value[start..end];
+    }
+
+    public static bool IsBlank(string? value)
+    {
+        if (value is null)
+        {
+            return false;
+        }
+        foreach (var rune in value.EnumerateRunes())
+        {
+            if (!IsWhitespace(rune.Value))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static bool IsWhitespace(int codePoint)
+    {
+        if (codePoint is ' ' or ' ' or ' ')
+        {
+            return false;
+        }
+        if (codePoint is >= 0x09 and <= 0x0D or >= 0x1C and <= 0x1F)
+        {
+            return true;
+        }
+        var category = System.Globalization.CharUnicodeInfo.GetUnicodeCategory(codePoint);
+        return category is System.Globalization.UnicodeCategory.SpaceSeparator
+            or System.Globalization.UnicodeCategory.LineSeparator
+            or System.Globalization.UnicodeCategory.ParagraphSeparator;
+    }
 }

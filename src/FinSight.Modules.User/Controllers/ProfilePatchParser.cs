@@ -7,29 +7,19 @@ using FinSight.SharedKernel.Text;
 
 namespace FinSight.Modules.User.Controllers;
 
-// PATCH gövdesini (ham JSON nesnesi) doğrular ve ProfileUpdate'e çevirir.
-// Kurallar: gönderilmeyen alana dokunulmaz; null / boş metin = alanı temizle (firstName hariç, o zorunlu);
-// listede olmayan alan (örn. email) REDDEDİLİR, sessizce yok sayılmaz.
-// Java Map<String,Object> (LinkedHashMap) semantiği: alanlar BELGE SIRASIYLA işlenir; aynı anahtar tekrar ederse
-// SONUNCU değer geçerlidir ama anahtar ilk göründüğü yerde kalır (hata sırası bundan etkilenir).
 public sealed partial class ProfilePatchParser(TimeProvider timeProvider)
 {
     internal const int NameMax = 100;
     internal static readonly DateOnly EarliestBirthday = new(1900, 1, 1);
 
-    // E.164: + ve 7-15 rakam, ilk rakam 0 değil (users.phone kolonu 20 karakter).
-    // [0-9]: Java \d yalnız ASCII'dir, .NET \d Unicode rakamlarını da kabul ederdi; \z: satır sonu payı yok (Java matches())
     [GeneratedRegex(@"^\+[1-9][0-9]{6,14}\z", RegexOptions.CultureInvariant)]
     private static partial Regex E164();
 
-    // Java LocalDate.parse (ISO_LOCAL_DATE, katı): 4 haneli yıl işaretsiz; 5-10 haneli yıl '+' ister; '-' ile 4-10 hane (-0000 yok); ay/gün 2 hane
     [GeneratedRegex(@"^(?:(?<plus>\+)(?<big>[0-9]{5,10})|(?<minus>-)(?<neg>[0-9]{4,10})|(?<plain>[0-9]{4}))-(?<m>[0-9]{2})-(?<d>[0-9]{2})\z", RegexOptions.CultureInvariant)]
     private static partial Regex IsoLocalDate();
 
     public ProfileUpdate Parse(JsonElement body)
     {
-        // Java: nesne olmayan gövde (dizi, metin, sayı, null) HttpMessageNotReadable -> 400 "Failed to read request".
-        // JsonException ProblemDetailsMiddleware'de aynı yanıta çevrilir
         if (body.ValueKind != JsonValueKind.Object)
         {
             throw new JsonException("PATCH body must be a JSON object");
@@ -70,7 +60,6 @@ public sealed partial class ProfilePatchParser(TimeProvider timeProvider)
         return new ProfileUpdate(firstName, lastName, phone, birthday);
     }
 
-    // LinkedHashMap.put: var olan anahtarın değeri değişir, SIRASI değişmez
     private static List<(string Name, JsonElement Value)> ReadFields(JsonElement body)
     {
         var fields = new List<(string Name, JsonElement Value)>();
@@ -162,11 +151,9 @@ public sealed partial class ProfilePatchParser(TimeProvider timeProvider)
             AddError(errors, "birthday", "Birthday is too far in the past");
             return null;
         }
-        // Buraya yalnız 1900-01-01 <= tarih < bugün gelir: DateOnly aralığında
         return new ProfileUpdate.Change<DateOnly?>(new DateOnly((int)date.Year, date.Month, date.Day));
     }
 
-    // Java'da LocalDate yıl aralığı çok geniş (±999999999); DateOnly 1-9999. Karşılaştırma için yıl long tutulur
     private readonly record struct IsoDate(long Year, int Month, int Day) : IComparable<IsoDate>
     {
         public int CompareTo(IsoDate other)
@@ -200,7 +187,7 @@ public sealed partial class ProfilePatchParser(TimeProvider timeProvider)
             year = -long.Parse(match.Groups["neg"].Value, CultureInfo.InvariantCulture);
             if (year == 0)
             {
-                return false; // "-0000": eksi sıfır katı modda reddedilir
+                return false;
             }
         }
         else
@@ -208,7 +195,6 @@ public sealed partial class ProfilePatchParser(TimeProvider timeProvider)
             year = long.Parse(match.Groups["plain"].Value, CultureInfo.InvariantCulture);
         }
 
-        // Year alanı aralığı (LocalDate): ±999_999_999
         if (year is < -999_999_999 or > 999_999_999)
         {
             return false;
@@ -217,13 +203,12 @@ public sealed partial class ProfilePatchParser(TimeProvider timeProvider)
         var day = int.Parse(match.Groups["d"].Value, CultureInfo.InvariantCulture);
         if (month is < 1 or > 12 || day < 1 || day > DaysInMonth(year, month))
         {
-            return false; // 1995-02-30 gibi olmayan gün
+            return false;
         }
         date = new IsoDate(year, month, day);
         return true;
     }
 
-    // Proleptik Gregoryen takvim (Java IsoChronology)
     private static int DaysInMonth(long year, int month) => month switch
     {
         2 => IsLeap(year) ? 29 : 28,
@@ -233,7 +218,6 @@ public sealed partial class ProfilePatchParser(TimeProvider timeProvider)
 
     private static bool IsLeap(long year) => year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
 
-    // Valid=false: metin değil (sayı, nesne, liste...), hata zaten yazıldı. Value=null: null ya da boş metin = temizle
     private readonly record struct Text(bool Valid, string? Value);
 
     private static Text ReadText(string field, JsonElement value, Dictionary<string, List<string>> errors)
@@ -247,8 +231,7 @@ public sealed partial class ProfilePatchParser(TimeProvider timeProvider)
             AddError(errors, field, "Must be a string");
             return new Text(false, null);
         }
-        // Java String.trim(): U+0020 ve altındaki kontrol karakterleri
-        var trimmed = JavaString.Trim(value.GetString()!);
+        var trimmed = TextNormalizer.Trim(value.GetString()!);
         return new Text(true, trimmed.Length == 0 ? null : trimmed);
     }
 

@@ -19,7 +19,6 @@ function GuestOnly({ children }) {
   return token ? <Navigate to="/account" replace /> : children
 }
 
-// /#ozellikler gibi bağlantılar için: rota değişince ilgili bölüme kaydır, hash yoksa en üste çık.
 function ScrollToHash() {
   const { pathname, hash } = useLocation()
   useEffect(() => {

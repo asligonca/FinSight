@@ -57,14 +57,12 @@ public class ProblemDetailWriterTests
 
         var (_, body) = await WriteAsync(problem, "/");
 
-        // boş title Spring NON_EMPTY ile atılır (ReasonPhrase'e düşme yalnızca null için); status boş sayılmaz
         body.Should().Be("{\"status\":404,\"kept\":\"x\"}");
     }
 
     [Fact]
     public async Task Write_instanceIsNeverFilledFromTheRequestPath_onlyWrittenWhenGiven()
     {
-        // Çalışan Java uygulaması hiçbir hata gövdesine instance koymuyor (ölçüldü)
         (await WriteAsync(new ProblemResponse(400, "t", "d"), "/other")).Body.Should().NotContain("instance");
 
         var (_, body) = await WriteAsync(new ProblemResponse(400, "t", "d") { Instance = "/custom" }, "/other");
@@ -81,7 +79,7 @@ public class ProblemDetailWriterTests
     }
 
     [Fact]
-    public async Task Write_extensionOrderAndReplacement_followSpringSetProperty()
+    public async Task Write_extensionOrderAndReplacement_arePreserved()
     {
         var problem = new ProblemResponse(403, "Account Pending Deletion", "Account is scheduled for deletion")
             .WithProperty("code", "ACCOUNT_PENDING_DELETION")

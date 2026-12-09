@@ -2,10 +2,8 @@ using FinSight.Modules.Auth.Dtos;
 
 namespace FinSight.Modules.Auth.Entities;
 
-// user_identities tablosu: bir kullanıcının giriş yöntemleri (LOCAL şifre, GOOGLE vb.). Public setter YOK.
 internal sealed class UserIdentity
 {
-    // EF için
     private UserIdentity()
     {
     }
@@ -32,12 +30,10 @@ internal sealed class UserIdentity
 
     public DateTimeOffset CreatedAt { get; private set; }
 
-    // Email + şifre ile kayıt
     public static UserIdentity Local(long userId, string passwordHash)
         => new(userId, AuthProvider.LOCAL, null,
             passwordHash ?? throw new ArgumentNullException(nameof(passwordHash), "LOCAL kimlik için passwordHash zorunlu"));
 
-    // Google, Apple vb. ile giriş
     public static UserIdentity External(long userId, AuthProvider provider, string providerUserId)
     {
         if (provider == AuthProvider.LOCAL)

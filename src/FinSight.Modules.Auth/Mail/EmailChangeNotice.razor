@@ -1,10 +1,8 @@
-@* E-posta değişikliği istendiğinde ESKİ adrese giden güvenlik uyarısı (Java email-change-notice.html) *@
 <MailLayout Title="E-posta adresin değiştirilmek isteniyor" Preheader="Bu işlemi sen yapmadıysan parolanı hemen değiştir.">
     <MailKicker Text="Güvenlik uyarısı" />
     <MailTitle Text="E-posta adresin değiştirilmek isteniyor" />
     <p style="margin: 0 0 16px 0; color: #0B0C10;">FinSight hesabının e-posta adresinin <strong style="color: #0B0C10;">@MaskedNewEmail</strong> olarak değiştirilmesi istendi.</p>
     <p style="margin: 0 0 20px 0; color: #0B0C10;">Bu işlemi <strong>sen yaptıysan</strong> yeni adrese gönderilen doğrulama bağlantısına tıklaman yeterli. Doğrulanana kadar giriş adresin değişmez.</p>
-    <!-- Uyarı (sitedeki .verify sarı kartı): soft zemin, ikon + metin; renk tek başına anlam taşımaz -->
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px 0; background: #FFF6E5; border: 1px solid #F3D9A0; border-radius: 16px;">
         <tr>
             <td width="52" valign="top" style="padding: 16px 0 16px 16px;">

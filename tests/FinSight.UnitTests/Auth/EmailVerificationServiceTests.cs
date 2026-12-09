@@ -16,7 +16,6 @@ using NSubstitute;
 
 namespace FinSight.UnitTests.Auth;
 
-// Java EmailVerificationServiceTest
 public class EmailVerificationServiceTests
 {
     private static readonly DateTimeOffset FixedNow = DateTimeOffset.Parse("2026-12-05T12:00:00Z");
@@ -62,7 +61,6 @@ public class EmailVerificationServiceTests
     }
 
     private static void SetCreatedAt(EmailVerificationToken token, DateTimeOffset createdAt)
-        // created_at'i SaveChanges interceptor'ı yazar; unit testte elle veriyoruz (Java ReflectionTestUtils)
         => typeof(EmailVerificationToken).GetProperty(nameof(EmailVerificationToken.CreatedAt))!.SetValue(token, createdAt);
 
     [Fact]
@@ -73,11 +71,10 @@ public class EmailVerificationServiceTests
         var result = await _service.IssueTokenAsync(UserId, Email);
 
         var saved = Saved();
-        result.Should().Be(RawToken);               // dışarı HAM token çıkıyor
-        saved.TokenHash.Should().Be(TokenHash);      // DB'ye HASH gidiyor
+        result.Should().Be(RawToken);
+        saved.TokenHash.Should().Be(TokenHash);
         saved.UserId.Should().Be(UserId);
         saved.Email.Should().Be(Email);
-        // Beklenen değer elle yazıldı: 12:00 + 24 saat = ertesi gün 12:00
         saved.ExpiresAt.Should().Be(DateTimeOffset.Parse("2026-12-06T12:00:00Z"));
         saved.IsUsed.Should().BeFalse();
     }
@@ -89,15 +86,12 @@ public class EmailVerificationServiceTests
 
         await _service.IssueTokenAsync(UserId, Email);
 
-        // sıra önemli (Ders 45)
         Received.InOrder(() =>
         {
             _tokens.DeleteUnusedByUserIdAsync(UserId, Arg.Any<CancellationToken>());
             _tokens.Add(Arg.Any<EmailVerificationToken>());
         });
     }
-
-    // ---------- Verify ----------
 
     private static EmailVerificationToken UsableToken() => UsableTokenFor(Email);
 
@@ -189,7 +183,6 @@ public class EmailVerificationServiceTests
     [Fact]
     public async Task Verify_expiredToken_returnsInvalidAndDoesNotVerifyUser()
     {
-        // son kullanma anı tam şimdi (now >= expiresAt → süresi dolmuş)
         var expired = EmailVerificationToken.Issue(UserId, Email, TokenHash, FixedNow);
         GivenTokenFound(expired);
 
@@ -212,7 +205,6 @@ public class EmailVerificationServiceTests
     [Fact]
     public async Task Verify_emailChangedSinceIssue_returnsInvalid()
     {
-        // token ayse@example.com için çıkarıldı, kullanıcı artık başka email'de
         var token = UsableToken();
         GivenTokenFound(token);
         GivenStatus(new EmailStatus("yeni@example.com", false));
@@ -239,8 +231,6 @@ public class EmailVerificationServiceTests
         await _tokens.DidNotReceiveWithAnyArgs().FindByTokenHashAsync(default!, default);
     }
 
-    // ---------- Resend ----------
-
     private void GivenUnverifiedUser() => GivenStatus(new EmailStatus(Email, false));
 
     [Fact]
@@ -264,7 +254,6 @@ public class EmailVerificationServiceTests
     [Fact]
     public async Task Resend_takesPerUserAdvisoryLockBeforeCooldownCheck()
     {
-        // Java hatası #4
         GivenUnverifiedUser();
         GivenGeneratedToken();
 
@@ -280,7 +269,6 @@ public class EmailVerificationServiceTests
     [Fact]
     public async Task Resend_previousTokenOlderThanCooldown_issuesNewToken()
     {
-        // 61 sn önce oluşturulmuş (bekleme 60 sn)
         GivenUnverifiedUser();
         var previous = UsableToken();
         SetCreatedAt(previous, DateTimeOffset.Parse("2026-12-05T11:58:59Z"));
@@ -294,7 +282,6 @@ public class EmailVerificationServiceTests
     [Fact]
     public async Task Resend_previousTokenExactlyCooldownAgo_isAllowed()
     {
-        // tam 60 sn önce (sınır dahil izinli: now >= created + cooldown)
         GivenUnverifiedUser();
         var previous = UsableToken();
         SetCreatedAt(previous, DateTimeOffset.Parse("2026-12-05T11:59:00Z"));
@@ -307,7 +294,6 @@ public class EmailVerificationServiceTests
     [Fact]
     public async Task Resend_previousTokenWithinCooldown_throwsTooSoonWithRemainingSeconds()
     {
-        // 30 sn önce oluşturulmuş → 30 sn daha beklemeli (elle hesap: 11:59:30 + 60 sn = 12:00:30)
         GivenUnverifiedUser();
         var previous = UsableToken();
         SetCreatedAt(previous, DateTimeOffset.Parse("2026-12-05T11:59:30Z"));
@@ -319,7 +305,6 @@ public class EmailVerificationServiceTests
         exception.Message.Should().Be("Doğrulama maili çok sık istendi");
         exception.RetryAfterSeconds.Should().Be(30L);
 
-        // Bekleme içinde hiçbir şey silinmez, kaydedilmez, mail istenmez
         await _tokens.DidNotReceiveWithAnyArgs().DeleteUnusedByUserIdAsync(default, default);
         _tokens.DidNotReceiveWithAnyArgs().Add(default!);
         _events.ReceivedCalls().Should().BeEmpty();
@@ -345,12 +330,9 @@ public class EmailVerificationServiceTests
         (await act.Should().ThrowAsync<UserNotFoundException>()).Which.Message.Should().Be("kullanıcı bulunamadı:1");
     }
 
-    // ---------- Email değişikliği (pending_email) ----------
-
     [Fact]
     public async Task Verify_tokenForPendingEmail_confirmsChangeAndConsumesToken()
     {
-        // doğrulanmış kullanıcı, yeni adres bekliyor, token yeni adres için çıkmış
         var token = UsableTokenFor("yeni@example.com");
         GivenTokenFound(token);
         GivenStatus(new EmailStatus(Email, true, "yeni@example.com"));
@@ -376,7 +358,6 @@ public class EmailVerificationServiceTests
     [Fact]
     public async Task Verify_tokenMatchesNeitherCurrentNorPendingEmail_returnsInvalid()
     {
-        // kullanıcı sonradan başka bir adres bekliyor, eski adresin token'ı artık geçersiz
         var token = UsableTokenFor("eski-bekleyen@example.com");
         GivenTokenFound(token);
         GivenStatus(new EmailStatus(Email, true, "yeni@example.com"));
@@ -403,7 +384,6 @@ public class EmailVerificationServiceTests
     [Fact]
     public async Task SendVerification_previousTokenWithinCooldown_throwsAndSendsNothing()
     {
-        // email değiştirme isteği de bekleme süresine tabi (başkasının adresine mail yağdırılamaz)
         var previous = UsableTokenFor("yeni@example.com");
         SetCreatedAt(previous, FixedNow.AddSeconds(-10));
         _tokens.FindByUserIdAndUsedAtIsNullAsync(UserId, Arg.Any<CancellationToken>()).Returns(previous);

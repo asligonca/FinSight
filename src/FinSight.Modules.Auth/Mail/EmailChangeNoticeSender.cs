@@ -9,7 +9,6 @@ internal interface IEmailChangeNoticeSender
 
 internal sealed class EmailChangeNoticeSender(HtmlMailer mailer) : IEmailChangeNoticeSender
 {
-    // Yeni adres tam gösterilmez (a***@example.com): uyarı mailini okuyan kişi tanısın ama adres ifşa olmasın
     public Task SendAsync(string currentEmail, string newEmail, CancellationToken cancellationToken = default) =>
         mailer.SendAsync<EmailChangeNotice>(
             currentEmail,
@@ -25,7 +24,6 @@ internal sealed class EmailChangeNoticeSender(HtmlMailer mailer) : IEmailChangeN
             return "***";
         }
 
-        // Java charAt(0) vekil çiftin (surrogate) yarısını keserdi; C#'ta ilk karakter bütün olarak alınır
         var firstLength = char.IsHighSurrogate(email[0]) && at > 1 ? 2 : 1;
         return string.Create(CultureInfo.InvariantCulture, $"{email[..firstLength]}***{email[at..]}");
     }

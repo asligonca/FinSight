@@ -2,31 +2,21 @@ using FinSight.Modules.Auth.Dtos;
 
 namespace FinSight.Modules.Auth.Mail;
 
-// Sonuç sayfası: durum kodu + HTML gövdesi
 public sealed record VerifyEmailPageResponse(int StatusCode, string Html);
 
-// EmailVerificationController'ın (Java @Controller, HTML döner) kullandığı sayfa üretici.
-// Controller her iki yanıtta da PageHeaders'ı ekler ve ContentType ile döner.
 public interface IVerifyEmailPages
 {
-    // Token URL'de taşınır: Referer ile sızmasın, önbelleğe girmesin
     const string ReferrerPolicyHeader = "Referrer-Policy";
     const string ReferrerPolicyValue = "no-referrer";
     const string CacheControlValue = "no-store";
 
-    // Spring görünümü varsayılanı: text/html;charset=UTF-8
     const string ContentType = "text/html;charset=UTF-8";
 
-    // GET: servise HİÇ dokunmaz, token'ı yalnızca forma taşır (200)
     Task<string> RenderPageAsync(string token);
 
-    // POST: servis sonucunu sayfaya çevirir (VERIFIED/ALREADY_VERIFIED 200, INVALID 400)
     Task<VerifyEmailPageResponse> RenderResultAsync(EmailVerificationResult result);
 }
 
-// Java verify-email-page.html / verify-email-result.html (Thymeleaf) ile BAYT BAYT aynı çıktı: şablon metni olduğu gibi (girinti,
-// satır sonları, void etiketler), yalnız değişkenler Thymeleaf'in th:value/th:text kaçışıyla (escapeHtml4Xml) yerleştirilir.
-// Razor bileşeni kullanılmaz: Razor boşlukları ve void etiketleri farklı yazardı.
 internal sealed class VerifyEmailPages : IVerifyEmailPages
 {
     private const string InvalidMessage =
@@ -81,7 +71,6 @@ internal sealed class VerifyEmailPages : IVerifyEmailPages
         return Task.FromResult(new VerifyEmailPageResponse(status, ResultHtml(title, message)));
     }
 
-    // Thymeleaf HtmlEscape.escapeHtml4Xml: & < > " ' (apostrof sayısal: &#39;); diğer karakterler olduğu gibi
     internal static string Escape(string value)
     {
         var builder = new System.Text.StringBuilder(value.Length);

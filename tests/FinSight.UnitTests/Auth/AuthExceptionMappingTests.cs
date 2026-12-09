@@ -12,7 +12,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FinSight.UnitTests.Auth;
 
-// Java GlobalExceptionHandler: Auth exception'ları + Spring Security eşlemeleri. Başlık/detail/code metinleri BİREBİR
 public class AuthExceptionMappingTests
 {
     private static ExceptionProblemRegistry Registry()
@@ -45,7 +44,7 @@ public class AuthExceptionMappingTests
 
         ProblemDetailWriter.ToJson(problem).Should().Be(
             "{\"detail\":\"Google sign-in failed\",\"status\":401,\"title\":\"Authentication Failed\",\"code\":\"GOOGLE_TOKEN_INVALID\"}");
-        problem.Headers.Should().BeEmpty();   // Java'da WWW-Authenticate yok
+        problem.Headers.Should().BeEmpty();
     }
 
     [Fact]
@@ -86,8 +85,6 @@ public class AuthExceptionMappingTests
         problem.Headers.Should().ContainSingle().Which.Should().Be(new KeyValuePair<string, string>("Retry-After", "42"));
     }
 
-    // ---- Api'ye ait genel eşlemeler (Spring Security) ----
-
     [Fact]
     public void AuthenticationException_is401UnauthorizedWithBearerChallenge()
     {
@@ -115,7 +112,6 @@ public class AuthExceptionMappingTests
             "{\"detail\":\"You do not have permission to access this resource\",\"status\":403,\"title\":\"Forbidden\"}");
     }
 
-    // Gerçek hat: instance YAZILMAZ (Java ölçümü), başlıklar yazılır, application/problem+json
     [Fact]
     public async Task ThroughThePipeline_writesContentTypeNoInstanceAndHeaders()
     {

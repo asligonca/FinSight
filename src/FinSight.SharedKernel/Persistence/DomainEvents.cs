@@ -2,7 +2,6 @@ using Microsoft.Extensions.Logging;
 
 namespace FinSight.SharedKernel.Persistence;
 
-// İstek (scope) başına bir kuyruk; UnitOfWork transaction durumunu buradan yönetir.
 internal sealed class DomainEvents(ILogger<DomainEvents> logger) : IDomainEvents
 {
     private readonly List<QueuedEvent> _queue = [];
@@ -14,7 +13,6 @@ internal sealed class DomainEvents(ILogger<DomainEvents> logger) : IDomainEvents
     {
         if (!TransactionActive)
         {
-            // Spring: transaction yoksa @TransactionalEventListener tetiklenmez
             logger.LogDebug("Domain event {EventType} raised outside a transaction and was dropped", typeof(T).Name);
             return;
         }
@@ -31,5 +29,4 @@ internal sealed class DomainEvents(ILogger<DomainEvents> logger) : IDomainEvents
     internal void Discard() => _queue.Clear();
 }
 
-// Olay, Raise<T> çağrısındaki STATİK tipiyle saklanır: handler kaydı IAfterCommitHandler<T> bu tiple eşleşir
 internal readonly record struct QueuedEvent(Type EventType, object Event);

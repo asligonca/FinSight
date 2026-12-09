@@ -1,4 +1,3 @@
-// Yakalanan ham MIME mesajını çözer: konu (RFC 2047), HTML gövdesi (quoted-printable/base64).
 import { expect } from '@playwright/test'
 import { sinkUrl } from './env.mjs'
 
@@ -17,7 +16,6 @@ function decodeQuotedPrintable(s) {
 }
 
 function decodeWords(value) {
-  // RFC 2047: iki kodlanmış kelime arasındaki boşluk yok sayılır, düz metinle aradaki boşluk kalır.
   return value.replace(/(\?=)\s+(?==\?)/g, '$1').replace(/=\?([^?]+)\?([BbQq])\?([^?]*)\?=/g, (_, _cs, enc, data) =>
     enc.toUpperCase() === 'B'
       ? Buffer.from(data, 'base64').toString('utf8')
@@ -34,7 +32,6 @@ function htmlBody(raw) {
   const parts = raw.split(/\r\n\r\n/)
   const head = parts[0]
   let body = parts.slice(1).join('\r\n\r\n')
-  // MimeKit tek parçalı text/html gönderir; çok parçalıysa html parçasını bul.
   const boundary = head.replace(/\r\n[ \t]+/g, ' ').match(/boundary="?([^";]+)"?/i)?.[1]
   let partHead = head
   if (boundary) {

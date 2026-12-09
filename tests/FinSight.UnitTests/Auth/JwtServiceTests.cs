@@ -6,13 +6,11 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace FinSight.UnitTests.Auth;
 
-// Java JwtServiceTest
 public class JwtServiceTests
 {
     private static readonly DateTimeOffset FixedNow = DateTimeOffset.Parse("2026-12-05T12:00:00Z");
     private static readonly TimeSpan Ttl = TimeSpan.FromMinutes(15);
 
-    // Sadece test anahtarı: "0123456789abcdef0123456789abcdef" (32 bayt) -> Base64
     private const string TestSecretBase64 = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=";
 
     private readonly JwtOptions _options = new() { Secret = TestSecretBase64, AccessTokenTtl = Ttl };
@@ -43,15 +41,13 @@ public class JwtServiceTests
         new DateTimeOffset(jwt.ValidTo).Should().Be(DateTimeOffset.Parse("2026-12-05T12:15:00Z"));
     }
 
-    // Java'daki generateAccessToken_nullUserId_throwsNpe karşılığı yok: parametre `long` (null alamaz), Java'da `Long` idi.
-    // "null" metnini sessizce sub'a yazma hatası türü derleme zamanında imkansız; sub her zaman sayı metni olur.
     [Fact]
     public async Task GenerateAccessToken_subjectIsAlwaysTheNumericIdAsText()
     {
         var jwt = await DecodeAsync(_jwtService.GenerateAccessToken(long.MaxValue, false));
 
         jwt.Subject.Should().Be("9223372036854775807");
-        jwt.TryGetPayloadValue<string>("sub", out var raw).Should().BeTrue();   // JSON sayı değil, metin
+        jwt.TryGetPayloadValue<string>("sub", out var raw).Should().BeTrue();
         raw.Should().Be("9223372036854775807");
     }
 
@@ -65,7 +61,6 @@ public class JwtServiceTests
         unverified.GetPayloadValue<bool>("email_verified").Should().BeFalse();
     }
 
-    // Java'da yok: OPUS-ARCH §4 claim kümesi ve sırası, başlık HS256
     [Fact]
     public async Task GenerateAccessToken_hasExactlyTheDocumentedClaimsInOrder_andHs256Header()
     {
@@ -94,7 +89,6 @@ public class JwtServiceTests
         result.IsValid.Should().BeFalse();
     }
 
-    // Aynı anahtarla çöz; zaman kontrolü de donmuş saate göre yapılsın
     private async Task<JsonWebToken> DecodeAsync(string token)
     {
         var result = await new JsonWebTokenHandler().ValidateTokenAsync(token, Parameters(new SymmetricSecurityKey(_options.GetSecretBytes())));

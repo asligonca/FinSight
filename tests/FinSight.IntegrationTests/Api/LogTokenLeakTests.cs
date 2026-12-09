@@ -5,8 +5,6 @@ using Microsoft.Extensions.Logging;
 
 namespace FinSight.IntegrationTests.Api;
 
-// Opus bulgusu 4: Microsoft.AspNetCore.Hosting.Diagnostics "Request starting ... ?token=X" satırını Information'da yazar;
-// doğrulama token'ı log'a düşmemeli (log toplayıcılara/destek ekranlarına sızar).
 public class LogTokenLeakTests
 {
     private const string Secret = "SECRET-VERIFY-TOKEN-abc123";

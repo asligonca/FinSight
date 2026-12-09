@@ -27,11 +27,17 @@ const ICONS = {
   bolt: 'M13 3L5 13h6l-1 8 8-10h-6z',
   home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
   plus: 'M12 5v14M5 12h14',
-  lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',
   server: 'M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01',
   database: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
   window: 'M3 5h18v14H3zM3 9h18M6 7h.01M9 7h.01',
   help: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01',
+  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',
+  trend: 'M3 17l6-6 4 4 8-8M15 7h6v6',
+  pie: 'M12 3v9h9A9 9 0 1 1 12 3zM15 3.5A9 9 0 0 1 20.5 9H15z',
+  tag: 'M3 12V3h9l9 9-9 9zM7.5 7.5h.01',
+  car: 'M5 16l1.5-5h11L19 16M5 16h14v3H5zM7 19v2M17 19v2',
+  film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4',
+  spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
 }
 
 export function Icon({ name, size = 18, className }) {
@@ -42,7 +48,6 @@ export function Icon({ name, size = 18, className }) {
   )
 }
 
-// Logo A: siyah yuvarlak kare, beyaz "F", mavi nokta.
 export function LogoMark({ size = 34 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
@@ -65,7 +70,6 @@ export function Logo() {
 export const SECTIONS = [
   ['Özellikler', 'ozellikler'],
   ['Nasıl çalışır', 'nasil-calisir'],
-  ['Güvenlik', 'guvenlik'],
   ['SSS', 'sss'],
 ]
 
@@ -154,31 +158,15 @@ export function Header() {
 
 const REPO = 'https://github.com/asligonca/FinSight'
 
-export function Footer({ status, cta = false }) {
+export function Footer({ status }) {
   const label = { checking: 'API kontrol ediliyor…', up: 'API çalışıyor', down: "API'ye ulaşılamıyor" }[status]
   return (
-    <footer className={`footer${cta ? ' closing' : ''}`}>
+    <footer className="footer">
       <div className="wrap">
-        {cta && (
-          <div className="closing-cta">
-            <div>
-              <h2>Ücretsiz hesabını aç</h2>
-              <p className="section-lead">Parolanı belirle, e-postanı doğrula; hesabın hazır.</p>
-              <div className="actions">
-                <Link to="/register" className="btn btn-solid btn-xl">Ücretsiz hesap aç<Icon name="arrowRight" size={18} /></Link>
-              </div>
-            </div>
-            <ul className="closing-checks">
-              <li><Icon name="check" size={16} />Hesap ücreti 0 ₺</li>
-              <li><Icon name="check" size={16} />E-posta doğrulamalı kayıt</li>
-              <li><Icon name="check" size={16} />Paranı tutmaz</li>
-            </ul>
-          </div>
-        )}
         <div className="footer-grid">
           <div>
             <Logo />
-            <p className="footer-slogan">Kişisel finans uygulaması.</p>
+            <p className="footer-slogan">Gelirini, giderini ve bütçeni tek yerden yönet.</p>
             <p className={`pill status-${status}`}><span className="dot" aria-hidden="true" />{label}</p>
           </div>
           <nav aria-label="Ürün">
@@ -203,7 +191,6 @@ export function Footer({ status, cta = false }) {
   )
 }
 
-// Sayfa iskeleti: üst menü + içerik + alt bilgi. API durumu altbilgideki rozete gider.
 export function Layout({ children, home = false }) {
   const [apiState, setApiState] = useState('checking')
   useEffect(() => {
@@ -216,7 +203,7 @@ export function Layout({ children, home = false }) {
       <a className="skip-link" href="#main">İçeriğe geç</a>
       <Header />
       <main id="main" className={home ? 'is-home' : undefined}>{children}</main>
-      <Footer status={apiState} cta={home} />
+      <Footer status={apiState} />
     </>
   )
 }
@@ -233,7 +220,6 @@ export function Field({ label, hint, error, id, aside, ...input }) {
   )
 }
 
-// Parola alanı: göster/gizle düğmeli. `children` alanın altına (ör. güç çubuğu) eklenir.
 export function PasswordField({ label, children, hint, error, id, ...input }) {
   const [shown, setShown] = useState(false)
   const describedBy = [hint && `${id}-hint`, error && `${id}-err`].filter(Boolean).join(' ') || undefined

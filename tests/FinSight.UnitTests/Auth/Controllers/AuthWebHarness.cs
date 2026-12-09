@@ -10,8 +10,6 @@ using NSubstitute;
 
 namespace FinSight.UnitTests.Auth.Controllers;
 
-// Java @WebMvcTest + @MockitoBean karşılığı: gerçek controller + gerçek JWT hattı + gerçek doğrulama/hata eşleme hattı + gerçek Razor sayfaları;
-// yalnızca servisler NSubstitute dublörü. Kimlik: JwtService ile imzalı Bearer token (Java jwt().subject("2") yerine).
 internal sealed class AuthWebHarness
 {
     public IAuthService AuthService { get; } = Substitute.For<IAuthService>();
@@ -20,10 +18,8 @@ internal sealed class AuthWebHarness
 
     public IEmailVerificationService EmailVerificationService { get; } = Substitute.For<IEmailVerificationService>();
 
-    // Java: tek bir sınıf/test sınıfı başına ayrı bağlam; burada her test kendi uygulamasını başlatır
     public Task<TestApp> StartAsync() => JwtTestSupport.StartAsync(services =>
     {
-        // User'ın hata eşlemeleri (EMAIL_ALREADY_EXISTS, 404) ve Auth'un web/mail kayıtları: üretimdekiyle aynı
         services.AddUserWebServices();
         services.AddAuthWebServices();
         services.AddAuthMailServices();
@@ -60,7 +56,6 @@ internal sealed class AuthWebHarness
     public static AuthSession Session(string access, string refresh, long expiresIn = 300)
         => new(access, expiresIn, new IssuedRefreshToken(refresh, JwtTestSupport.Now + TimeSpan.FromDays(14)));
 
-    // Spring ResponseCookie biçimi, sabit saatle harfi harfine (Now + 14 gün = 1209600 sn)
     public const string RawRefreshCookie =
         "refresh_token=raw-refresh; Path=/api/auth; Max-Age=1209600; Expires=Mon, 21 Dec 2026 12:00:00 GMT; Secure; HttpOnly; SameSite=Strict";
 

@@ -17,7 +17,6 @@ internal sealed class EmailVerificationTokenRepository(FinSightDbContext db) : I
     public Task<EmailVerificationToken?> FindByUserIdAndUsedAtIsNullAsync(long userId, CancellationToken cancellationToken)
         => Tokens.FirstOrDefaultAsync(t => t.UserId == userId && t.UsedAt == null, cancellationToken);
 
-    // JPQL: DELETE FROM EmailVerificationToken t WHERE t.userId = :userId AND t.usedAt IS NULL
     public Task<int> DeleteUnusedByUserIdAsync(long userId, CancellationToken cancellationToken)
         => Tokens.Where(t => t.UserId == userId && t.UsedAt == null).ExecuteDeleteAsync(cancellationToken);
 

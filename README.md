@@ -50,7 +50,7 @@ Modül
 |---|---|
 | Backend | C#, .NET 10, ASP.NET Core Web API, Entity Framework Core |
 | Frontend | React 19, Vite (JavaScript) |
-| Veritabanı | PostgreSQL 16 (Flyway uyumlu SQL migration'lar) |
+| Veritabanı | PostgreSQL 16 (açılışta otomatik uygulanan SQL migration'lar) |
 | Kimlik doğrulama | JWT (HS256), Google OAuth 2.0 / OpenID Connect |
 | Test | xUnit, gerçek PostgreSQL ile entegrasyon testleri, ArchUnitNET, Playwright (uçtan uca) |
 
@@ -59,7 +59,7 @@ Modül
 ```text
 FinSight/
 ├── src/
-│   ├── FinSight.Api/               # Giriş noktası, güvenlik hattı, migration'lar (db/migration)
+│   ├── FinSight.Api/               # Giriş noktası, güvenlik hattı, migration'lar (Database/Migrations)
 │   ├── FinSight.SharedKernel/      # Ortak altyapı: ayarlar, kalıcılık, hata biçimi, doğrulama
 │   ├── FinSight.Modules.Auth/
 │   └── FinSight.Modules.User/
@@ -72,25 +72,15 @@ FinSight/
 └── .env.example                    # Ayar şablonu (gerçek değerler .env'de, commitlenmez)
 ```
 
-## Çalıştırma
+## Kurulum
+
+Adım adım kurulum, tüm ayarlar ve testler için [SETUP.md](SETUP.md) dosyasına bak. Kısaca:
 
 ```bash
-cp .env.example .env        # DB_PASSWORD ve JWT_SECRET (openssl rand -base64 48) değerlerini doldurun
+cp .env.example .env        # DB_PASSWORD ve JWT_SECRET (openssl rand -base64 48) değerlerini doldur
 docker compose up -d postgres mailpit
 dotnet run --project src/FinSight.Api
-```
-
-Frontend (geliştirme): `cd frontend && npm ci && npm run dev` (API'ye `/api` yolunu vekiller).
-
-Her şeyi konteynerde çalıştırmak için `docker compose --profile web up --build` (arayüz `http://localhost:3000`; bu durumda `.env` içinde `APP_BASE_URL=http://localhost:3000` ve yerel HTTP için `REFRESH_COOKIE_SECURE=false` olmalı). Gönderilen e-postalar Mailpit'te görünür: `http://localhost:8025`.
-
-Google ile giriş için `GOOGLE_CLIENT_ID` tanımlanmalıdır; tanımsızsa `/api/auth/google` 503 döner, diğer her şey çalışır.
-
-## Test
-
-```bash
-dotnet test                              # birim, entegrasyon (PostgreSQL gerekir) ve mimari testleri
-cd frontend && npm run test:e2e          # Playwright; kendi API'sini, veritabanını ve mail yakalayıcısını başlatır
+cd frontend && npm ci && npm run dev
 ```
 
 ## Güvenlik notları

@@ -6,7 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FinSight.IntegrationTests.Persistence;
 
-// Java: @CreationTimestamp created_at (updatable=false), @UpdateTimestamp updated_at (yalnızca users). Zaman kaynağı TimeProvider.
 [Collection(DatabaseCollection.Name)]
 public class TimestampInterceptorTests(PostgresTemplateFixture fixture)
 {
@@ -61,7 +60,7 @@ public class TimestampInterceptorTests(PostgresTemplateFixture fixture)
 
         harness.Clock.Advance(TimeSpan.FromMinutes(7));
         user.FirstName = "Fatma";
-        user.CreatedAt = createdAt.AddYears(-5);   // updatable=false: yazılmamalı
+        user.CreatedAt = createdAt.AddYears(-5);
         await context.SaveChangesAsync();
 
         var updatedAt = harness.Clock.GetUtcNow();
@@ -86,7 +85,7 @@ public class TimestampInterceptorTests(PostgresTemplateFixture fixture)
 
         harness.Clock.Advance(TimeSpan.FromHours(1));
         var sameValue = user.FirstName;
-        user.FirstName = sameValue;   // değer aynı: dirty değil (Hibernate gibi)
+        user.FirstName = sameValue;
         await context.SaveChangesAsync();
 
         (await db.ScalarAsync<DateTimeOffset>("SELECT updated_at FROM users")).Should().Be(firstWrite);
@@ -120,7 +119,6 @@ public class TimestampInterceptorTests(PostgresTemplateFixture fixture)
     [Fact]
     public async Task EntityWithoutUpdatedAtColumn_getsOnlyCreatedAt()
     {
-        // user_identities / refresh_tokens / email_verification_tokens: Java'da yalnızca @CreationTimestamp
         await using var db = await fixture.CreateDatabaseAsync();
         await using var harness = TestHarness.Create(db);
         await using var scope = harness.CreateScope();

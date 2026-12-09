@@ -1,5 +1,3 @@
-// Her koşuda boş bir E2E veritabanı: backend açılışta migration'ları kendisi uygular.
-// Geliştiricinin `finsight` veritabanına asla dokunulmaz.
 import { execFileSync } from 'node:child_process'
 import { pg } from './env.mjs'
 

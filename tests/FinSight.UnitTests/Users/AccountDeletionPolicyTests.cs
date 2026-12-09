@@ -2,7 +2,6 @@ using FinSight.Modules.User.Services;
 
 namespace FinSight.UnitTests.Users;
 
-// Java AccountDeletionPolicyTest
 public class AccountDeletionPolicyTests
 {
     private readonly AccountDeletionPolicy _policy = new(TimeSpan.FromDays(30));

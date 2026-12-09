@@ -13,7 +13,6 @@ using static FinSight.IntegrationTests.Auth.AuthTestSupport;
 
 namespace FinSight.IntegrationTests.Auth;
 
-// EmailVerificationService + gerçek UnitOfWork + gerçek PostgreSQL: doğrulama, bekleme süresi, resend yarışı (#4), adres yarışı (#5)
 [Collection(DatabaseCollection.Name)]
 public class EmailVerificationServiceIntegrationTests(PostgresTemplateFixture fixture)
 {
@@ -40,11 +39,11 @@ public class EmailVerificationServiceIntegrationTests(PostgresTemplateFixture fi
             harness.CreateScope().ServiceProvider.GetRequiredService<IVerificationTokenGenerator>().Hash(raw2));
         (await db.ScalarAsync<DateTimeOffset>("SELECT expires_at FROM email_verification_tokens")).Should().Be(Now.AddHours(24));
 
-        (await Service(harness, s => s.VerifyAsync(raw1))).Should().Be(EmailVerificationResult.INVALID);   // silinmiş eski token
+        (await Service(harness, s => s.VerifyAsync(raw1))).Should().Be(EmailVerificationResult.INVALID);
         (await Service(harness, s => s.VerifyAsync(raw2))).Should().Be(EmailVerificationResult.VERIFIED);
         (await db.ScalarAsync<bool>("SELECT email_verified FROM users WHERE id = @id", ("id", userId))).Should().BeTrue();
         (await db.ScalarAsync<DateTimeOffset>("SELECT used_at FROM email_verification_tokens")).Should().Be(Now);
-        (await Service(harness, s => s.VerifyAsync(raw2))).Should().Be(EmailVerificationResult.INVALID);   // tek kullanımlık
+        (await Service(harness, s => s.VerifyAsync(raw2))).Should().Be(EmailVerificationResult.INVALID);
     }
 
     [Fact]
@@ -55,7 +54,7 @@ public class EmailVerificationServiceIntegrationTests(PostgresTemplateFixture fi
         var userId = await InsertUserAsync(db, "ayse@example.com");
         var raw = await Issue(harness, userId, "ayse@example.com");
 
-        harness.Clock.Advance(TimeSpan.FromHours(24));   // now >= expiresAt
+        harness.Clock.Advance(TimeSpan.FromHours(24));
 
         (await Service(harness, s => s.VerifyAsync(raw))).Should().Be(EmailVerificationResult.INVALID);
         (await db.ScalarAsync<bool>("SELECT email_verified FROM users WHERE id = @id", ("id", userId))).Should().BeFalse();
@@ -75,9 +74,9 @@ public class EmailVerificationServiceIntegrationTests(PostgresTemplateFixture fi
         harness.Clock.Advance(TimeSpan.FromSeconds(30));
         var tooSoon = () => Service(harness, s => s.ResendAsync(userId));
         (await tooSoon.Should().ThrowAsync<VerificationResendTooSoonException>()).Which.RetryAfterSeconds.Should().Be(30);
-        verificationEvents.Events.Should().HaveCount(1);   // reddedilen istek mail olayı üretmedi
+        verificationEvents.Events.Should().HaveCount(1);
 
-        harness.Clock.Advance(TimeSpan.FromSeconds(30));   // tam 60 sn: izinli
+        harness.Clock.Advance(TimeSpan.FromSeconds(30));
         (await Service(harness, s => s.ResendAsync(userId))).Should().Be(ResendResult.SENT);
         verificationEvents.Events.Should().HaveCount(2);
         (await db.ScalarAsync<long>("SELECT count(*) FROM email_verification_tokens")).Should().Be(1);
@@ -89,7 +88,6 @@ public class EmailVerificationServiceIntegrationTests(PostgresTemplateFixture fi
     [Fact]
     public async Task Resend_twoConcurrentRequests_oneIsSentTheOtherGets429NotAServerError()
     {
-        // Java hatası #4: kilitsiz iki istek bekleme kontrolünü birlikte geçip partial unique index'e çarpardı (500)
         await using var db = await fixture.CreateDatabaseAsync();
         var barrier = new AsyncBarrier(2);
         await using var harness = CreateHarness(db, Now, services => services.AddScoped<IEmailVerificationTokenRepository>(sp =>
@@ -120,7 +118,6 @@ public class EmailVerificationServiceIntegrationTests(PostgresTemplateFixture fi
     [Fact]
     public async Task IssueToken_concurrentInsertsThatSlipPastTheLock_areTranslatedToTooSoon()
     {
-        // Son savunma: kilit kullanmayan iki IssueToken (silme sonrası buluşturulur) -> ikincisi partial unique index'e çarpar -> 429
         await using var db = await fixture.CreateDatabaseAsync();
         var barrier = new AsyncBarrier(2);
         await using var harness = CreateHarness(db, Now, services => services.AddScoped<IEmailVerificationTokenRepository>(sp =>
@@ -172,7 +169,7 @@ public class EmailVerificationServiceIntegrationTests(PostgresTemplateFixture fi
         var userId = await InsertUserAsync(db, "eski@example.com", verified: true);
         await WithScopeAsync(harness, sp => sp.GetRequiredService<IUserService>().RequestEmailChangeAsync(userId, "yeni@example.com"));
         var raw = await Issue(harness, userId, "yeni@example.com");
-        await InsertUserAsync(db, "yeni@example.com");   // bu arada başkası aldı
+        await InsertUserAsync(db, "yeni@example.com");
 
         (await Service(harness, s => s.VerifyAsync(raw))).Should().Be(EmailVerificationResult.INVALID);
 
@@ -183,7 +180,6 @@ public class EmailVerificationServiceIntegrationTests(PostgresTemplateFixture fi
     [Fact]
     public async Task EmailChange_addressTakenBetweenCheckAndCommit_isInvalidInsteadOfServerError()
     {
-        // Java hatası #5: "adres boş mu" bakışı ile commit arasında başkası adresi alır -> uk_users_email 23505 (Java'da 500)
         await using var db = await fixture.CreateDatabaseAsync();
         await using var harness = CreateHarness(db, Now, services => services.AddScoped<IUserService>(sp =>
             new RacingUserService(ActivatorUtilities.CreateInstance<UserService>(sp),
@@ -194,7 +190,6 @@ public class EmailVerificationServiceIntegrationTests(PostgresTemplateFixture fi
 
         (await Service(harness, s => s.VerifyAsync(raw))).Should().Be(EmailVerificationResult.INVALID);
 
-        // tüm transaction geri alındı: kullanıcı değişmedi, token harcanmadı, bekleyen adres duruyor
         (await db.ScalarAsync<DateTimeOffset?>("SELECT used_at FROM email_verification_tokens")).Should().BeNull();
         (await db.StringsAsync($"SELECT email || '|' || pending_email FROM users WHERE id = {userId}")).Should().Equal("eski@example.com|yeni@example.com");
     }
@@ -202,8 +197,6 @@ public class EmailVerificationServiceIntegrationTests(PostgresTemplateFixture fi
     [Fact]
     public async Task Verify_racingWithResend_isInvalidInsteadOfServerError_andRollsBack()
     {
-        // Opus K9#2: Verify token'ı okur; araya giren resend token'ı silip yenisini yazar -> Verify'ın "used_at" UPDATE'i 0 satır
-        // etkiler (DbUpdateConcurrencyException, eskiden 500). Kullanıcı kilidi sayesinde token kilitten sonra yeniden okunur
         await using var db = await fixture.CreateDatabaseAsync();
         TestHarness? harnessRef = null;
         long userId = 0;
@@ -220,7 +213,7 @@ public class EmailVerificationServiceIntegrationTests(PostgresTemplateFixture fi
         (await Service(harness, s => s.VerifyAsync(raw))).Should().Be(EmailVerificationResult.INVALID);
 
         (await db.ScalarAsync<bool>("SELECT email_verified FROM users")).Should().BeFalse();
-        (await db.ScalarAsync<long>("SELECT count(*) FROM email_verification_tokens WHERE used_at IS NULL")).Should().Be(1);   // resend'in yeni token'ı duruyor
+        (await db.ScalarAsync<long>("SELECT count(*) FROM email_verification_tokens WHERE used_at IS NULL")).Should().Be(1);
         (await db.ScalarAsync<long>("SELECT count(*) FROM email_verification_tokens WHERE used_at IS NOT NULL")).Should().Be(0);
     }
 

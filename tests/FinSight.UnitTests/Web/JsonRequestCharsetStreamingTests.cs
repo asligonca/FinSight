@@ -6,10 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FinSight.UnitTests.Web;
 
-// Opus bulgusu 1: non-UTF8 JSON gövdesi tamponlanmaz, akış hâlinde UTF-8'e çevrilir (kimliksiz büyük gövde bellek şişirmesin).
 public class JsonRequestCharsetStreamingTests
 {
-    // Üretilen bayt sayısını sayan, belleği tutmayan yapay gövde
     internal sealed class GeneratedBody(long length, byte value) : Stream
     {
         private long _produced;
