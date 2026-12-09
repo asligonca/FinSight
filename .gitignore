@@ -12,5 +12,4 @@ publish/
 .env.*
 !.env.example
 
-vendor/
 node_modules/
