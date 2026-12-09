@@ -125,14 +125,16 @@ test('arayüz Türkçe: html lang=tr ve dil anahtarı yok', async ({ page }) => 
 
 test('ana sayfa: hero, bölümler ve menü bağlantıları', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Gelir ve gider takibi için ücretsiz finans uygulaması')
-  for (const [name, id] of [['Özellikler', 'ozellikler'], ['Nasıl çalışır', 'nasil-calisir'], ['Güvenlik', 'guvenlik'], ['SSS', 'sss']]) {
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Paranın nereye gittiğini gör, gelecek ayı bugünden planla')
+  for (const [name, id] of [['Özellikler', 'ozellikler'], ['Nasıl çalışır', 'nasil-calisir'], ['Güvenlik', 'guvenlik'], ['Yol haritası', 'yol-haritasi'], ['SSS', 'sss']]) {
     await page.getByRole('navigation', { name: 'Ana menü' }).getByRole('link', { name }).click()
     await expect(page).toHaveURL(new RegExp(`#${id}$`))
     await expect(page.locator(`#${id}`)).toBeInViewport()
   }
   await expect(page.getByText('FinSight, öğrenme odaklı bir portföy projesidir.')).toBeVisible()
-  await expect(page.getByText('Yakında').first()).toBeVisible()
+  await expect(page.locator('#yol-haritasi').getByText('Sırada', { exact: true })).toBeVisible()
+  await page.getByRole('main').getByRole('link', { name: 'Ücretsiz hesap aç' }).first().click()
+  await expect(page).toHaveURL(/\/register$/)
 })
 
 test('tanımsız rota 404 sayfası gösterir', async ({ page }) => {

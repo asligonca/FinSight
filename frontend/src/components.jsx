@@ -32,6 +32,15 @@ const ICONS = {
   database: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
   window: 'M3 5h18v14H3zM3 9h18M6 7h.01M9 7h.01',
   help: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01',
+  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',
+  trend: 'M3 17l6-6 4 4 8-8M15 7h6v6',
+  pie: 'M12 3v9h9A9 9 0 1 1 12 3zM15 3.5A9 9 0 0 1 20.5 9H15z',
+  tag: 'M3 12V3h9l9 9-9 9zM7.5 7.5h.01',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  car: 'M5 16l1.5-5h11L19 16M5 16h14v3H5zM7 19v2M17 19v2',
+  film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4',
+  spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
+  key: 'M14 10a4 4 0 1 0-3.5 4L4 20.5V20h3v-2h2v-2h2l.5-.5A4 4 0 0 0 14 10zM16 8h.01',
 }
 
 export function Icon({ name, size = 18, className }) {
@@ -65,6 +74,7 @@ export const SECTIONS = [
   ['Özellikler', 'ozellikler'],
   ['Nasıl çalışır', 'nasil-calisir'],
   ['Güvenlik', 'guvenlik'],
+  ['Yol haritası', 'yol-haritasi'],
   ['SSS', 'sss'],
 ]
 
@@ -153,31 +163,15 @@ export function Header() {
 
 const REPO = 'https://github.com/asligonca/FinSight'
 
-export function Footer({ status, cta = false }) {
+export function Footer({ status }) {
   const label = { checking: 'API kontrol ediliyor…', up: 'API çalışıyor', down: "API'ye ulaşılamıyor" }[status]
   return (
-    <footer className={`footer${cta ? ' closing' : ''}`}>
+    <footer className="footer">
       <div className="wrap">
-        {cta && (
-          <div className="closing-cta">
-            <div>
-              <h2>Ücretsiz hesabını aç</h2>
-              <p className="section-lead">Parolanı belirle, e-postanı doğrula; hesabın hazır.</p>
-              <div className="actions">
-                <Link to="/register" className="btn btn-solid btn-xl">Ücretsiz hesap aç<Icon name="arrowRight" size={18} /></Link>
-              </div>
-            </div>
-            <ul className="closing-checks">
-              <li><Icon name="check" size={16} />Hesap ücreti 0 ₺</li>
-              <li><Icon name="check" size={16} />E-posta doğrulamalı kayıt</li>
-              <li><Icon name="check" size={16} />Paranı tutmaz</li>
-            </ul>
-          </div>
-        )}
         <div className="footer-grid">
           <div>
             <Logo />
-            <p className="footer-slogan">Kişisel finans uygulaması.</p>
+            <p className="footer-slogan">Gelirini, giderini ve bütçeni tek yerden yönet.</p>
             <p className={`pill status-${status}`}><span className="dot" aria-hidden="true" />{label}</p>
           </div>
           <nav aria-label="Ürün">
@@ -214,7 +208,7 @@ export function Layout({ children, home = false }) {
       <a className="skip-link" href="#main">İçeriğe geç</a>
       <Header />
       <main id="main" className={home ? 'is-home' : undefined}>{children}</main>
-      <Footer status={apiState} cta={home} />
+      <Footer status={apiState} />
     </>
   )
 }
