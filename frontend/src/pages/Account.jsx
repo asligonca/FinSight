@@ -204,7 +204,6 @@ function ProfileCard({ profile }) {
     ['Telefon', profile.phone],
     ['Doğum tarihi', profile.birthday && longDate.format(new Date(`${profile.birthday}T00:00:00`))],
     ['Üyelik tarihi', longDate.format(new Date(profile.createdAt))],
-    ['Hesap no', profile.id, <CopyButton key="c" value={profile.id} label="Hesap numarasını kopyala" />],
   ]
 
   return (
