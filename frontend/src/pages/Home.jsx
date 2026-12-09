@@ -180,19 +180,6 @@ const STEPS = [
   ['Bütçeni ve tahminini gör', 'Aylık bütçeni kur, sınırları takip et, gelecek ayı bugünden planla.', 'chart'],
 ]
 
-const SECURITY = [
-  ['key', 'Banka şifreni istemeyiz', 'FinSight bankana bağlanmaz ve paranı tutmaz. Kayıtlarını sen girersin, kontrol sende kalır.'],
-  ['lock', 'Parolan okunamaz şekilde saklanır', 'Parolalar yalnızca tek yönlü özet olarak tutulur. En az 15 karakterlik parolalar zorunludur.'],
-  ['refresh', 'Kısa ömürlü oturumlar', 'Erişim anahtarı 5 dakikada yenilenir. Çıkış yaptığında oturum sunucuda da kapanır.'],
-  ['mail', 'Doğrulanmış e-posta', 'Her hesap e-posta doğrulamasıyla açılır. Doğrulanmayan hesaplar 7 gün sonra silinir.'],
-]
-
-const ROADMAP = [
-  ['Hazır', 'is-live', ['E-posta ve Google ile giriş', 'E-posta doğrulama', 'Profil ve hesap yönetimi', 'Hesap silme ve geri alma']],
-  ['Sırada', 'is-next', ['Gelir ve gider kaydı', 'Kendi kategorilerin', 'Aylık özet ekranı']],
-  ['Planlanan', 'is-later', ['Aylık bütçeler ve uyarılar', 'Gelecek ay tahmini', 'Finansal sağlık raporu']],
-]
-
 const FAQ = [
   ['FinSight ücretli mi?', 'Hayır. Hesap açmak ve kullanmak ücretsiz.'],
   ['Bankamı bağlamam gerekiyor mu?', 'Hayır. FinSight banka bilgisi istemez; gelir ve giderlerini kendin eklersin. Bu sayede banka şifren hiçbir yerde saklanmaz.'],
@@ -268,44 +255,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="guvenlik" className="lp-section lp-section-dark" aria-labelledby="g-h">
-        <div className="wrap lp-security">
-          <header className="lp-head" data-reveal>
-            <p className="lp-eyebrow">Güvenlik</p>
-            <h2 id="g-h">Finansal verin sana ait</h2>
-            <p className="lp-sub">Bankana bağlanmıyoruz, paranı tutmuyoruz, verini kimseyle paylaşmıyoruz. Güvenliği en baştan tasarladık.</p>
-            <Link to="/register" className="btn btn-solid btn-xl">{CTA}<Icon name="arrowRight" size={18} /></Link>
-          </header>
-          <ul className="lp-sec-list" data-reveal>
-            {SECURITY.map(([icon, title, text]) => (
-              <li key={title}>
-                <span className="lp-sec-ico"><Icon name={icon} size={20} /></span>
-                <div><h3>{title}</h3><p>{text}</p></div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section id="yol-haritasi" className="lp-section" aria-labelledby="r-h">
-        <div className="wrap">
-          <header className="lp-head" data-reveal>
-            <p className="lp-eyebrow">Yol haritası</p>
-            <h2 id="r-h">FinSight her ay büyüyor</h2>
-            <p className="lp-sub">Neyin hazır, neyin yolda olduğunu açıkça yazıyoruz. Şimdi kaydol, yeni özellikler hesabına doğrudan gelsin.</p>
-          </header>
-          <ol className="lp-roadmap" data-reveal>
-            {ROADMAP.map(([stage, tone, items]) => (
-              <li key={stage} className={tone}>
-                <p className="lp-stage"><span className="dot" aria-hidden="true" />{stage}</p>
-                <ul>{items.map((t) => <li key={t}><Icon name={tone === 'is-live' ? 'check' : 'calendar'} size={15} />{t}</li>)}</ul>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      <section id="sss" className="lp-section lp-section-soft" aria-labelledby="s-h">
+      <section id="sss" className="lp-section" aria-labelledby="s-h">
         <div className="wrap lp-faq-wrap">
           <header className="lp-head" data-reveal>
             <p className="lp-eyebrow">SSS</p>

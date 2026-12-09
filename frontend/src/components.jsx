@@ -27,7 +27,6 @@ const ICONS = {
   bolt: 'M13 3L5 13h6l-1 8 8-10h-6z',
   home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
   plus: 'M12 5v14M5 12h14',
-  lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',
   server: 'M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01',
   database: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
   window: 'M3 5h18v14H3zM3 9h18M6 7h.01M9 7h.01',
@@ -36,11 +35,9 @@ const ICONS = {
   trend: 'M3 17l6-6 4 4 8-8M15 7h6v6',
   pie: 'M12 3v9h9A9 9 0 1 1 12 3zM15 3.5A9 9 0 0 1 20.5 9H15z',
   tag: 'M3 12V3h9l9 9-9 9zM7.5 7.5h.01',
-  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
   car: 'M5 16l1.5-5h11L19 16M5 16h14v3H5zM7 19v2M17 19v2',
   film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4',
   spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
-  key: 'M14 10a4 4 0 1 0-3.5 4L4 20.5V20h3v-2h2v-2h2l.5-.5A4 4 0 0 0 14 10zM16 8h.01',
 }
 
 export function Icon({ name, size = 18, className }) {
@@ -73,8 +70,6 @@ export function Logo() {
 export const SECTIONS = [
   ['Özellikler', 'ozellikler'],
   ['Nasıl çalışır', 'nasil-calisir'],
-  ['Güvenlik', 'guvenlik'],
-  ['Yol haritası', 'yol-haritasi'],
   ['SSS', 'sss'],
 ]
 
