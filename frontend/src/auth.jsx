@@ -70,12 +70,23 @@ export function AuthProvider({ children }) {
 
   useEffect(() => { loadProfile() }, [loadProfile])
 
+  const updateProfile = useCallback(async (patch) => {
+    try {
+      const p = await api.updateProfile(token, patch)
+      setProfile(p)
+      return p
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) logout(SESSION_EXPIRED)
+      throw err
+    }
+  }, [token, logout])
+
   const login = useCallback(async (email, password) => start(await api.login({ email, password })), [start])
   const loginWithGoogle = useCallback(async (idToken) => start(await api.google({ idToken })), [start])
 
   const value = useMemo(
-    () => ({ token, expiresAt: session?.expiresAt ?? null, ttlMs: session?.ttlMs ?? null, notice, profile, profileError, loadProfile, login, loginWithGoogle, logout, clearNotice: () => setNotice('') }),
-    [token, session, notice, profile, profileError, loadProfile, login, loginWithGoogle, logout],
+    () => ({ token, expiresAt: session?.expiresAt ?? null, ttlMs: session?.ttlMs ?? null, notice, profile, profileError, loadProfile, updateProfile, login, loginWithGoogle, logout, clearNotice: () => setNotice('') }),
+    [token, session, notice, profile, profileError, loadProfile, updateProfile, login, loginWithGoogle, logout],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

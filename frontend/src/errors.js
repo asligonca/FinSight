@@ -34,6 +34,13 @@ const byMessage = {
     'Doğrulama e-postası kısa süre önce gönderildi. Biraz bekleyip tekrar dene.',
   'Authentication required: token is missing, invalid or expired': SESSION_EXPIRED,
   'Refresh token is missing, invalid or expired': SESSION_EXPIRED,
+  'Must be at most 100 characters': 'En fazla 100 karakter olabilir',
+  'Phone must be in E.164 format, e.g. +905551234567': 'Telefonu ülke koduyla yaz, örneğin +905551234567',
+  'Birthday must be a date in YYYY-MM-DD format': 'Geçerli bir tarih seç',
+  'Birthday must be in the past': 'Doğum tarihi bugünden önce olmalı',
+  'Birthday is too far in the past': 'Doğum tarihi 1900 yılından sonra olmalı',
+  'Field is unknown or cannot be updated here': 'Bu alan buradan değiştirilemez',
+  'Must be a string': 'Geçersiz değer',
   'Maximum upload size exceeded': 'Dosya boyutu sınırı aşıldı',
 }
 

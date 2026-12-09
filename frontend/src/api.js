@@ -36,6 +36,7 @@ export const api = {
   register: (payload) => request('/api/auth/register', { method: 'POST', body: payload }),
   login: (payload) => request('/api/auth/login', { method: 'POST', body: payload }),
   me: (token) => request('/api/users/me', { token }),
+  updateProfile: (token, patch) => request('/api/users/me', { method: 'PATCH', token, body: patch }),
   google: (payload) => request('/api/auth/google', { method: 'POST', body: payload }),
   refresh: () => request('/api/auth/refresh', { method: 'POST', csrf: true }),
   logout: () => request('/api/auth/logout', { method: 'POST', csrf: true }),
