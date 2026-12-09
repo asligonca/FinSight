@@ -10,7 +10,7 @@ public class FinSightSettingsTests
         => FinSightSettings.Load(TestSettings.Reader(env ?? TestSettings.Minimal(), dotEnv));
 
     [Fact]
-    public void Load_onlyRequiredSettings_usesJavaDefaults()
+    public void Load_onlyRequiredSettings_usesDefaults()
     {
         var s = Load();
 
@@ -141,7 +141,7 @@ public class FinSightSettingsTests
     public void Load_dbUrlAndCredentialVariables_buildNpgsqlConnectionString()
     {
         var env = TestSettings.Minimal();
-        env["DB_URL"] = "jdbc:postgresql://db:6000/other";
+        env["DB_URL"] = "postgresql://db:6000/other";
         env["DB_USERNAME"] = "app";
         env["DB_PASSWORD"] = "app-pw";
 
@@ -152,37 +152,6 @@ public class FinSightSettingsTests
         db.Database.Should().Be("other");
         db.Username.Should().Be("app");
         db.Password.Should().Be("app-pw");
-    }
-
-    [Fact]
-    public void Load_springDatasourceVariables_takePrecedenceOverDbVariables()
-    {
-        var env = TestSettings.Minimal();
-        env["DB_URL"] = "jdbc:postgresql://ignored:1/ignored";
-        env["SPRING_DATASOURCE_URL"] = "jdbc:postgresql://spring:7000/springdb";
-        env["SPRING_DATASOURCE_USERNAME"] = "spring-user";
-        env["SPRING_DATASOURCE_PASSWORD"] = "spring-pw";
-
-        var db = new NpgsqlConnectionStringBuilder(Load(env).Database.ConnectionString);
-
-        db.Host.Should().Be("spring");
-        db.Database.Should().Be("springdb");
-        db.Username.Should().Be("spring-user");
-        db.Password.Should().Be("spring-pw");
-    }
-
-    [Fact]
-    public void Load_springDatasourcePasswordOnly_satisfiesRequiredDbPassword()
-    {
-        var env = new Dictionary<string, string>
-        {
-            ["JWT_SECRET"] = TestSettings.ValidJwtSecret,
-            ["SPRING_DATASOURCE_PASSWORD"] = "pw",
-        };
-
-        var act = () => Load(env);
-
-        act.Should().NotThrow();
     }
 
     [Fact]
@@ -226,7 +195,7 @@ public class FinSightSettingsTests
     [InlineData("off", false)]
     [InlineData("No", false)]
     [InlineData("0", false)]
-    public void Load_booleanSpellings_matchSpringConverter(string raw, bool expected)
+    public void Load_booleanSpellings_areAccepted(string raw, bool expected)
     {
         var env = TestSettings.Minimal();
         env["REFRESH_COOKIE_SECURE"] = raw;
@@ -246,7 +215,7 @@ public class FinSightSettingsTests
     [InlineData("maybe", false)]
     [InlineData(" true", false)]
     [InlineData("true ", false)]
-    public void Load_smtpFlags_followJavaMailOnlyLiteralTrueIsTrue_neverThrow(string raw, bool expected)
+    public void Load_smtpFlags_onlyLiteralTrueIsTrue_neverThrow(string raw, bool expected)
     {
         var env = TestSettings.Minimal();
         env["MAIL_SMTP_AUTH"] = raw;

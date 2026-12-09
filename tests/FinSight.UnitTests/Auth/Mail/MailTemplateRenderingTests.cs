@@ -54,7 +54,7 @@ public class MailTemplateRenderingTests : IAsyncLifetime
     [InlineData("verification", "E-posta adresini doğrula", "Hesabını etkinleştirmek için tek bir tıklama yeter.")]
     [InlineData("change", "Yeni e-posta adresini doğrula", "Değişikliği tamamlamak için yeni adresini doğrula.")]
     [InlineData("notice", "E-posta adresin değiştirilmek isteniyor", "Bu işlemi sen yapmadıysan parolanı hemen değiştir.")]
-    public async Task Layout_titleAndPreheader_matchJavaFragmentArguments(string which, string title, string preheader)
+    public async Task Layout_titleAndPreheader_areRendered(string which, string title, string preheader)
     {
         var html = which switch { "verification" => await Verification(), "change" => await EmailChange(), _ => await Notice() };
 
@@ -64,7 +64,7 @@ public class MailTemplateRenderingTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Parts_kickerTitleButtonAndFallback_haveJavaStyles()
+    public async Task Parts_kickerTitleButtonAndFallback_haveExpectedStyles()
     {
         var html = await Verification();
 
@@ -79,7 +79,7 @@ public class MailTemplateRenderingTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task VerificationEmail_hasJavaTexts()
+    public async Task VerificationEmail_hasExpectedTexts()
     {
         var html = await Verification();
 
@@ -90,7 +90,7 @@ public class MailTemplateRenderingTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task EmailChangeVerification_hasJavaTexts()
+    public async Task EmailChangeVerification_hasExpectedTexts()
     {
         var html = await EmailChange();
 
@@ -104,7 +104,7 @@ public class MailTemplateRenderingTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task EmailChangeNotice_hasJavaTextsAndWarningBox()
+    public async Task EmailChangeNotice_hasExpectedTextsAndWarningBox()
     {
         var html = await Notice();
 
@@ -129,21 +129,21 @@ public class MailTemplateRenderingTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task VisibleText_verificationEmail_equalsJavaText() =>
+    public async Task VisibleText_verificationEmail_equalsExpectedText() =>
         VisibleText(await Verification()).Should().Be(
             "F . FinSight E-posta doğrulama FinSight’a hoş geldin Hesabını etkinleştirmek için e-posta adresini doğrula. Tek bir tıklama yeter. E-posta adresimi doğrula " +
             "Bu bağlantı 24 saat geçerli ve yalnızca bir kez kullanılabilir. Buton çalışmazsa bu adresi tarayıcına yapıştır: " + Url +
             " Bu hesabı sen oluşturmadıysan bu e-postayı yok sayabilirsin. Bu e-posta FinSight tarafından otomatik olarak gönderildi, lütfen yanıtlama.");
 
     [Fact]
-    public async Task VisibleText_emailChangeVerification_equalsJavaText() =>
+    public async Task VisibleText_emailChangeVerification_equalsExpectedText() =>
         VisibleText(await EmailChange()).Should().Be(
             "F . FinSight Yeni e-posta adresi Yeni e-posta adresini doğrula FinSight hesabının e-posta adresini bu adrese değiştirmek istedin. Değişikliği tamamlamak için adresin sana ait olduğunu doğrula. " +
             "Yeni adresimi doğrula Doğrulayana kadar giriş adresin değişmez . Bu bağlantı 24 saat geçerli ve yalnızca bir kez kullanılabilir. Buton çalışmazsa bu adresi tarayıcına yapıştır: " + Url +
             " Bu değişikliği sen istemediysen bu e-postayı yok sayabilirsin; hesabında hiçbir şey değişmez. Bu e-posta FinSight tarafından otomatik olarak gönderildi, lütfen yanıtlama.");
 
     [Fact]
-    public async Task VisibleText_emailChangeNotice_equalsJavaText() =>
+    public async Task VisibleText_emailChangeNotice_equalsExpectedText() =>
         VisibleText(await Notice()).Should().Be(
             "F . FinSight Güvenlik uyarısı E-posta adresin değiştirilmek isteniyor FinSight hesabının e-posta adresinin y***@example.org olarak değiştirilmesi istendi. " +
             "Bu işlemi sen yaptıysan yeni adrese gönderilen doğrulama bağlantısına tıklaman yeterli. Doğrulanana kadar giriş adresin değişmez. " +
@@ -154,7 +154,7 @@ public class MailTemplateRenderingTests : IAsyncLifetime
     [InlineData("verification")]
     [InlineData("change")]
     [InlineData("notice")]
-    public async Task Design_usesSiteTokensAndNoOldJavaPalette(string which)
+    public async Task Design_usesSiteTokensAndNoOldPalette(string which)
     {
         var html = which switch { "verification" => await Verification(), "change" => await EmailChange(), _ => await Notice() };
 

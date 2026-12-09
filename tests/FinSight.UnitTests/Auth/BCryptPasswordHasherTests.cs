@@ -8,7 +8,7 @@ public class BCryptPasswordHasherTests
     private readonly BCryptPasswordHasher _hasher = new();
 
     [Fact]
-    public void Hash_producesSpringCompatible2aHashWithWorkFactor10()
+    public void Hash_produces2aHashWithWorkFactor10()
     {
         var hash = _hasher.Hash("correct horse battery");
 
@@ -37,7 +37,7 @@ public class BCryptPasswordHasherTests
     [InlineData("U*U*", "$2a$05$CCCCCCCCCCCCCCCCCCCCC.VGOzA784oUp/Z0DY336zx7pLYAy0lwK")]
     [InlineData("U*U*U", "$2a$05$XXXXXXXXXXXXXXXXXXXXXOAcXxm9kjPGEMsLznoKqmqw7tc8WCx4a")]
     [InlineData("", "$2a$05$CCCCCCCCCCCCCCCCCCCCC.7uG0VCzI2bS7j6ymqJi9CdcdxiRTWNy")]
-    public void Verify_knownReferenceHashes_matchTheJavaImplementation(string password, string hash)
+    public void Verify_knownReferenceHashes_areAccepted(string password, string hash)
     {
         _hasher.Verify(password, hash).Should().BeTrue();
     }
@@ -45,7 +45,7 @@ public class BCryptPasswordHasherTests
     [Theory]
     [InlineData("$2y$05$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW")]
     [InlineData("$2b$05$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW")]
-    public void Verify_2yAnd2bPrefixes_areAcceptedLikeSpring(string hash)
+    public void Verify_2yAnd2bPrefixes_areAccepted(string hash)
     {
         _hasher.Verify("U*U", hash).Should().BeTrue();
     }

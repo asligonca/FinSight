@@ -14,7 +14,7 @@ public class ValidationAttributeTests
     [InlineData(" a ", true)]
     [InlineData(" ", true)]
     [InlineData(" ", true)]
-    public void NotBlank_followsJavaTrimSemantics(string? value, bool valid)
+    public void NotBlank_trimsControlCharacters(string? value, bool valid)
     {
         new NotBlankAttribute("m").IsValid(value).Should().Be(valid);
     }
@@ -41,7 +41,7 @@ public class ValidationAttributeTests
     }
 
     [Fact]
-    public void Size_countsUtf16CodeUnitsLikeJavaStringLength()
+    public void Size_countsUtf16CodeUnits()
     {
         new SizeAttribute("m") { Max = 1 }.IsValid("😀").Should().BeFalse();
         new SizeAttribute("m") { Max = 2 }.IsValid("😀").Should().BeTrue();

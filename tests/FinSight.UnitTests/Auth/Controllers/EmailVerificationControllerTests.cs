@@ -88,7 +88,7 @@ public class EmailVerificationControllerTests
     }
 
     [Fact]
-    public async Task GetPage_contentTypeAndHeaders_matchSpringView()
+    public async Task GetPage_contentTypeAndHeaders_areExpected()
     {
         await using var app = await _h.StartAsync();
 
@@ -137,7 +137,7 @@ public class EmailVerificationControllerTests
     }
 
     [Fact]
-    public async Task PostVerify_tokenInQueryString_isReadLikeAServletParameter()
+    public async Task PostVerify_tokenInQueryString_isRead()
     {
         _h.EmailVerificationService.VerifyAsync("q-token", Arg.Any<CancellationToken>()).Returns(EmailVerificationResult.VERIFIED);
         await using var app = await _h.StartAsync();
@@ -149,7 +149,7 @@ public class EmailVerificationControllerTests
     }
 
     [Fact]
-    public async Task PostVerify_repeatedTokenParameter_isJoinedWithCommaLikeSpring()
+    public async Task PostVerify_repeatedTokenParameter_isJoinedWithComma()
     {
         _h.EmailVerificationService.VerifyAsync("a,b", Arg.Any<CancellationToken>()).Returns(EmailVerificationResult.INVALID);
         await using var app = await _h.StartAsync();
@@ -196,7 +196,7 @@ public class EmailVerificationControllerTests
     [InlineData("application/json", "Content-Type 'application/json' is not supported.")]
     [InlineData("application/xml", "Content-Type 'application/xml' is not supported.")]
     [InlineData("text/plain", "Content-Type 'text/plain' is not supported.")]
-    public async Task PostVerify_415_hasSpringDetailAndFormAcceptHeader(string contentType, string detail)
+    public async Task PostVerify_415_hasDetailAndFormAcceptHeader(string contentType, string detail)
     {
         await using var app = await _h.StartAsync();
 

@@ -351,7 +351,7 @@ public class UserServiceTests
     }
 
     [Fact]
-    public async Task ExistsByEmail_turkishDottedCapitalI_isLowercasedLikeJava()
+    public async Task ExistsByEmail_turkishDottedCapitalI_isLowercasedWithFullCaseMapping()
     {
         _users.ExistsByEmailAsync("i̇@example.com", Arg.Any<CancellationToken>()).Returns(true);
 

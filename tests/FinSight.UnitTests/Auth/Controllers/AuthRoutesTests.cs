@@ -17,7 +17,7 @@ public class AuthRoutesTests
     ];
 
     [Fact]
-    public async Task AuthControllers_exposeExactlyTheJavaEndpoints_andPublicOnesMatchTheAllowlist()
+    public async Task AuthControllers_exposeExactlyTheExpectedEndpoints_andPublicOnesMatchTheAllowlist()
     {
         await using var app = await new AuthWebHarness().StartAsync();
         var routes = app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()

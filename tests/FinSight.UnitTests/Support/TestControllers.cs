@@ -29,9 +29,9 @@ public sealed record SampleReauthRequest(string? CurrentPassword, string? Google
 {
     [JsonIgnore]
     [AssertTrue("Current password or Google ID token is required")]
-    public bool ReauthenticationProvided => !JavaStringBlank(CurrentPassword) || !JavaStringBlank(GoogleIdToken);
+    public bool ReauthenticationProvided => !IsBlank(CurrentPassword) || !IsBlank(GoogleIdToken);
 
-    private static bool JavaStringBlank(string? v) => v is null || FinSight.SharedKernel.Text.JavaString.IsBlank(v);
+    private static bool IsBlank(string? v) => v is null || FinSight.SharedKernel.Text.TextNormalizer.IsBlank(v);
 }
 
 public enum SampleKind

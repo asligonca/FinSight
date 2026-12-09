@@ -10,10 +10,10 @@ public sealed class MigrationRunner(string connectionString, ILogger<MigrationRu
 {
     private const long AdvisoryLockKey = 0x46_69_6E_53_69_67_68_74;
 
-    private const string TableName = "flyway_schema_history";
+    private const string TableName = "schema_migrations";
 
     private const string CreateHistoryTableSql = """
-        CREATE TABLE flyway_schema_history (
+        CREATE TABLE schema_migrations (
             installed_rank INT NOT NULL,
             version VARCHAR(50),
             description VARCHAR(200) NOT NULL,
@@ -25,8 +25,8 @@ public sealed class MigrationRunner(string connectionString, ILogger<MigrationRu
             execution_time INTEGER NOT NULL,
             success BOOLEAN NOT NULL
         );
-        ALTER TABLE flyway_schema_history ADD CONSTRAINT flyway_schema_history_pk PRIMARY KEY (installed_rank);
-        CREATE INDEX flyway_schema_history_s_idx ON flyway_schema_history (success);
+        ALTER TABLE schema_migrations ADD CONSTRAINT schema_migrations_pk PRIMARY KEY (installed_rank);
+        CREATE INDEX schema_migrations_success_idx ON schema_migrations (success);
         """;
 
     private sealed record AppliedRow(int Rank, string? Version, string Description, string Type, string Script, int? Checksum, bool Success);

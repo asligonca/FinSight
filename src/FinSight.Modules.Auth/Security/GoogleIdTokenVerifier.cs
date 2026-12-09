@@ -23,7 +23,7 @@ public sealed class GoogleIdTokenVerifier : IGoogleIdTokenVerifier
     public GoogleIdTokenVerifier(string? clientId, IGoogleSigningKeySource? keys, TimeProvider clock, ILogger<GoogleIdTokenVerifier>? logger = null)
     {
         _clientId = clientId ?? string.Empty;
-        _keys = JavaString.IsBlank(clientId) || clientId is null ? null : keys;
+        _keys = TextNormalizer.IsBlank(clientId) || clientId is null ? null : keys;
         _clock = clock;
         _logger = logger ?? NullLogger<GoogleIdTokenVerifier>.Instance;
     }
@@ -66,7 +66,7 @@ public sealed class GoogleIdTokenVerifier : IGoogleIdTokenVerifier
 
         var sub = ClaimAsString(jwt, "sub");
         var email = ClaimAsString(jwt, "email");
-        if (sub is null || JavaString.IsBlank(sub) || email is null || JavaString.IsBlank(email))
+        if (sub is null || TextNormalizer.IsBlank(sub) || email is null || TextNormalizer.IsBlank(email))
         {
             throw new GoogleTokenInvalidException();
         }
@@ -119,16 +119,16 @@ public sealed class GoogleIdTokenVerifier : IGoogleIdTokenVerifier
     private static string? LastNameOf(JsonWebToken jwt)
     {
         var family = ClaimAsString(jwt, "family_name");
-        return family is null || JavaString.IsBlank(family) ? null : Truncate(family);
+        return family is null || TextNormalizer.IsBlank(family) ? null : Truncate(family);
     }
 
     private static string FirstNonBlank(params string?[] values)
     {
         foreach (var value in values)
         {
-            if (value is not null && !JavaString.IsBlank(value))
+            if (value is not null && !TextNormalizer.IsBlank(value))
             {
-                return JavaString.Trim(value);
+                return TextNormalizer.Trim(value);
             }
         }
         return string.Empty;
@@ -136,7 +136,7 @@ public sealed class GoogleIdTokenVerifier : IGoogleIdTokenVerifier
 
     private static string Truncate(string value)
     {
-        var trimmed = JavaString.Trim(value);
+        var trimmed = TextNormalizer.Trim(value);
         if (trimmed.Length <= NameMax)
         {
             return trimmed;

@@ -79,7 +79,7 @@ public class ProblemDetailWriterTests
     }
 
     [Fact]
-    public async Task Write_extensionOrderAndReplacement_followSpringSetProperty()
+    public async Task Write_extensionOrderAndReplacement_arePreserved()
     {
         var problem = new ProblemResponse(403, "Account Pending Deletion", "Account is scheduled for deletion")
             .WithProperty("code", "ACCOUNT_PENDING_DELETION")

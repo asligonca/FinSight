@@ -65,7 +65,7 @@ public class UserSchemaTests(PostgresTemplateFixture fixture)
         await using var factory = new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
             b.UseSetting("JWT_SECRET", "dGVzdC1qd3Qtc2VjcmV0LXRlc3Qtand0LXNlY3JldC0xMjM0NTY3OA==");
-            b.UseSetting("DB_URL", db.JdbcUrl);
+            b.UseSetting("DB_URL", db.DatabaseUrl);
             b.UseSetting("DB_USERNAME", db.Username);
             b.UseSetting("DB_PASSWORD", db.Password);
             b.UseSetting("FINSIGHT_SCHEMA_VALIDATE", "true");

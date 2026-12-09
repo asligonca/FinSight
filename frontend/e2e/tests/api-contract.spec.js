@@ -25,7 +25,7 @@ test('health endpoint answers in plain text', async ({ request }) => {
   expect(await res.text()).toBe('Finsight API is running')
 })
 
-test('missing token yields the Spring-shaped 401 problem', async ({ request }) => {
+test('missing token yields the standard 401 error body', async ({ request }) => {
   const res = await request.get('/api/users/me')
   expect(res.status()).toBe(401)
   expect(res.headers()['www-authenticate']).toBe('Bearer')

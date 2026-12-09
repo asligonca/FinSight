@@ -55,7 +55,7 @@ internal sealed class EmailVerificationService(
 
     public async Task<EmailVerificationResult> VerifyAsync(string? rawToken, CancellationToken cancellationToken = default)
     {
-        if (rawToken is null || JavaString.IsBlank(rawToken))
+        if (rawToken is null || TextNormalizer.IsBlank(rawToken))
         {
             return EmailVerificationResult.INVALID;
         }

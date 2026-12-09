@@ -3,16 +3,17 @@ using Npgsql;
 
 namespace FinSight.SharedKernel.Configuration;
 
-public static class JdbcUrlConverter
+public static class DatabaseUrl
 {
-    private const string Prefix = "jdbc:postgresql:";
+    private static readonly string[] Schemes = ["postgresql://", "postgres://"];
 
-    public static string ToNpgsql(string url, string? username, string? password)
+    public static string ToConnectionString(string url, string? username, string? password)
     {
         var builder = new NpgsqlConnectionStringBuilder();
-        if (url.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))
+        var scheme = Schemes.FirstOrDefault(s => url.StartsWith(s, StringComparison.OrdinalIgnoreCase));
+        if (scheme is not null)
         {
-            ApplyJdbc(builder, url[Prefix.Length..]);
+            ApplyUri(builder, url[scheme.Length..]);
         }
         else
         {
@@ -22,7 +23,7 @@ public static class JdbcUrlConverter
             }
             catch (ArgumentException e)
             {
-                throw new SettingsException("Database URL is neither a jdbc:postgresql URL nor a valid Npgsql connection string", e);
+                throw new SettingsException("Database URL is neither a postgresql:// URL nor a valid Npgsql connection string", e);
             }
         }
 
@@ -37,14 +38,8 @@ public static class JdbcUrlConverter
         return builder.ConnectionString;
     }
 
-    private static void ApplyJdbc(NpgsqlConnectionStringBuilder builder, string rest)
+    private static void ApplyUri(NpgsqlConnectionStringBuilder builder, string rest)
     {
-        if (!rest.StartsWith("//", StringComparison.Ordinal))
-        {
-            rest = "//localhost/" + rest;
-        }
-        rest = rest[2..];
-
         var query = string.Empty;
         var q = rest.IndexOf('?');
         if (q >= 0)
@@ -56,6 +51,19 @@ public static class JdbcUrlConverter
         var slash = rest.IndexOf('/');
         var authority = slash >= 0 ? rest[..slash] : rest;
         var database = slash >= 0 ? Uri.UnescapeDataString(rest[(slash + 1)..]) : string.Empty;
+
+        var at = authority.LastIndexOf('@');
+        if (at >= 0)
+        {
+            var userInfo = authority[..at];
+            authority = authority[(at + 1)..];
+            var colon = userInfo.IndexOf(':');
+            builder.Username = Uri.UnescapeDataString(colon >= 0 ? userInfo[..colon] : userInfo);
+            if (colon >= 0)
+            {
+                builder.Password = Uri.UnescapeDataString(userInfo[(colon + 1)..]);
+            }
+        }
 
         var hosts = new List<string>();
         int? port = null;
@@ -72,54 +80,12 @@ public static class JdbcUrlConverter
             builder.Database = database;
         }
 
-        string? ssl = null;
-        string? sslMode = null;
         foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
         {
             var eq = pair.IndexOf('=');
             var key = Uri.UnescapeDataString(eq >= 0 ? pair[..eq] : pair);
             var value = eq >= 0 ? Uri.UnescapeDataString(pair[(eq + 1)..]) : string.Empty;
-            switch (key.ToLowerInvariant())
-            {
-                case "ssl":
-                    ssl = value;
-                    break;
-                case "sslmode":
-                    sslMode = value;
-                    break;
-                default:
-                    ApplyParameter(builder, key, value);
-                    break;
-            }
-        }
-        ApplySsl(builder, ssl, sslMode);
-    }
-
-    private static void ApplySsl(NpgsqlConnectionStringBuilder builder, string? ssl, string? sslMode)
-    {
-        if (sslMode is not null)
-        {
-            builder.SslMode = sslMode.ToLowerInvariant() switch
-            {
-                "disable" => SslMode.Disable,
-                "allow" => SslMode.Allow,
-                "prefer" => SslMode.Prefer,
-                "require" => SslMode.Require,
-                "verify-ca" => SslMode.VerifyCA,
-                "verify-full" => SslMode.VerifyFull,
-                _ => throw new SettingsException("Database URL contains an unsupported sslmode"),
-            };
-        }
-        else if (ssl is not null)
-        {
-            if (ssl.Length == 0 || ssl.Equals("true", StringComparison.OrdinalIgnoreCase))
-            {
-                builder.SslMode = SslMode.VerifyFull;
-            }
-            else if (ssl.Equals("false", StringComparison.OrdinalIgnoreCase))
-            {
-                builder.SslMode = SslMode.Disable;
-            }
+            ApplyParameter(builder, key, value);
         }
     }
 
@@ -154,13 +120,25 @@ public static class JdbcUrlConverter
             case "password":
                 builder.Password = value;
                 break;
-            case "currentschema":
-                builder.SearchPath = value;
+            case "sslmode":
+                builder.SslMode = value.ToLowerInvariant() switch
+                {
+                    "disable" => SslMode.Disable,
+                    "allow" => SslMode.Allow,
+                    "prefer" => SslMode.Prefer,
+                    "require" => SslMode.Require,
+                    "verify-ca" => SslMode.VerifyCA,
+                    "verify-full" => SslMode.VerifyFull,
+                    _ => throw new SettingsException("Database URL contains an unsupported sslmode"),
+                };
                 break;
-            case "applicationname":
+            case "application_name":
                 builder.ApplicationName = value;
                 break;
-            case "connecttimeout":
+            case "search_path":
+                builder.SearchPath = value;
+                break;
+            case "connect_timeout":
                 if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds))
                 {
                     builder.Timeout = seconds;

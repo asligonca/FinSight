@@ -10,7 +10,7 @@ public class PasswordRulesTests
     private static Dictionary<string, List<string>> Validate(string? password) => ObjectValidator.Validate(new Request(password));
 
     [Fact]
-    public void Constants_matchJava()
+    public void Constants_areExpected()
     {
         PasswordRules.MinLength.Should().Be(15);
         PasswordRules.MaxLength.Should().Be(72);
@@ -37,7 +37,7 @@ public class PasswordRulesTests
     }
 
     [Fact]
-    public void Message_isTheJavaSizeMessage()
+    public void Message_isTheSizeMessage()
     {
         Validate("kisa")["password"].Should().Equal("Password must be between 15 and 72 characters");
     }

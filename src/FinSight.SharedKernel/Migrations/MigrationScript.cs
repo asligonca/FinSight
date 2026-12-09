@@ -7,10 +7,10 @@ namespace FinSight.SharedKernel.Migrations;
 
 public sealed partial class MigrationScript
 {
-    [GeneratedRegex(@"^V(?<version>\d+(?:[._]\d+)*)__(?<description>.+)\.sql$")]
+    [GeneratedRegex(@"^(?<version>\d+)_(?<description>.+)\.sql$")]
     private static partial Regex NamePattern();
 
-    public const string ResourcePrefix = "db/migration/";
+    public const string ResourcePrefix = "Database/Migrations/";
 
     private MigrationScript(string version, string description, string script, byte[] content)
     {
@@ -18,7 +18,7 @@ public sealed partial class MigrationScript
         Description = description;
         Script = script;
         Content = content;
-        Checksum = FlywayChecksum.Compute(content);
+        Checksum = MigrationChecksum.Compute(content);
     }
 
     public string Version { get; }
@@ -38,10 +38,10 @@ public sealed partial class MigrationScript
         var m = NamePattern().Match(fileName);
         if (!m.Success)
         {
-            throw new MigrationException($"Migration file name '{fileName}' does not match V<version>__<description>.sql");
+            throw new MigrationException($"Migration file name '{fileName}' does not match <version>_<description>.sql");
         }
         return new MigrationScript(
-            m.Groups["version"].Value.Replace('_', '.'),
+            BigInteger.Parse(m.Groups["version"].Value, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture),
             m.Groups["description"].Value.Replace('_', ' '),
             fileName,
             content);

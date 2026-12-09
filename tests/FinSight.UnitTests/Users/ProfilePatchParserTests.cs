@@ -169,7 +169,7 @@ public class ProfilePatchParserTests
     }
 
     [Fact]
-    public void Parse_errorMessages_areTheJavaOnes()
+    public void Parse_errorMessages_areExpected()
     {
         ErrorsOf(Body("firstName", null))["firstName"].Should().Equal("First name is required");
         ErrorsOf(Body("firstName", new string('a', 101)))["firstName"].Should().Equal("Must be at most 100 characters");
@@ -182,14 +182,14 @@ public class ProfilePatchParserTests
     }
 
     [Fact]
-    public void Parse_trimUsesJavaSemantics_controlCharactersAreStrippedButNbspIsNot()
+    public void Parse_trim_controlCharactersAreStrippedButNbspIsNot()
     {
         _parser.Parse(Body("firstName", "\t Ayşe\n")).FirstName!.Value.Should().Be("Ayşe");
         _parser.Parse(Body("firstName", "\u00A0Ayşe")).FirstName!.Value.Should().Be("\u00A0Ayşe");
     }
 
     [Fact]
-    public void Parse_unicodeDigitsInPhone_areRejectedLikeJavaAsciiDigits()
+    public void Parse_unicodeDigitsInPhone_areRejected()
     {
         ErrorsOf(Body("phone", "+٩٠٥٥٥١٢٣٤٥٦٧")).Should().ContainKey("phone");
     }
@@ -222,7 +222,7 @@ public class ProfilePatchParserTests
     }
 
     [Fact]
-    public void Parse_birthdayWithYearsOutsideDateOnlyRange_isClassifiedLikeJava()
+    public void Parse_birthdayWithYearsOutsideDateOnlyRange_isRejected()
     {
         ErrorsOf(Body("birthday", "+10000-01-01"))["birthday"].Should().Equal("Birthday must be in the past");
         ErrorsOf(Body("birthday", "-0001-01-01"))["birthday"].Should().Equal("Birthday is too far in the past");

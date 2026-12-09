@@ -20,7 +20,7 @@ public class AuthDtoTests
     }
 
     [Fact]
-    public void RegisterRequest_invalid_reportsEveryFieldInDeclarationOrderWithJavaMessages()
+    public void RegisterRequest_invalid_reportsEveryFieldInDeclarationOrderWithMessages()
     {
         var errors = Validate(new RegisterRequest("  ", "", new string('a', 250) + "@example.com", "kisa"));
 
@@ -56,7 +56,7 @@ public class AuthDtoTests
     }
 
     [Fact]
-    public void LoginRequest_blankFields_reportJavaMessages_andToStringHidesPassword()
+    public void LoginRequest_blankFields_reportMessages_andToStringHidesPassword()
     {
         var errors = Validate(new LoginRequest("", " "));
 
@@ -100,7 +100,7 @@ public class AuthDtoTests
     }
 
     [Fact]
-    public void ConfirmPasswordRequest_requiresPasswordOrGoogleToken_usingJavaBlankSemantics()
+    public void ConfirmPasswordRequest_requiresPasswordOrGoogleToken()
     {
         Validate(new ConfirmPasswordRequest("p", null)).Should().BeEmpty();
         Validate(new ConfirmPasswordRequest(null, "g")).Should().BeEmpty();
@@ -120,7 +120,7 @@ public class AuthDtoTests
     }
 
     [Fact]
-    public void ResponsesSerializeWithJavaFieldOrderAndEnumNames()
+    public void ResponsesSerializeWithExpectedFieldOrderAndEnumNames()
     {
         var options = FinSightJson.Default;
 

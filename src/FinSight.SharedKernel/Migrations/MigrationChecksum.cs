@@ -2,7 +2,7 @@ using System.Text;
 
 namespace FinSight.SharedKernel.Migrations;
 
-public static class FlywayChecksum
+public static class MigrationChecksum
 {
     private static readonly uint[] Table = BuildTable();
 

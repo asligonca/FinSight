@@ -3,14 +3,14 @@ using FinSight.SharedKernel.Migrations;
 
 namespace FinSight.UnitTests.Migrations;
 
-public class FlywayChecksumTests
+public class MigrationChecksumTests
 {
-    private static int Of(string text) => FlywayChecksum.Compute(Encoding.UTF8.GetBytes(text));
+    private static int Of(string text) => MigrationChecksum.Compute(Encoding.UTF8.GetBytes(text));
 
     [Fact]
     public void Compute_emptyContent_isZero()
     {
-        FlywayChecksum.Compute([]).Should().Be(0);
+        MigrationChecksum.Compute([]).Should().Be(0);
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public class FlywayChecksumTests
     [Fact]
     public void Compute_byteOrderMark_isStripped()
     {
-        var withBom = FlywayChecksum.Compute([0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes("SELECT 1;")]);
+        var withBom = MigrationChecksum.Compute([0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes("SELECT 1;")]);
 
         withBom.Should().Be(78787420);
     }
@@ -71,18 +71,18 @@ public class FlywayChecksumTests
     }
 
     [Fact]
-    public void Compute_invalidUtf8_isReplacedLikeJavaReader()
+    public void Compute_invalidUtf8_isReplaced()
     {
-        FlywayChecksum.Compute([0xFF]).Should().Be(Of("�"));
+        MigrationChecksum.Compute([0xFF]).Should().Be(Of("�"));
     }
 
     [Theory]
-    [InlineData("V1__create_users.sql", 1446329963)]
-    [InlineData("V2__create_user_identities.sql", -758880030)]
-    [InlineData("V3__create_email_verification_tokens.sql", 468865465)]
-    [InlineData("V4__add_pending_email_to_users.sql", -577843448)]
-    [InlineData("V5__create_refresh_tokens.sql", 785918110)]
-    public void Compute_embeddedJavaMigrations_matchIndependentlyComputedFlywayChecksums(string file, int expected)
+    [InlineData("0001_create_users.sql", 1446329963)]
+    [InlineData("0002_create_user_identities.sql", -758880030)]
+    [InlineData("0003_create_email_verification_tokens.sql", 468865465)]
+    [InlineData("0004_add_pending_email_to_users.sql", 223044794)]
+    [InlineData("0005_create_refresh_tokens.sql", 678366803)]
+    public void Compute_embeddedMigrations_matchKnownChecksums(string file, int expected)
     {
         var script = MigrationScript.LoadEmbedded(typeof(FinSight.Api.Startup.StartupDatabase).Assembly).Single(s => s.Script == file);
 

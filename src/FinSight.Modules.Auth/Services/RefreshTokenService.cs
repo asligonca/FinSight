@@ -28,7 +28,7 @@ internal sealed class RefreshTokenService(
 
     public Task<RotationResult> RotateAsync(string? rawToken, CancellationToken cancellationToken = default)
     {
-        if (rawToken is null || JavaString.IsBlank(rawToken))
+        if (rawToken is null || TextNormalizer.IsBlank(rawToken))
         {
             return Task.FromResult(RotationResult.Invalid);
         }
@@ -78,7 +78,7 @@ internal sealed class RefreshTokenService(
 
     public Task RevokeSessionAsync(string? rawToken, CancellationToken cancellationToken = default)
     {
-        if (rawToken is null || JavaString.IsBlank(rawToken))
+        if (rawToken is null || TextNormalizer.IsBlank(rawToken))
         {
             return Task.CompletedTask;
         }

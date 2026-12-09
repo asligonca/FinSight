@@ -98,12 +98,12 @@ public sealed class TestDatabase(string name, string connectionString, Func<stri
 
     public string ConnectionString { get; } = connectionString;
 
-    public string JdbcUrl
+    public string DatabaseUrl
     {
         get
         {
             var b = new NpgsqlConnectionStringBuilder(ConnectionString);
-            return $"jdbc:postgresql://{b.Host}:{b.Port}/{b.Database}";
+            return $"postgresql://{b.Host}:{b.Port}/{b.Database}";
         }
     }
 

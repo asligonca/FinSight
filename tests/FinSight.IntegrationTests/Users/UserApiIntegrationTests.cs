@@ -14,7 +14,7 @@ public class UserApiIntegrationTests(PostgresTemplateFixture fixture)
     private static WebApplicationFactory<Program> Factory(TestDatabase db) => new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
     {
         b.UseSetting("JWT_SECRET", "dGVzdC1qd3Qtc2VjcmV0LXRlc3Qtand0LXNlY3JldC0xMjM0NTY3OA==");
-        b.UseSetting("DB_URL", db.JdbcUrl);
+        b.UseSetting("DB_URL", db.DatabaseUrl);
         b.UseSetting("DB_USERNAME", db.Username);
         b.UseSetting("DB_PASSWORD", db.Password);
         b.UseSetting("FINSIGHT_SCHEMA_VALIDATE", "true");
@@ -35,7 +35,7 @@ public class UserApiIntegrationTests(PostgresTemplateFixture fixture)
     }
 
     [Fact]
-    public async Task GetMe_returnsTheStoredProfileInJavaJsonShape()
+    public async Task GetMe_returnsTheStoredProfile()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var id = await db.ScalarAsync<long>(

@@ -231,7 +231,7 @@ public sealed partial class ProfilePatchParser(TimeProvider timeProvider)
             AddError(errors, field, "Must be a string");
             return new Text(false, null);
         }
-        var trimmed = JavaString.Trim(value.GetString()!);
+        var trimmed = TextNormalizer.Trim(value.GetString()!);
         return new Text(true, trimmed.Length == 0 ? null : trimmed);
     }
 

@@ -36,7 +36,7 @@ internal sealed class UserService(IUserRepository users, IUnitOfWork unitOfWork)
     public Task<long?> FindIdByEmailAsync(string email, CancellationToken cancellationToken = default)
         => users.FindIdByEmailAsync(Normalize(email), cancellationToken);
 
-    private static string Normalize(string email) => JavaCase.Lower(JavaString.Trim(email));
+    private static string Normalize(string email) => TextNormalizer.Lower(TextNormalizer.Trim(email));
 
     public async Task<UserProfile> GetProfileAsync(long userId, CancellationToken cancellationToken = default)
         => ToProfile(await RequireAsync(userId, cancellationToken));

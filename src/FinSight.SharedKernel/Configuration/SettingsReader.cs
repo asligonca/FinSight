@@ -35,7 +35,7 @@ public sealed class SettingsReader
     public string Require(string name)
         => Get(name) ?? throw new SettingsException($"Required setting {name} is not set");
 
-    public bool GetJavaMailBool(string name)
+    public bool GetStrictBool(string name)
         => string.Equals(Get(name), "true", StringComparison.OrdinalIgnoreCase);
 
     public bool GetBool(string name, bool defaultValue)

@@ -14,7 +14,7 @@ const child = spawn('dotnet', ['run', '--project', path.join(repoRoot, 'src/FinS
     ...process.env,
     DOTNET_ENVIRONMENT: 'Production',
     SERVER_PORT: String(ports.api),
-    DB_URL: `jdbc:postgresql://${pg.host}:${pg.port}/${pg.database}`,
+    DB_URL: `postgresql://${pg.host}:${pg.port}/${pg.database}`,
     DB_USERNAME: pg.user,
     DB_PASSWORD: pg.password,
     JWT_SECRET: jwtSecret,

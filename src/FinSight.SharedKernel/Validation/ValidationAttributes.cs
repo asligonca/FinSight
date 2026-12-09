@@ -12,7 +12,7 @@ public abstract class FieldRuleAttribute(string message) : Attribute
 
 public sealed class NotBlankAttribute(string message) : FieldRuleAttribute(message)
 {
-    public override bool IsValid(object? value) => value is string s && JavaString.Trim(s).Length > 0;
+    public override bool IsValid(object? value) => value is string s && TextNormalizer.Trim(s).Length > 0;
 }
 
 public sealed class SizeAttribute(string message) : FieldRuleAttribute(message)
@@ -26,7 +26,7 @@ public sealed class SizeAttribute(string message) : FieldRuleAttribute(message)
 
 public sealed class EmailAttribute(string message) : FieldRuleAttribute(message)
 {
-    public override bool IsValid(object? value) => value is not string s || HibernateEmailValidator.IsValid(s);
+    public override bool IsValid(object? value) => value is not string s || EmailAddressValidator.IsValid(s);
 }
 
 public sealed class AssertTrueAttribute(string message) : FieldRuleAttribute(message)

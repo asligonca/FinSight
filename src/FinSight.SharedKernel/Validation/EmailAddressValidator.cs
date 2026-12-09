@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace FinSight.SharedKernel.Validation;
 
-public static partial class HibernateEmailValidator
+public static partial class EmailAddressValidator
 {
     private const int MaxLocalPartLength = 64;
     private const int MaxDomainLength = 255;

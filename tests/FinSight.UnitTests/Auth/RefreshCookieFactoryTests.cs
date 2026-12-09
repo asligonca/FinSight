@@ -47,7 +47,7 @@ public class RefreshCookieFactoryTests
     }
 
     [Fact]
-    public void Create_setCookieHeader_matchesSpringFormatExactly()
+    public void Create_setCookieHeader_hasExpectedFormat()
     {
         var cookie = _factory.Create(new IssuedRefreshToken("raw-token", Now + TimeSpan.FromDays(14)));
 

@@ -35,7 +35,7 @@ public class EmailChangeNoticeSenderTests : IAsyncLifetime
     }
 
     [Fact]
-    public void Mask_edgeCases_followJavaRules()
+    public void Mask_edgeCases()
     {
         EmailChangeNoticeSender.Mask("@example.com").Should().Be("***");
         EmailChangeNoticeSender.Mask("").Should().Be("***");

@@ -107,7 +107,7 @@ public class ProblemDetailsMiddlewareTests
     }
 
     [Fact]
-    public async Task UncaughtException_returnsSpringBootErrorBodyWithoutLeakingDetails()
+    public async Task UncaughtException_returnsGenericErrorBodyWithoutLeakingDetails()
     {
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 3, 4, 5, 6, 7, 89, TimeSpan.Zero));
         await using var app = await TestApp.StartAsync(timeProvider: clock);
@@ -157,7 +157,7 @@ public class ProblemDetailsMiddlewareTests
     }
 
     [Fact]
-    public void Registry_nearestExceptionTypeWins_likeSpringHandlerResolution()
+    public void Registry_nearestExceptionTypeWins()
     {
         var registry = new ExceptionProblemRegistry();
         registry.Register<Exception>(_ => new ProblemResponse(401, "Unauthorized", "generic"));

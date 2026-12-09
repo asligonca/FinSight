@@ -14,7 +14,7 @@ public static class FrameworkProblems
             .Where(m => !m.Equals("HEAD", StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.Ordinal)
             .ToList();
-        return methods.Count == 0 ? problem : problem.WithHeader("Allow", string.Join(", ", Text.JavaHashMapOrder.Order(methods)));
+        return methods.Count == 0 ? problem : problem.WithHeader("Allow", string.Join(", ", methods.Order(StringComparer.Ordinal)));
     }
 
     public static void WriteOptionsResponse(Microsoft.AspNetCore.Http.HttpResponse response)
@@ -25,7 +25,7 @@ public static class FrameworkProblems
             .Distinct(StringComparer.Ordinal)
             .ToList();
         var ordered = new List<string>();
-        foreach (var method in Text.JavaHashMapOrder.Order(methods))
+        foreach (var method in methods.Order(StringComparer.Ordinal))
         {
             ordered.Add(method);
             if (method == "GET")

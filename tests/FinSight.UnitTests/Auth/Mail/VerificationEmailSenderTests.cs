@@ -74,7 +74,7 @@ public class VerificationEmailSenderTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Send_ttlWithFraction_truncatesToWholeHoursLikeJavaDurationToHours()
+    public async Task Send_ttlWithFraction_truncatesToWholeHours()
     {
         await _mail.VerificationSender(ttl: TimeSpan.FromMinutes(150)).SendAsync(To, RawToken, VerificationPurpose.REGISTRATION);
 

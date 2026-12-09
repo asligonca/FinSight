@@ -50,7 +50,7 @@ Modül
 |---|---|
 | Backend | C#, .NET 10, ASP.NET Core Web API, Entity Framework Core |
 | Frontend | React 19, Vite (JavaScript) |
-| Veritabanı | PostgreSQL 16 (Flyway uyumlu SQL migration'lar) |
+| Veritabanı | PostgreSQL 16 (açılışta otomatik uygulanan SQL migration'lar) |
 | Kimlik doğrulama | JWT (HS256), Google OAuth 2.0 / OpenID Connect |
 | Test | xUnit, gerçek PostgreSQL ile entegrasyon testleri, ArchUnitNET, Playwright (uçtan uca) |
 

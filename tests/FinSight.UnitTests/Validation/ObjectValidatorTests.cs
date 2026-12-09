@@ -34,7 +34,7 @@ public class ObjectValidatorTests
     }
 
     [Fact]
-    public void Validate_javaRegisterRequestAllNull_reportsRequiredFieldsInDeclarationOrder()
+    public void Validate_registerRequestAllNull_reportsRequiredFieldsInDeclarationOrder()
     {
         var model = new SampleRegisterRequest(null, null, null, null);
 

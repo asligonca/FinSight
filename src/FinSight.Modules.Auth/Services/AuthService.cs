@@ -35,7 +35,7 @@ internal sealed class AuthService(
     public async Task<RegisterResponse> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
     {
         var passwordHash = passwordHasher.Hash(request.Password);
-        var response = new RegisterResponse(JavaCase.Lower(JavaString.Trim(request.Email)));
+        var response = new RegisterResponse(TextNormalizer.Lower(TextNormalizer.Trim(request.Email)));
 
         try
         {
@@ -253,7 +253,7 @@ internal sealed class AuthService(
 
     private async Task ConfirmIdentityCoreAsync(long userId, string? currentPassword, string? googleIdToken, CancellationToken ct)
     {
-        if (googleIdToken is not null && !JavaString.IsBlank(googleIdToken))
+        if (googleIdToken is not null && !TextNormalizer.IsBlank(googleIdToken))
         {
             GoogleProfile profile;
             try

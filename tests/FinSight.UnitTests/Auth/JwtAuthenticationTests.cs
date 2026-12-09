@@ -188,7 +188,7 @@ public class JwtAuthenticationTests
     }
 
     [Fact]
-    public void PublicEndpoints_areExactlyTheJavaPermitAllList()
+    public void PublicEndpoints_areExactlyTheAllowlist()
     {
         PublicEndpoints.Entries.Should().BeEquivalentTo(new (string, string)[]
         {
@@ -230,7 +230,7 @@ public class JwtAuthenticationTests
     [Theory]
     [InlineData("POST", "/api/auth/login")]
     [InlineData("GET", "/api/health")]
-    public async Task PublicEndpoint_withInvalidBearer_returns401_likeSpring(string method, string path)
+    public async Task PublicEndpoint_withInvalidBearer_returns401(string method, string path)
     {
         await using var app = await StartAsync();
 

@@ -66,8 +66,8 @@ public sealed class MailOptions
         Port = s.GetInt("MAIL_PORT", 1025),
         Username = s.Get("MAIL_USERNAME", ""),
         Password = s.Get("MAIL_PASSWORD", ""),
-        SmtpAuth = s.GetJavaMailBool("MAIL_SMTP_AUTH"),
-        SmtpStartTls = s.GetJavaMailBool("MAIL_SMTP_STARTTLS"),
+        SmtpAuth = s.GetStrictBool("MAIL_SMTP_AUTH"),
+        SmtpStartTls = s.GetStrictBool("MAIL_SMTP_STARTTLS"),
         From = s.Get("MAIL_FROM", "no-reply@finsight.local"),
         FromName = s.Get("MAIL_FROM_NAME", "FinSight"),
     };
@@ -167,12 +167,12 @@ public sealed class DatabaseOptions
 
     internal static DatabaseOptions FromSettings(SettingsReader s)
     {
-        var url = s.Get("SPRING_DATASOURCE_URL") ?? s.Get("DB_URL", "jdbc:postgresql://localhost:5432/finsight");
-        var username = s.Get("SPRING_DATASOURCE_USERNAME") ?? s.Get("DB_USERNAME", "postgres");
-        var password = s.Get("SPRING_DATASOURCE_PASSWORD") ?? s.Require("DB_PASSWORD");
+        var url = s.Get("DB_URL", "postgresql://localhost:5432/finsight");
+        var username = s.Get("DB_USERNAME", "postgres");
+        var password = s.Require("DB_PASSWORD");
         return new DatabaseOptions
         {
-            ConnectionString = JdbcUrlConverter.ToNpgsql(url, username, password),
+            ConnectionString = DatabaseUrl.ToConnectionString(url, username, password),
             Migrate = s.GetBool("FINSIGHT_MIGRATE", true),
             SchemaValidate = s.GetBool("FINSIGHT_SCHEMA_VALIDATE", false),
         };

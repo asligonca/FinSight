@@ -127,7 +127,7 @@ public sealed class AuthController(
     private void RequireCsrfHeader()
     {
         var values = Request.Headers[RequestedWithHeader];
-        if (values.Count == 0 || JavaString.IsBlank(values.ToString()))
+        if (values.Count == 0 || TextNormalizer.IsBlank(values.ToString()))
         {
             throw new ForbiddenException("Missing X-Requested-With header");
         }

@@ -34,7 +34,7 @@ public class ApiTests(PostgresTemplateFixture fixture)
     }
 
     [Fact]
-    public async Task Health_head_withoutToken_returns401_likeSpringSecurity()
+    public async Task Health_head_withoutToken_returns401()
     {
         await using var factory = DbLessFactory();
 
@@ -140,13 +140,13 @@ public class ApiTests(PostgresTemplateFixture fixture)
     }
 
     [Fact]
-    public async Task Startup_withDatabase_migratesAndValidatesSchemaUsingJdbcStyleUrl()
+    public async Task Startup_withDatabase_migratesAndValidatesSchemaUsingPostgresUrl()
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
         await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
             b.UseSetting("JWT_SECRET", JwtSecret);
-            b.UseSetting("DB_URL", db.JdbcUrl);
+            b.UseSetting("DB_URL", db.DatabaseUrl);
             b.UseSetting("DB_USERNAME", db.Username);
             b.UseSetting("DB_PASSWORD", db.Password);
             b.UseSetting("FINSIGHT_SCHEMA_VALIDATE", "true");
@@ -155,25 +155,8 @@ public class ApiTests(PostgresTemplateFixture fixture)
         var response = await factory.CreateClient().GetAsync("/api/health");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await db.ScalarAsync<long>("SELECT count(*) FROM flyway_schema_history WHERE success")).Should().Be(5);
+        (await db.ScalarAsync<long>("SELECT count(*) FROM schema_migrations WHERE success")).Should().Be(5);
         (await db.ScalarAsync<string>("SELECT to_regclass('refresh_tokens')::text")).Should().Be("refresh_tokens");
-    }
-
-    [Fact]
-    public async Task Startup_springDatasourceUrl_takesPrecedenceOverDbUrl()
-    {
-        await using var db = await fixture.CreateEmptyDatabaseAsync();
-        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
-        {
-            b.UseSetting("JWT_SECRET", JwtSecret);
-            b.UseSetting("DB_URL", "jdbc:postgresql://unreachable.invalid:1/none");
-            b.UseSetting("SPRING_DATASOURCE_URL", db.JdbcUrl);
-            b.UseSetting("DB_USERNAME", db.Username);
-            b.UseSetting("DB_PASSWORD", db.Password);
-        });
-
-        (await factory.CreateClient().GetAsync("/api/health")).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await db.ScalarAsync<long>("SELECT count(*) FROM flyway_schema_history")).Should().Be(5);
     }
 
     [Fact]
@@ -183,7 +166,7 @@ public class ApiTests(PostgresTemplateFixture fixture)
         await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
             b.UseSetting("JWT_SECRET", JwtSecret);
-            b.UseSetting("DB_URL", db.JdbcUrl);
+            b.UseSetting("DB_URL", db.DatabaseUrl);
             b.UseSetting("DB_USERNAME", db.Username);
             b.UseSetting("DB_PASSWORD", db.Password);
             b.UseSetting("FINSIGHT_SCHEMA_VALIDATE", "true");
@@ -206,7 +189,7 @@ public class ApiTests(PostgresTemplateFixture fixture)
         await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
             b.UseSetting("JWT_SECRET", JwtSecret);
-            b.UseSetting("DB_URL", db.JdbcUrl);
+            b.UseSetting("DB_URL", db.DatabaseUrl);
             b.UseSetting("DB_USERNAME", db.Username);
             b.UseSetting("DB_PASSWORD", db.Password);
             b.UseSetting("FINSIGHT_SCHEMA_VALIDATE", "true");

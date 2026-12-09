@@ -35,8 +35,8 @@ public class ValidationFilterTests
             "\"errors\":{" +
             "\"firstName\":[\"First name is required\"]," +
             "\"lastName\":[\"Last name must be between 1 and 100 characters\"]," +
-            "\"password\":[\"Password must be between 15 and 72 characters\"]," +
-            "\"email\":[\"Email format is invalid\"]}}");
+            "\"email\":[\"Email format is invalid\"]," +
+            "\"password\":[\"Password must be between 15 and 72 characters\"]}}");
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public class ValidationFilterTests
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var errors = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("errors");
-        errors.EnumerateObject().Select(p => p.Name).Should().Equal("firstName", "password", "email");
+        errors.EnumerateObject().Select(p => p.Name).Should().Equal("firstName", "email", "password");
     }
 
     [Fact]
