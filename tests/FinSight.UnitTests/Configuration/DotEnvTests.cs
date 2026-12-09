@@ -14,9 +14,9 @@ public class DotEnvTests
         var map = DotEnvFile.Parse(content);
 
         map["JWT_SECRET"].Should().Be("abc==");
-        map["DB_URL"].Should().Be("jdbc:postgresql://h:5432/x?a=b");   // ilk '=' ayırıcı, değer içindekiler korunur
+        map["DB_URL"].Should().Be("jdbc:postgresql://h:5432/x?a=b");
         map["EMPTY"].Should().BeEmpty();
-        map["SPACED"].Should().Be("value  ");   // Properties.load: baştaki boşluk atlanır, değerin SONUNDAKİ boşluk korunur (K9#4)
+        map["SPACED"].Should().Be("value  ");
         map.Should().NotContainKey("# yorum");
     }
 
@@ -66,8 +66,6 @@ public class DotEnvTests
         DotEnvFile.Find("").Should().BeNull();
     }
 
-    // ---------- java.util.Properties.load semantiği (Opus K9#4) ----------
-
     [Theory]
     [InlineData("A=1", "1")]
     [InlineData("A:1", "1")]
@@ -92,7 +90,7 @@ public class DotEnvTests
 
         map["K1"].Should().Be("a=b:c");
         map["K2"].Should().Be("x:y");
-        map["K3"].Should().Be("= z");   // boşluk + ':' ayırıcıdan sonra gelen '=' değerdir
+        map["K3"].Should().Be("= z");
     }
 
     [Fact]
@@ -117,7 +115,7 @@ public class DotEnvTests
 
         map["A"].Should().Be("a\tb\nc\rd\fe");
         map["B"].Should().Be("A\u00e7\u20AC");
-        map["C"].Should().Be("xqy\\z=:");   // \q -> q, \\ -> \, \= -> =, \: -> :
+        map["C"].Should().Be("xqy\\z=:");
         map["D"].Should().Be(" lead");
     }
 
@@ -163,7 +161,7 @@ public class DotEnvTests
         var map = DotEnvFile.Parse("A=x\\\n# not a comment\n# real comment \\\nB=y\n");
 
         map["A"].Should().Be("x# not a comment");
-        map["B"].Should().Be("y");   // yorum satırındaki '\' sonraki satırı yutmaz
+        map["B"].Should().Be("y");
         map.Should().HaveCount(2);
     }
 
@@ -183,7 +181,6 @@ public class DotEnvTests
         DotEnvFile.Parse("A=x\\")["A"].Should().Be("x");
     }
 
-    // Bilinçli sapmalar (KARARLAR): docker compose da aynı .env'i okur
     [Fact]
     public void Parse_wrappingQuotesAreStripped_onlyWhenTheyMatchAndWrapTheWholeValue()
     {
@@ -192,10 +189,10 @@ public class DotEnvTests
         map["A"].Should().Be("x y");
         map["B"].Should().Be("x y");
         map["C"].Should().Be("\"x'");
-        map["D"].Should().Be("x\" y");   // baştaki ve sondaki tırnak eşleşiyor: soyulur
+        map["D"].Should().Be("x\" y");
         map["E"].Should().BeEmpty();
         map["F"].Should().Be("\"");
-        map["G"].Should().Be("\"x\" ");   // sonda boşluk korunduğundan değer tırnakla bitmez: sarılı sayılmaz
+        map["G"].Should().Be("\"x\" ");
     }
 
     [Fact]

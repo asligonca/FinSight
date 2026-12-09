@@ -6,7 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FinSight.IntegrationTests.Users;
 
-// UserService + gerçek UnitOfWork + gerçek PostgreSQL: Java'da @Transactional/dirty-checking/unique ihlali davranışlarının EF karşılığı
 [Collection(DatabaseCollection.Name)]
 public class UserServiceIntegrationTests(PostgresTemplateFixture fixture)
 {
@@ -14,7 +13,7 @@ public class UserServiceIntegrationTests(PostgresTemplateFixture fixture)
 
     private static async Task<T> WithServiceAsync<T>(TestHarness harness, Func<IUserService, Task<T>> action)
     {
-        await using var scope = harness.CreateScope();   // her çağrı yeni kapsam = yeni DbContext (istek başına)
+        await using var scope = harness.CreateScope();
         return await action(scope.ServiceProvider.GetRequiredService<IUserService>());
     }
 
@@ -81,7 +80,6 @@ public class UserServiceIntegrationTests(PostgresTemplateFixture fixture)
         (await db.ScalarAsync<DateTimeOffset>("SELECT updated_at FROM users WHERE id = @id", ("id", id))).Should().Be(Now.AddHours(1));
         (await db.ScalarAsync<DateTimeOffset>("SELECT created_at FROM users WHERE id = @id", ("id", id))).Should().Be(Now);
 
-        // Telefonu temizle (Change(null)), diğer alanlara dokunma
         await WithServiceAsync(harness, s => s.UpdateProfileAsync(id, new ProfileUpdate(null, null, new ProfileUpdate.Change<string?>(null), null)));
         (await db.ScalarAsync<string>("SELECT phone FROM users WHERE id = @id", ("id", id))).Should().BeNull();
         (await db.ScalarAsync<string>("SELECT first_name FROM users WHERE id = @id", ("id", id))).Should().Be("Fatma");
@@ -99,7 +97,6 @@ public class UserServiceIntegrationTests(PostgresTemplateFixture fixture)
             new ProfileUpdate.Change<string?>("Fatma"), null, new ProfileUpdate.Change<string?>("+905551234567"), null)));
 
         await act.Should().ThrowAsync<PhoneAlreadyExistsException>();
-        // aynı istekteki firstName değişikliği de geri alınır
         (await db.ScalarAsync<string>("SELECT first_name FROM users WHERE id = @id", ("id", id))).Should().Be("Ayşe");
     }
 
@@ -130,7 +127,7 @@ public class UserServiceIntegrationTests(PostgresTemplateFixture fixture)
         (await WithServiceAsync(harness, s => s.ConfirmPendingEmailAsync(id))).Should().BeTrue();
 
         (await WithServiceAsync(harness, s => s.FindEmailStatusAsync(id))).Should().Be(new EmailStatus("yeni@example.com", true, null));
-        (await WithServiceAsync(harness, s => s.ConfirmPendingEmailAsync(id))).Should().BeFalse();   // bekleyen adres kalmadı
+        (await WithServiceAsync(harness, s => s.ConfirmPendingEmailAsync(id))).Should().BeFalse();
     }
 
     [Fact]
@@ -145,7 +142,7 @@ public class UserServiceIntegrationTests(PostgresTemplateFixture fixture)
         await taken.Should().ThrowAsync<EmailAlreadyExistsException>();
 
         await WithServiceAsync(harness, s => s.RequestEmailChangeAsync(id, "yeni@example.com"));
-        await WithServiceAsync(harness, s => s.CreateUserAsync("Üçüncü", null, "yeni@example.com"));   // bu arada başkası aldı
+        await WithServiceAsync(harness, s => s.CreateUserAsync("Üçüncü", null, "yeni@example.com"));
 
         (await WithServiceAsync(harness, s => s.ConfirmPendingEmailAsync(id))).Should().BeFalse();
         (await WithServiceAsync(harness, s => s.FindEmailStatusAsync(id))).Should().Be(new EmailStatus("ayse@example.com", false, "yeni@example.com"));

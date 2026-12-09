@@ -16,10 +16,6 @@ using MimeKit;
 
 namespace FinSight.IntegrationTests.Auth;
 
-// Gerçek Program + gerçek PostgreSQL + gerçek servisler + GERÇEK JWT hattı. Yalnız dış dünya sahte:
-//  - IMailSender: gönderilen mailler yakalanır (doğrulama token'ı linkten okunur)
-//  - IGoogleSigningKeySource: Google'ın JWKS'i yerine bellek RSA anahtarı (GERÇEK GoogleIdTokenVerifier kuralları çalışır)
-//  - TimeProvider: FakeTimeProvider (süre dolumu, bekleme süresi, refresh TTL zamanı ilerleterek sınanır)
 internal sealed class AuthApp : IAsyncDisposable
 {
     public const string Password = "cok-uzun-bir-sifre-123";
@@ -32,7 +28,6 @@ internal sealed class AuthApp : IAsyncDisposable
     private AuthApp(TestDatabase db, bool googleConfigured)
     {
         Db = db;
-        // Gerçek saatten başlar: Postgres now() ile aynı dünyada kalsın
         Clock = new FakeTimeProvider(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
         GoogleKey = new RsaSecurityKey(RSA.Create(2048)) { KeyId = "google-key" };
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
@@ -55,7 +50,6 @@ internal sealed class AuthApp : IAsyncDisposable
                 services.AddSingleton<IGoogleSigningKeySource>(new FixedGoogleKeySource(GoogleKey));
             });
         });
-        // Secure cookie http üzerinden kabın içinde geri gönderilmez: cookie'yi biz taşıyoruz, başlık harfi harfine okunur
         Client = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false, AllowAutoRedirect = false });
     }
 
@@ -73,8 +67,6 @@ internal sealed class AuthApp : IAsyncDisposable
 
     public string NextEmail(string prefix = "user") => $"{prefix}{Interlocked.Increment(ref _counter)}@example.com";
 
-    // ---------- HTTP ----------
-
     public Task<HttpResponseMessage> PostAsync(
         string path, object? body = null, string? bearer = null, string? cookie = null, string? requestedWith = null, string? rawJson = null)
         => Client.SendAsync(BuildRequest(HttpMethod.Post, path, body, bearer, cookie, requestedWith, rawJson));
@@ -85,7 +77,6 @@ internal sealed class AuthApp : IAsyncDisposable
     public Task<HttpResponseMessage> PatchAsync(string path, string json, string bearer)
         => Client.SendAsync(BuildRequest(HttpMethod.Patch, path, null, bearer, null, null, json));
 
-    // Refresh/logout: CSRF başlığı + cookie
     public Task<HttpResponseMessage> RefreshAsync(string? refreshToken)
         => PostAsync("/api/auth/refresh", cookie: refreshToken is null ? null : $"refresh_token={refreshToken}", requestedWith: "FinSight");
 
@@ -128,21 +119,17 @@ internal sealed class AuthApp : IAsyncDisposable
         return document.RootElement.Clone();
     }
 
-    // ---------- akışlar ----------
-
     public async Task<(long Id, string Email)> RegisterAsync(string? email = null, string password = Password, string firstName = "Ali")
     {
         email ??= NextEmail();
         var response = await PostAsync("/api/auth/register", new { firstName, lastName = "Veli", email, password });
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var json = await JsonAsync(response);
-        // Gövde id taşımaz (e-posta sızıntısı kapalı): id testte doğrudan veritabanından okunur
         var address = json.GetProperty("email").GetString()!;
         var id = await Db.ScalarAsync<long>("SELECT id FROM users WHERE email = @e", ("e", address));
         return (id, address);
     }
 
-    // Kayıt + mailden token + POST doğrulama
     public async Task<(long Id, string Email)> RegisterVerifiedAsync(string? email = null, string password = Password)
     {
         var (id, address) = await RegisterAsync(email, password);
@@ -172,8 +159,6 @@ internal sealed class AuthApp : IAsyncDisposable
         return await JsonAsync(response);
     }
 
-    // ---------- Google ----------
-
     public string GoogleToken(string sub, string email, bool emailVerified = true, string audience = GoogleClientId,
         string givenName = "Ayşe", string familyName = "Yılmaz", RsaSecurityKey? key = null)
     {
@@ -202,7 +187,6 @@ internal sealed class AuthApp : IAsyncDisposable
     }
 }
 
-// Giriş/yenileme yanıtı: access token + ham Set-Cookie başlığı + cookie'deki ham refresh token
 internal sealed record LoginResult(string AccessToken, long ExpiresIn, string SetCookie, string RefreshToken)
 {
     public static async Task<LoginResult> FromAsync(HttpResponseMessage response)
@@ -214,7 +198,6 @@ internal sealed record LoginResult(string AccessToken, long ExpiresIn, string Se
     }
 }
 
-// Gönderilen mailleri toplar (Java: mock JavaMailSender + ArgumentCaptor)
 internal sealed class CapturingMailSender : IMailSender
 {
     private readonly List<MimeMessage> _sent = [];
@@ -242,7 +225,6 @@ internal sealed class CapturingMailSender : IMailSender
     public IReadOnlyList<MimeMessage> To(string address)
         => [.. Sent.Where(m => m.To.Mailboxes.Any(a => string.Equals(a.Address, address, StringComparison.OrdinalIgnoreCase)))];
 
-    // Mailin gövdesindeki doğrulama linkinden HAM token (DB'de yalnız hash'i var)
     public string LastTokenFor(string address)
     {
         var message = To(address).LastOrDefault(m => m.HtmlBody?.Contains("verify-email?token=") == true)

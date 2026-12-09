@@ -24,7 +24,6 @@ public class MigrationScriptTests
     [Fact]
     public void LoadEmbedded_contentIsByteForByteJavaSource()
     {
-        // Java kaynağı bu makinede varsa gömülü baytlar onunla AYNI olmalı; yoksa checksum testleri (bağımsız sabitler) aynı güvenceyi verir
         const string javaDir = "/opt/java-src/abc/src/main/resources/db/migration";
         var scripts = MigrationScript.LoadEmbedded(typeof(StartupDatabase).Assembly);
 

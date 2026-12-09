@@ -2,7 +2,6 @@ using FinSight.Modules.Auth.Mail;
 
 namespace FinSight.UnitTests.Auth.Mail;
 
-// Razor çıktısının Java Thymeleaf şablonlarıyla aynı metin/stil/bağlantıyı içerdiğini ve kaçışlamanın çalıştığını kanıtlar
 public class MailTemplateRenderingTests : IAsyncLifetime
 {
     private const string Font = "font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;";
@@ -18,8 +17,6 @@ public class MailTemplateRenderingTests : IAsyncLifetime
         where T : Microsoft.AspNetCore.Components.IComponent =>
         _renderer.RenderAsync<T>(parameters.ToDictionary(p => p.Name, p => p.Value));
 
-    // Razor, çerçeve öğelerindeki öznitelik değerlerinde ' karakterini &#x27; yazar ve boş öğeleri "/>" ile kapatır; HTML ayrıştırıcıları
-    // için ikisi de Thymeleaf çıktısıyla AYNI anlamdadır. Karşılaştırma için biçim Java şablonlarındaki yazıma çevrilir.
     private static string Norm(string html) => html.Replace("&#x27;", "'").Replace(" />", ">");
 
     private async Task<string> Verification() => Norm(await Render<VerificationEmail>(("VerifyUrl", Url), ("TtlHours", 24L)));
@@ -27,8 +24,6 @@ public class MailTemplateRenderingTests : IAsyncLifetime
     private async Task<string> EmailChange() => Norm(await Render<EmailChangeVerification>(("VerifyUrl", Url), ("TtlHours", 24L)));
 
     private async Task<string> Notice() => Norm(await Render<EmailChangeNotice>(("MaskedNewEmail", "y***@example.org")));
-
-    // ---- Ortak yerleşim (mail-layout.html) ----
 
     [Theory]
     [InlineData("verification")]
@@ -44,18 +39,14 @@ public class MailTemplateRenderingTests : IAsyncLifetime
         html.Should().Contain("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">");
         html.Should().Contain("<meta name=\"color-scheme\" content=\"light\">");
         html.Should().Contain("<meta name=\"supported-color-schemes\" content=\"light\">");
-        // Harici CSS/web fontu/script YOK (istemci uyumu + gizlilik)
         html.Should().NotContain("<link").And.NotContain("googleapis").And.NotContain("<script").And.NotContain("@import").And.NotContain("<style");
         html.Should().NotContain("Instrument Sans");
         html.Should().Contain("<body style=\"margin: 0; padding: 0; background: #F5F7FB;\">");
-        // Logo: koyu kare içinde beyaz F ve mavi nokta, yanında FinSight
         html.Should().Contain($"style=\"width: 34px; height: 34px; background: #0B0C10; border-radius: 10px; {Font} font-size: 20px; font-weight: 800; line-height: 34px; color: #FFFFFF;\">F<span style=\"color: #2F5BFF;\">.</span></td>");
         html.Should().Contain($"style=\"padding-left: 10px; {Font} font-size: 23px; font-weight: 800; letter-spacing: -0.04em; color: #0B0C10;\">FinSight</td>");
-        // Kart ve alt bilgi
         html.Should().Contain($"style=\"background: #FFFFFF; border: 1px solid #E4E9F2; border-radius: 24px; box-shadow: 0 10px 30px rgba(24, 40, 90, 0.08); padding: 36px 32px; {Font} font-size: 16px; line-height: 1.55; color: #0B0C10;\"");
         html.Should().Contain("Bu e-posta FinSight tarafından otomatik olarak gönderildi, lütfen yanıtlama.");
         html.Should().Contain("<table role=\"presentation\" width=\"560\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width: 100%; max-width: 560px;\">");
-        // Thymeleaf'in th: öznitelikleri çıktıda kalmaz
         html.Should().NotContain(" th:").And.NotContain("xmlns:th");
     }
 
@@ -72,8 +63,6 @@ public class MailTemplateRenderingTests : IAsyncLifetime
         html.Should().Contain("<div style=\"display: none; max-height: 0; overflow: hidden; opacity: 0; color: #F5F7FB; font-size: 1px; line-height: 1px;\">");
     }
 
-    // ---- Ortak parçalar (mail-parts.html) ----
-
     [Fact]
     public async Task Parts_kickerTitleButtonAndFallback_haveJavaStyles()
     {
@@ -89,8 +78,6 @@ public class MailTemplateRenderingTests : IAsyncLifetime
         html.Should().Contain($"<span style=\"word-break: break-all; font-family: 'SFMono-Regular', Consolas, 'Courier New', monospace; font-size: 12px; color: #0B0C10;\">{Url}</span>");
     }
 
-    // ---- verification-email.html ----
-
     [Fact]
     public async Task VerificationEmail_hasJavaTexts()
     {
@@ -99,11 +86,8 @@ public class MailTemplateRenderingTests : IAsyncLifetime
         html.Should().Contain("<p style=\"margin: 0; color: #0B0C10;\">Hesabını etkinleştirmek için e-posta adresini doğrula. Tek bir tıklama yeter.</p>");
         html.Should().Contain("<p style=\"margin: 0 0 16px 0; font-size: 14px; color: #566074;\">Bu bağlantı <span>24</span> saat geçerli ve yalnızca bir kez kullanılabilir.</p>");
         html.Should().Contain("<p style=\"margin: 0; padding-top: 16px; border-top: 1px solid #E4E9F2; font-size: 13px; color: #566074;\">Bu hesabı sen oluşturmadıysan bu e-postayı yok sayabilirsin.</p>");
-        // Aynı bağlantı hem butonda hem düz adres olarak (iki yerde)
         html.Split(Url).Length.Should().Be(3);
     }
-
-    // ---- email-change-verification.html ----
 
     [Fact]
     public async Task EmailChangeVerification_hasJavaTexts()
@@ -119,8 +103,6 @@ public class MailTemplateRenderingTests : IAsyncLifetime
         html.Should().NotContain("hoş geldin");
     }
 
-    // ---- email-change-notice.html ----
-
     [Fact]
     public async Task EmailChangeNotice_hasJavaTextsAndWarningBox()
     {
@@ -135,11 +117,8 @@ public class MailTemplateRenderingTests : IAsyncLifetime
         html.Should().Contain("<td style=\"padding: 16px 16px 16px 12px; font-size: 15px; line-height: 1.5; color: #0B0C10;\">");
         html.Should().Contain("Bu işlemi <strong>sen yapmadıysan</strong> hesabın risk altında olabilir: hemen parolanı değiştir. Parola değişikliği tüm oturumlarını kapatır.");
         html.Should().Contain(">Bu e-posta güvenliğin için eski adresine gönderildi.</p>");
-        // Bildirimde doğrulama düğmesi/bağlantısı yok
         html.Should().NotContain("<a ");
     }
-
-    // ---- Metin değişmezliği: görünür metin (etiketler atılmış) Java şablonlarındaki metinle birebir; yalnız görünüm yeni ----
 
     private static string VisibleText(string html)
     {
@@ -171,8 +150,6 @@ public class MailTemplateRenderingTests : IAsyncLifetime
             "! Bu işlemi sen yapmadıysan hesabın risk altında olabilir: hemen parolanı değiştir. Parola değişikliği tüm oturumlarını kapatır. " +
             "Bu e-posta güvenliğin için eski adresine gönderildi. Bu e-posta FinSight tarafından otomatik olarak gönderildi, lütfen yanıtlama.");
 
-    // ---- Yeni site paleti (frontend/src/styles.css) ----
-
     [Theory]
     [InlineData("verification")]
     [InlineData("change")]
@@ -181,19 +158,14 @@ public class MailTemplateRenderingTests : IAsyncLifetime
     {
         var html = which switch { "verification" => await Verification(), "change" => await EmailChange(), _ => await Notice() };
 
-        // Sitenin değerleri: zemin, mavi, mürekkep, ikincil metin, çizgi
         html.Should().Contain("#F5F7FB").And.Contain("#2F5BFF").And.Contain("#0B0C10").And.Contain("#566074").And.Contain("#E4E9F2");
         html.Should().Contain("font-family: 'Inter', system-ui");
-        // Eski Java paleti kalmamalı
         foreach (var old in new[] { "#F5F6F9", "#2D5BFF", "#0A0B0F", "#616778", "#1B1D24", "#E5E8EE", "#3D6BFF", "#FFF4E0", "#B26A00", "Geist Mono" })
         {
             html.Should().NotContain(old);
         }
-        // Açık temalı: kart beyaz zemin + koyu yazı; koyu mod için color-scheme light
         html.Should().Contain("background: #FFFFFF;");
     }
-
-    // ---- Türkçe karakter ----
 
     [Fact]
     public async Task Rendering_turkishCharacters_areNotEntityEncoded()
@@ -211,8 +183,6 @@ public class MailTemplateRenderingTests : IAsyncLifetime
 
         html.Should().Contain("<h2>ĞÜŞİÖÇ ğüşıöç</h2>").And.Contain("<p>İstanbul’da çalışıyor</p>");
     }
-
-    // ---- XSS kaçışlama (Thymeleaf th:text eşdeğeri) ----
 
     [Fact]
     public async Task Rendering_scriptInMaskedEmail_isEscaped()
@@ -252,8 +222,6 @@ public class MailTemplateRenderingTests : IAsyncLifetime
         html.Should().NotContain("<b>").And.NotContain("<script>");
         html.Should().Contain("<h2>&lt;b&gt;x&lt;/b&gt;</h2>").And.Contain("<p>&lt;script&gt;1&lt;/script&gt;</p>");
     }
-
-    // ---- Sayfalar ----
 
     [Fact]
     public async Task VerifyEmailPage_hasPostFormWithHiddenToken()
@@ -306,8 +274,6 @@ public class MailTemplateRenderingTests : IAsyncLifetime
             results[i].Should().Contain($"tok-{i}");
         }
     }
-
-    // ---- Opus bulgusu 3: HtmlRenderer her render'da yeni ve atılır (tek singleton renderer bileşen durumunu sonsuza dek tutardı) ----
 
     [Fact]
     public void Renderer_keepsNoLongLivedHtmlRendererField()

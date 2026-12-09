@@ -3,8 +3,6 @@ using Microsoft.Extensions.Configuration;
 
 namespace FinSight.SharedKernel.Configuration;
 
-// Ayar kaynağı sırası (yüksekten düşüğe): ortam/komut satırı/test override'ı > .env.
-// Java'daki ${ENV:varsayılan} yer tutucusunun karşılığı: değişken TANIMLIYSA (boş bile olsa) o kullanılır, yoksa varsayılan.
 public sealed class SettingsReader
 {
     private readonly Func<string, string?> _primary;
@@ -16,11 +14,9 @@ public sealed class SettingsReader
         _dotEnv = dotEnv ?? new Dictionary<string, string>();
     }
 
-    // Süreç ortamı + .env (çalışma dizininden, yoksa uygulama dizininden yukarı aranır)
     public static SettingsReader FromEnvironment(string? searchStart = null)
         => new(Environment.GetEnvironmentVariable, LoadDotEnv(searchStart));
 
-    // Host IConfiguration'ı (ortam değişkenleri, komut satırı, WebApplicationFactory.UseSetting) zaten ortamı kapsar; .env altına eklenir
     public static SettingsReader FromConfiguration(IConfiguration configuration, string? searchStart = null)
         => new(name => configuration[name], LoadDotEnv(searchStart));
 
@@ -36,13 +32,9 @@ public sealed class SettingsReader
 
     public string Get(string name, string defaultValue) => Get(name) ?? defaultValue;
 
-    // Java'da varsayılanı olmayan ${DB_PASSWORD} / ${JWT_SECRET}: tanımsızsa uygulama açılmaz. Değer mesaja girmez.
     public string Require(string name)
         => Get(name) ?? throw new SettingsException($"Required setting {name} is not set");
 
-    // JavaMail PropUtil.getBooleanProperty(props, ad, false): varsayılan false iken YALNIZ "true" (büyük/küçük harf duyarsız, trim YOK)
-    // doğrudur; başka her değer (boş, yes, 1, maybe) sessizce false olur ve hata vermez. Spring'in boolean dönüşümü bu yolda yoktur:
-    // mail.smtp.* değerleri ham dize olarak JavaMail'e gider
     public bool GetJavaMailBool(string name)
         => string.Equals(Get(name), "true", StringComparison.OrdinalIgnoreCase);
 
@@ -54,7 +46,6 @@ public sealed class SettingsReader
             return defaultValue;
         }
 
-        // Spring StringToBooleanConverter kümesi
         return raw.Trim().ToLowerInvariant() switch
         {
             "true" or "on" or "yes" or "1" => true,
@@ -83,7 +74,6 @@ public sealed class SettingsReader
         }
         catch (SettingsException e)
         {
-            // Yalnızca ayar adı + biçim hatası; değer (gizli olmasa da) mesaja eklenmez
             throw new SettingsException($"Setting {name} is not a valid duration", e);
         }
     }

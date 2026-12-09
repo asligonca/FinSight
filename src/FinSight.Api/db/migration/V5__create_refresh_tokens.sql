@@ -1,6 +1,3 @@
--- Refresh token: ham değer cookie'de, DB'de sadece SHA-256 hash'i (email doğrulama token'ı gibi).
--- family_id: bir girişten türeyen tüm rotation zincirini bağlar. Eski token tekrar gelirse aile topluca iptal edilir.
--- expires_at: bu token'ın (kayan) süresi. family_expires_at: ilk girişten itibaren mutlak üst sınır.
 CREATE TABLE refresh_tokens (
     id                 BIGINT GENERATED ALWAYS AS IDENTITY,
     user_id            BIGINT        NOT NULL,

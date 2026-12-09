@@ -7,7 +7,6 @@ export function uniqueEmail(prefix = 'user') {
   return `${prefix}.${crypto.randomUUID().slice(0, 8)}@example.com`
 }
 
-// Parola alanındaki "Parolayı göster" düğmesinin etiketi "Parola" içerdiği için etiketler tam eşleşmeyle aranır.
 export const field = (page, label) => page.getByLabel(label, { exact: true })
 
 export async function registerViaUi(page, { firstName = 'Ada', lastName = 'Lovelace', email, password = PASSWORD }) {

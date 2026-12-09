@@ -4,8 +4,6 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace FinSight.Modules.Auth.Entities;
 
-// V2 şemasının birebir eşlemesi. fk_user_identities_user (users ON DELETE CASCADE) modelde YOK: User entity'si başka modülde ve
-// Auth ona bağımlı olamaz (mimari kural); kısıt veritabanında (V2) durur ve entegrasyon testinde doğrulanır.
 internal sealed class UserIdentityConfiguration : IEntityTypeConfiguration<UserIdentity>
 {
     public void Configure(EntityTypeBuilder<UserIdentity> builder)
@@ -20,7 +18,6 @@ internal sealed class UserIdentityConfiguration : IEntityTypeConfiguration<UserI
         builder.HasKey(i => i.Id).HasName("pk_user_identities");
         builder.Property(i => i.Id).HasColumnName("id").UseIdentityAlwaysColumn();
         builder.Property(i => i.UserId).HasColumnName("user_id").IsRequired();
-        // @Enumerated(EnumType.STRING): enum ADI saklanır
         builder.Property(i => i.Provider).HasColumnName("provider").HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(i => i.ProviderUserId).HasColumnName("provider_user_id").HasMaxLength(255);
         builder.Property(i => i.PasswordHash).HasColumnName("password_hash").HasMaxLength(255);

@@ -6,7 +6,6 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace FinSight.IntegrationTests.Support;
 
-// Gerçek DbContext + UnitOfWork + olay dağıtıcısı, tek test veritabanına bağlı küçük DI kabı
 public sealed class TestHarness : IAsyncDisposable
 {
     private readonly ServiceProvider _root;

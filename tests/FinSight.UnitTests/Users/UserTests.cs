@@ -2,7 +2,6 @@ using UserEntity = FinSight.Modules.User.Entities.User;
 
 namespace FinSight.UnitTests.Users;
 
-// Java UserTest
 public class UserTests
 {
     private static UserEntity NewUser() => UserEntity.Create("Ayse", "Yilmaz", "ayse@example.com");
@@ -20,7 +19,6 @@ public class UserTests
     {
         var act = () => UserEntity.Create(null!, "Yilmaz", "ayse@example.com");
 
-        // Java NullPointerException("isim boş olamaz"): .NET karşılığı ArgumentNullException; mesaj aynen taşınır
         var exception = act.Should().Throw<ArgumentNullException>().Which;
         exception.Message.Should().StartWith("isim boş olamaz");
         exception.ParamName.Should().Be("firstName");
@@ -52,7 +50,6 @@ public class UserTests
 
         user.RequestEmailChange("ayse.yeni@example.com");
 
-        // giriş adresi ve doğrulanmışlık DEĞİŞMEZ (yanlış adres hesabı kilitlemesin)
         user.PendingEmail.Should().Be("ayse.yeni@example.com");
         user.Email.Should().Be("ayse@example.com");
         user.EmailVerified.Should().BeTrue();
@@ -132,7 +129,6 @@ public class UserTests
 
         user.RequestDeletion(new DateTimeOffset(2026, 12, 5, 15, 0, 0, TimeSpan.FromHours(3)));
 
-        // timestamptz'e yalnız UTC ofsetli değer yazılabilir
         user.DeletedAt!.Value.Offset.Should().Be(TimeSpan.Zero);
         user.DeletedAt.Should().Be(DateTimeOffset.Parse("2026-12-05T12:00:00Z"));
     }
@@ -191,6 +187,6 @@ public class UserTests
 
         first.Equals(first).Should().BeTrue();
         first.Equals(second).Should().BeFalse();
-        first.GetHashCode().Should().Be(second.GetHashCode());   // hashCode sabit: hiç değişmez
+        first.GetHashCode().Should().Be(second.GetHashCode());
     }
 }

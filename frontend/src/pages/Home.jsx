@@ -3,8 +3,6 @@ import { Icon, Layout, LogoMark } from '../components.jsx'
 
 const MAIN_ACTION = 'Ücretsiz hesap aç'
 
-// ---------- Ürün arayüzü parçaları: hesap sayfasındaki gerçek bileşenlerin küçük, tıklanmaz kopyaları ----------
-
 function AppWindow() {
   return (
     <div className="appwin" data-ui aria-hidden="true">
@@ -77,8 +75,6 @@ function SoonFragment({ icon }) {
     </div>
   )
 }
-
-// ---------- İçerik ----------
 
 const FEATURES = [
   ['user', 'Hesap açar, girişi korur', 'E-posta doğrulamalı kayıt ve parolayla giriş.', 'Hazır', <FormFragment key="f" fields={[['E-posta', 'deniz@gmail.com'], ['Parola', '••••••••••••••••']]} action="Giriş yap" />],

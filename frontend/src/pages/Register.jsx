@@ -27,7 +27,7 @@ export default function Register() {
     setBusy(true)
     try {
       const body = { ...form, firstName: form.firstName.trim(), email: form.email.trim() }
-      body.lastName = form.lastName.trim() || null // backend boş metni reddeder, null kabul eder
+      body.lastName = form.lastName.trim() || null
       await api.register(body)
       nav('/login', { state: { registered: form.email.trim() } })
     } catch (err) {

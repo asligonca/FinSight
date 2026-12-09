@@ -9,7 +9,6 @@ namespace FinSight.IntegrationTests.Users;
 
 public static class UserTestSupport
 {
-    // Gerçek User modeli (V1+V4) + repository + servis; test modeli (Variants) KAPALI
     public static TestHarness CreateHarness(TestDatabase database, DateTimeOffset? now = null)
         => TestHarness.Create(database, modelNamespace: null, now: now, configure: services =>
         {

@@ -4,7 +4,6 @@ using Npgsql;
 
 namespace FinSight.UnitTests.Configuration;
 
-// Java application.properties'teki her finsight.* / spring.* anahtarının env adı ve varsayılanı
 public class FinSightSettingsTests
 {
     private static FinSightSettings Load(Dictionary<string, string>? env = null, IReadOnlyDictionary<string, string>? dotEnv = null)
@@ -112,7 +111,6 @@ public class FinSightSettingsTests
     [Fact]
     public void Load_definedButEmptyVariable_winsOverDefault()
     {
-        // ${MAIL_FROM:default}: değişken boş olarak tanımlıysa Spring boş değeri kullanır
         var env = TestSettings.Minimal();
         env["MAIL_FROM"] = "";
 
@@ -159,7 +157,6 @@ public class FinSightSettingsTests
     [Fact]
     public void Load_springDatasourceVariables_takePrecedenceOverDbVariables()
     {
-        // Spring ilişkili bağlama: SPRING_DATASOURCE_URL ortam değişkeni application.properties'teki ${DB_URL}'yi ezer
         var env = TestSettings.Minimal();
         env["DB_URL"] = "jdbc:postgresql://ignored:1/ignored";
         env["SPRING_DATASOURCE_URL"] = "jdbc:postgresql://spring:7000/springdb";
@@ -237,8 +234,6 @@ public class FinSightSettingsTests
         Load(env).RefreshCookie.Secure.Should().Be(expected);
     }
 
-    // Java'da bu iki değer Spring'in boolean dönüşümünden geçmez: ham dize mail.smtp.* özelliği olur ve JavaMail PropUtil
-    // (varsayılan false) YALNIZ "true"yu (büyük/küçük harf duyarsız, trim'siz) doğru sayar; başka her değer sessizce false'tur
     [Theory]
     [InlineData("true", true)]
     [InlineData("TRUE", true)]
@@ -279,7 +274,7 @@ public class FinSightSettingsTests
 
     [Theory]
     [InlineData("%%%not-base64%%%")]
-    [InlineData("YWJj")]   // 3 bayt: HS256 için zayıf
+    [InlineData("YWJj")]
     [InlineData("")]
     public void GetSecretBytes_badOrWeakSecret_throwsWithoutEchoingIt(string secret)
     {

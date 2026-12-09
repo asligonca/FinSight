@@ -3,11 +3,9 @@ services:
     image: axllent/mailpit:v1.27
     container_name: finsight-mailpit
     restart: unless-stopped
-    # Yalnizca yerel erisim: Mailpit kimlik dogrulamasiz, tum postalari (dogrulama linkleri dahil) gosterir; agdan erisilmemeli.
-    # api servisi mailpit:1025'e compose agi uzerinden ulasir, bu yayinlara ihtiyac duymaz.
     ports:
-      - "127.0.0.1:8025:8025"   # web arayuzu
-      - "127.0.0.1:1025:1025"   # SMTP
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
 
   postgres:
     image: postgres:16
@@ -24,7 +22,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-    # Yalnizca yerel erisim (psql/arac) icin; disariya acilmaz
     ports:
       - "127.0.0.1:5432:5432"
 
@@ -35,7 +32,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    # Yerelde yalnızca bu makineden erişilir. Dışarıya nginx (web) ya da sizin ters vekiliniz açar; API doğrudan yayımlanmaz.
     ports:
       - "127.0.0.1:8080:8080"
     environment:
@@ -52,8 +48,6 @@ services:
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
 
-  # Istege bagli: nginx ile statik frontend + /api vekili. `docker compose --profile web up`
-  # APP_BASE_URL'i http://localhost:3000 yapin ki mail linkleri bu adresten gelsin.
   web:
     profiles: ["web"]
     build: ./frontend

@@ -7,7 +7,6 @@ using static FinSight.UnitTests.Auth.Controllers.AuthWebHarness;
 
 namespace FinSight.UnitTests.Auth.Controllers;
 
-// Java EmailVerificationControllerTest: gerçek controller + gerçek Razor sayfaları, servis NSubstitute. Bearer YOK (uçlar herkese açık).
 public class EmailVerificationControllerTests
 {
     private readonly AuthWebHarness _h = new();
@@ -34,7 +33,6 @@ public class EmailVerificationControllerTests
         html.Should().Contain("name=\"token\"").And.Contain("value=\"abc-123\"").And.Contain("method=\"post\"");
         response.Headers.GetValues("Referrer-Policy").Should().Equal("no-referrer");
         response.Headers.GetValues("Cache-Control").Should().Equal("no-store");
-        // GET yan etkisiz: servise (dolayısıyla DB'ye) hiç gidilmez
         _h.EmailVerificationService.ReceivedCalls().Should().BeEmpty();
     }
 
@@ -89,8 +87,6 @@ public class EmailVerificationControllerTests
         await _h.EmailVerificationService.Received(1).VerifyAsync("", Arg.Any<CancellationToken>());
     }
 
-    // ---------- Java'da testi olmayan ayrıntılar (controller satır satır) ----------
-
     [Fact]
     public async Task GetPage_contentTypeAndHeaders_matchSpringView()
     {
@@ -143,7 +139,6 @@ public class EmailVerificationControllerTests
     [Fact]
     public async Task PostVerify_tokenInQueryString_isReadLikeAServletParameter()
     {
-        // Spring @RequestParam: sorgu dizgesi + form gövdesi tek parametre kümesi (sorgu önce)
         _h.EmailVerificationService.VerifyAsync("q-token", Arg.Any<CancellationToken>()).Returns(EmailVerificationResult.VERIFIED);
         await using var app = await _h.StartAsync();
 
@@ -189,7 +184,6 @@ public class EmailVerificationControllerTests
         _h.EmailVerificationService.ReceivedCalls().Should().BeEmpty();
     }
 
-    // Content-Type'ı olduğu gibi (charset eklemeden) gönderen istek: StringContent kurucusu charset eklerdi
     private static HttpRequestMessage RawFormType(string contentType, string body = "token=abc-123")
     {
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/verify-email") { Content = new StringContent(body) };
@@ -198,7 +192,6 @@ public class EmailVerificationControllerTests
         return request;
     }
 
-    // Java ölçümü: consumes koşulu ham başlığı yazar (charset EKLENMEZ), başlık yoksa 'null'; Accept = form türü
     [Theory]
     [InlineData("application/json", "Content-Type 'application/json' is not supported.")]
     [InlineData("application/xml", "Content-Type 'application/xml' is not supported.")]
@@ -259,7 +252,6 @@ public class EmailVerificationControllerTests
 
         var response = await app.Client.SendAsync(new HttpRequestMessage(HttpMethod.Head, "/api/auth/verify-email"));
 
-        // İzin listesi yalnız GET/POST: HEAD token'sız Java'da 401 (Spring requestMatchers(GET) HEAD'i eşlemez)
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
@@ -279,7 +271,6 @@ public class EmailVerificationControllerTests
     {
         await using var app = await _h.StartAsync();
 
-        // PUT izin listesinde yok: Java'da token'sız 401 (yöntem + yol aynen eşleşmeli)
         var response = await app.Client.PutAsync("/api/auth/verify-email", new StringContent(""));
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);

@@ -6,7 +6,6 @@ using FinSight.SharedKernel.Web;
 
 namespace FinSight.UnitTests.Auth;
 
-// DTO'ların doğrulama kuralları, mesajları, JSON biçimi ve log'a sızmayan ToString'leri (Java record'larıyla birebir)
 public class AuthDtoTests
 {
     private const string LongPassword = "cok-uzun-bir-sifre-123";
@@ -35,19 +34,17 @@ public class AuthDtoTests
     [Fact]
     public void RegisterRequest_blankEmail_hasNotBlankMessage_andBadFormatHasFormatMessage()
     {
-        Validate(new RegisterRequest("A", null, "  ", LongPassword))["email"].Should().Equal("Email is required", "Email format is invalid"); // Java: @Email boşluklu metni de geçersiz sayar
+        Validate(new RegisterRequest("A", null, "  ", LongPassword))["email"].Should().Equal("Email is required", "Email format is invalid");
         Validate(new RegisterRequest("A", null, "bozuk", LongPassword))["email"].Should().Equal("Email format is invalid");
     }
 
     [Fact]
     public void RegisterRequest_passwordOver72Utf8Bytes_isRejectedEvenIfUnder72Chars()
     {
-        // Java hatası #1: 40 karakter ama 80 bayt
         var errors = Validate(new RegisterRequest("A", null, "a@example.com", new string('ş', 40)));
 
-        errors["password"].Should().Equal("Password must be at most 72 bytes");   // karakter sayısı geçerli: yanıltıcı "15 ile 72 karakter" DEĞİL
+        errors["password"].Should().Equal("Password must be at most 72 bytes");
 
-        // karakter uzunluğu da geçersizse eski mesaj aynen, bayt mesajı eklenmez
         Validate(new RegisterRequest("A", null, "a@example.com", new string('ş', 80)))["password"].Should().Equal("Password must be between 15 and 72 characters");
     }
 
@@ -107,7 +104,7 @@ public class AuthDtoTests
     {
         Validate(new ConfirmPasswordRequest("p", null)).Should().BeEmpty();
         Validate(new ConfirmPasswordRequest(null, "g")).Should().BeEmpty();
-        Validate(new ConfirmPasswordRequest(" ", null)).Should().BeEmpty(); // NBSP Java isBlank'ta boşluk DEĞİL
+        Validate(new ConfirmPasswordRequest(" ", null)).Should().BeEmpty();
         Validate(new ConfirmPasswordRequest("  ", "")).Keys.Should().Equal("reauthenticationProvided");
         new ConfirmPasswordRequest("a", "b").ToString().Should().Be("ConfirmPasswordRequest[currentPassword=***, googleIdToken=***]");
     }

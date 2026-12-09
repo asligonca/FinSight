@@ -7,11 +7,6 @@ using Microsoft.AspNetCore.Http.Features;
 
 namespace FinSight.SharedKernel.Web;
 
-// Spring Security StrictHttpFirewall + Tomcat'in yol reddi (çalışan Java uygulamasından ölçüldü). En dışta çalışır, güvenlik başlığı eklenmez:
-//  - Tomcat: kodlanmış eğik çizgi (%2f), ters eğik çizgi (\ ve %5c) -> Tomcat'in HTML "HTTP Status 400 – Bad Request" sayfası
-//  - Spring: ';' / %3b, %2e, %25, "//", "/./", "/../", sondaki "/." "/.." -> RequestRejectedException -> Boot /error JSON'u
-//    {"timestamp","status":400,"error":"Bad Request","path":<ham yol>} (Content-Type application/json)
-// ASP.NET'in yönlendirmesi bu yolları sessizce normalleştirip 200/401 verirdi; Java'da hepsi 400.
 public static class PathFirewall
 {
     private const string TomcatBadRequestPage =

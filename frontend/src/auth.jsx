@@ -10,13 +10,11 @@ function loadSession() {
   try {
     const s = JSON.parse(sessionStorage.getItem(KEY))
     if (s && s.token && s.expiresAt > Date.now()) return s
-  } catch { /* geçersiz kayıt: yok say */ }
+  } catch {}
   sessionStorage.removeItem(KEY)
   return null
 }
 
-// Backend kısa ömürlü access token (5 dk) ve httpOnly cookie'de yenileme token'ı verir. Süre dolmadan sessizce yenilenir;
-// yenileme olmazsa oturum biter. Çıkış sunucudaki oturumu da kapatır. sessionStorage oturumu sekme başına tutar. Profil (üst menüdeki ad için) burada tek yerde çekilir.
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(loadSession)
   const [notice, setNotice] = useState('')
@@ -26,7 +24,6 @@ export function AuthProvider({ children }) {
   const token = session?.token ?? null
 
   const logout = useCallback((message = '') => {
-    // Sunucudaki oturum ailesini ve cookie'yi kapat (yanıt beklenmez; ağ hatasında istemci yine de çıkar)
     api.logout().catch(() => {})
     sessionStorage.removeItem(KEY)
     setSession(null)
@@ -42,7 +39,6 @@ export function AuthProvider({ children }) {
     setSession(next)
   }, [])
 
-  // Süre dolmadan 15 sn önce yenile; başarısızsa (cookie yok/geçersiz) oturumu bitir
   useEffect(() => {
     clearTimeout(timer.current)
     if (!session) return
@@ -51,7 +47,6 @@ export function AuthProvider({ children }) {
       try {
         start(await api.refresh())
       } catch (err) {
-        // Ağ hatasında (status 0) token bitene kadar bekle; asıl geçersizlik 401'dir
         if (err instanceof ApiError && err.status === 0 && session.expiresAt > Date.now()) return
         logout(SESSION_EXPIRED)
       }

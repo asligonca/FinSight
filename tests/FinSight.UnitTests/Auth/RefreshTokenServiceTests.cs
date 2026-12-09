@@ -13,7 +13,6 @@ using NSubstitute;
 
 namespace FinSight.UnitTests.Auth;
 
-// Java RefreshTokenServiceTest
 public class RefreshTokenServiceTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-12-07T12:00:00Z");
@@ -32,7 +31,6 @@ public class RefreshTokenServiceTests
         _service = new RefreshTokenService(_repository, _generator, _userService, new PassThroughUnitOfWork(),
             new FakeTimeProvider(Now), new RefreshTokenOptions { Ttl = Ttl, AbsoluteTtl = AbsoluteTtl },
             NullLogger<RefreshTokenService>.Instance);
-        // Atomik UPDATE varsayılan olarak başarılı (1 satır)
         _repository.MarkUsedIfUnusedAsync(Arg.Any<long>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns(1);
     }
 
@@ -64,8 +62,6 @@ public class RefreshTokenServiceTests
         return (RefreshToken)call.GetArguments()[0]!;
     }
 
-    // ---------- StartSession ----------
-
     [Fact]
     public async Task StartSession_savesHashedTokenWithSlidingAndAbsoluteExpiry()
     {
@@ -73,7 +69,6 @@ public class RefreshTokenServiceTests
 
         var issued = await _service.StartSessionAsync(UserId);
 
-        // ham token döner, DB'ye sadece hash gider
         issued.RawToken.Should().Be("new-raw");
         issued.ExpiresAt.Should().Be(Now + Ttl);
         var saved = SavedToken();
@@ -81,8 +76,6 @@ public class RefreshTokenServiceTests
         saved.UserId.Should().Be(UserId);
         saved.FamilyExpiresAt.Should().Be(Now + AbsoluteTtl);
     }
-
-    // ---------- Rotate ----------
 
     [Fact]
     public async Task Rotate_activeToken_marksOldUsedAndIssuesNewOneInSameFamily()
@@ -100,15 +93,13 @@ public class RefreshTokenServiceTests
         result.RefreshToken.RawToken.Should().Be("new-raw");
         var saved = SavedToken();
         saved.FamilyId.Should().Be(Family);
-        saved.FamilyExpiresAt.Should().Be(old.FamilyExpiresAt); // mutlak süre UZAMAZ
-        // Java hatası #3: kullanıldı işareti atomik UPDATE ile yazılır
+        saved.FamilyExpiresAt.Should().Be(old.FamilyExpiresAt);
         await _repository.Received(1).MarkUsedIfUnusedAsync(old.Id, Now, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Rotate_nearAbsoluteLimit_newTokenExpiryIsCappedAtFamilyLimit()
     {
-        // ailenin mutlak süresine 3 gün kaldı, kayan süre 14 gün olurdu
         var familyLimit = Now.AddDays(3);
         StoredToken(Now.AddDays(2), familyLimit);
         GivenGeneratedToken();
@@ -142,13 +133,12 @@ public class RefreshTokenServiceTests
     [Fact]
     public async Task Rotate_alreadyUsedToken_revokesWholeFamilyAndReturnsNull()
     {
-        // reuse = çalıntı şüphesi
         var old = ActiveToken();
         old.MarkUsed(Now.AddSeconds(-30));
 
         var result = await _service.RotateAsync("old-raw");
 
-        result.Should().Be(RotationResult.Invalid);   // yarış kaybı DEĞİL: gerçek yeniden kullanım, istemci cookie'si temizlenmeli
+        result.Should().Be(RotationResult.Invalid);
         await _repository.Received(1).RevokeFamilyAsync(Family, Now, Arg.Any<CancellationToken>());
         _repository.DidNotReceiveWithAnyArgs().Add(default!);
     }
@@ -201,8 +191,6 @@ public class RefreshTokenServiceTests
         await _repository.Received(1).RevokeFamilyAsync(Family, Now, Arg.Any<CancellationToken>());
     }
 
-    // ---------- C# ek: Java hatası #3 (refresh yarışı) ----------
-
     [Fact]
     public async Task Rotate_lostTheAtomicUpdateRace_returnsLostRaceWithoutRevokingFamilyOrIssuing()
     {
@@ -213,12 +201,9 @@ public class RefreshTokenServiceTests
 
         (await _service.RotateAsync("old-raw")).Should().Be(RotationResult.LostRace);
 
-        // çift istek çalıntı sayılmaz: aile iptal edilmez, yeni token çıkmaz
         await _repository.DidNotReceiveWithAnyArgs().RevokeFamilyAsync(default, default, default);
         _repository.DidNotReceiveWithAnyArgs().Add(default!);
     }
-
-    // ---------- Revoke ----------
 
     [Fact]
     public async Task RevokeSession_knownToken_revokesItsFamily()

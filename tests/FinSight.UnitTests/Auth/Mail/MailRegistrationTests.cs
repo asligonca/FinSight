@@ -56,7 +56,6 @@ public class MailRegistrationTests
             env["APP_BASE_URL"] = "https://finsight.example";
             env["EMAIL_VERIFICATION_TOKEN_TTL"] = "48h";
         });
-        // Gerçek SMTP yok: göndericiyi mock'la değiştirip yalnız üretilen mesajı yakalamak yerine, ayarların okunduğunu sağlayıcıdan doğrula
         provider.GetRequiredService<AppOptions>().BaseUrl.Should().Be("https://finsight.example");
         provider.GetRequiredService<EmailVerificationOptions>().TokenTtl.Should().Be(TimeSpan.FromHours(48));
         provider.GetRequiredService<IVerificationEmailSender>().Should().NotBeNull();

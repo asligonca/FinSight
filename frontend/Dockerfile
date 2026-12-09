@@ -1,4 +1,3 @@
-# Derleme: Vite çıktısı (dist). Çalışma: root olmayan nginx, statik dosya + /api ters vekili.
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./

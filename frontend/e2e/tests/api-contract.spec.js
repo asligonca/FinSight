@@ -1,4 +1,3 @@
-// HTTP sözleşmesi, gerçek sunucuya karşı: Java sürümüyle aynı gövde, başlık ve cookie davranışı.
 import { expect, test } from '@playwright/test'
 import { apiUrl } from '../support/env.mjs'
 import { clearMail, verificationLink, waitForMail } from '../support/mail.mjs'
@@ -63,16 +62,13 @@ test('register returns 201; a duplicate gets the identical 201 body and no secon
 
   const res = await request.post('/api/auth/register', { data: { firstName: 'Mallory', email: email.toUpperCase(), password: 'another-long-password-123' } })
   expect(res.status()).toBe(201)
-  // Gövde yeni kayıtla aynı şekilde; e-posta normalize edilmiş yansıtılır, id (ve başka hiçbir kullanıcı verisi) yok
   expect(await res.json()).toEqual(created)
 
-  // Sessizlik kanıtı: sonradan gönderilen bir kanarya kaydın maili gelince, yinelenen için ikinci mailin gelmediği görülür
   const canary = uniqueEmail('canary')
   await registerViaApi(request, { firstName: 'Ada', lastName: null, email: canary, password: PASSWORD })
   await waitForMail(canary)
   expect(await waitForMail(email)).toHaveLength(1)
 
-  // Mevcut hesap değişmedi: eski parola hâlâ geçerli, yinelenen isteğin parolası geçersiz
   await login(request, email)
   const bad = await request.post('/api/auth/login', { data: { email, password: 'another-long-password-123' } })
   expect(bad.status()).toBe(401)
@@ -84,7 +80,6 @@ test('login sets the refresh cookie with the expected attributes', async ({ requ
   const { body, cookie } = await login(request, email)
   expect(body).toMatchObject({ tokenType: 'Bearer', expiresIn: 300 })
   expect(cookie).toMatch(/^refresh_token=[A-Za-z0-9_-]{43}; Path=\/api\/auth; Max-Age=(\d+); Expires=[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT; HttpOnly; SameSite=Strict$/)
-  // Java gibi: Max-Age = token'ın kalan süresi (14 gün, saniye kesirleri yüzünden 1 eksik olabilir)
   const maxAge = Number(cookie.match(/Max-Age=(\d+)/)[1])
   expect(maxAge).toBeGreaterThanOrEqual(14 * 24 * 3600 - 5)
   expect(maxAge).toBeLessThanOrEqual(14 * 24 * 3600)
@@ -106,7 +101,6 @@ test('refresh needs X-Requested-With, rotates, and reuse revokes the family', as
   const second = refreshCookieFrom(rotated)
   expect(second.split(';')[0]).not.toBe(firstValue)
 
-  // Eski cookie'yi elle tekrar göndermek = çalıntı token: aile topluca iptal edilir.
   const thief = await playwright.request.newContext({ baseURL: apiUrl, extraHTTPHeaders: { Cookie: firstValue, ...CSRF } })
   const reuse = await thief.post('/api/auth/refresh')
   expect(reuse.status()).toBe(401)

@@ -2,15 +2,12 @@ using FinSight.Modules.Auth.Entities;
 
 namespace FinSight.UnitTests.Auth;
 
-// Java EmailVerificationTokenTest
 public class EmailVerificationTokenTests
 {
     private const string Email = "asligonca@gmail.com";
     private static readonly DateTimeOffset ExpiresAt = DateTimeOffset.Parse("2026-12-05T12:00:00Z");
 
     private static EmailVerificationToken NewToken() => EmailVerificationToken.Issue(1L, Email, "token-hash", ExpiresAt);
-
-    // ---------- IsExpired() : sınır değerleri ----------
 
     [Fact]
     public void IsExpired_oneSecondBeforeExpiry_returnsFalse()
@@ -29,8 +26,6 @@ public class EmailVerificationTokenTests
     {
         NewToken().IsExpired(ExpiresAt.AddSeconds(1)).Should().BeTrue();
     }
-
-    // ---------- MarkUsed() ----------
 
     [Fact]
     public void MarkUsed_firstTime_setsUsedAt()
@@ -55,8 +50,6 @@ public class EmailVerificationTokenTests
         act.Should().Throw<InvalidOperationException>().WithMessage("Token zaten kullanılmış");
     }
 
-    // ---------- IsUsable() ----------
-
     [Fact]
     public void IsUsable_notUsedAndNotExpired_returnsTrue()
     {
@@ -72,8 +65,6 @@ public class EmailVerificationTokenTests
         token.IsUsable(ExpiresAt.AddSeconds(-30)).Should().BeFalse();
     }
 
-    // ---------- IsIssuedFor() ----------
-
     [Fact]
     public void IsIssuedFor_sameEmail_returnsTrue()
     {
@@ -85,8 +76,6 @@ public class EmailVerificationTokenTests
     {
         NewToken().IsIssuedFor("aysefff@gmail.com").Should().BeFalse();
     }
-
-    // ---------- C# ek: fabrika zorunlu alanları ve eşitlik (Java: Objects.requireNonNull / equals) ----------
 
     [Fact]
     public void Issue_withNullEmailOrHash_throwsArgumentNullExceptionWithMessage()

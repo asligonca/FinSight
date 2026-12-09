@@ -33,8 +33,6 @@ public class VerificationEmailSenderTests : IAsyncLifetime
         await _mail.VerificationSender().SendAsync(To, RawToken, VerificationPurpose.REGISTRATION);
 
         var sent = _mail.SingleSent();
-        // Görünen ad + adres: gelen kutusunda "FinSight" yazar
-        // MimeKit görünen adı her zaman tırnaklar ("FinSight" <...>); alıcıda gösterilen ad aynıdır
         var from = sent.From.Mailboxes.Single();
         from.Name.Should().Be("FinSight");
         from.Address.Should().Be("no-reply@finsight.local");
@@ -46,7 +44,6 @@ public class VerificationEmailSenderTests : IAsyncLifetime
     [Fact]
     public async Task Send_invalidFromAddress_throwsInvalidOperationExceptionAndDoesNotSend()
     {
-        // Geçersiz gönderen adresi (Java AddressException) mesaj kurulurken patlar
         var sender = _mail.VerificationSender(from: "bozuk adres");
 
         var act = () => sender.SendAsync(To, RawToken, VerificationPurpose.REGISTRATION);

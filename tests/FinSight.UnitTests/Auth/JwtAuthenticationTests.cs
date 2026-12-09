@@ -15,10 +15,8 @@ using static FinSight.UnitTests.Support.JwtTestSupport;
 
 namespace FinSight.UnitTests.Auth;
 
-// JWT middleware (Spring SecurityConfig: oauth2ResourceServer + authorizeHttpRequests + SecurityErrorHandler) gerçek TestServer hattında
 public class JwtAuthenticationTests
 {
-    // Java GlobalExceptionHandler.handleAuthentication gövdesi (çalışan uygulamadan: type/instance YOK). path parametresi çağıranları sadeleştirmez, kullanılmaz
     private static string Unauthorized(string _) =>
         "{\"detail\":\"Authentication required: token is missing, invalid or expired\",\"status\":401,\"title\":\"Unauthorized\"}";
 
@@ -26,7 +24,6 @@ public class JwtAuthenticationTests
         services => services.AddAuthorizationBuilder().AddPolicy("Never", p => p.RequireAssertion(_ => false)),
         app =>
         {
-            // Java izin listesindeki her uç (yöntem + yol) için küçük bir uç; controller'lar sonraki adımda gelecek
             foreach (var (method, path) in PublicEndpoints.Entries)
             {
                 app.MapMethods(path, [method], () => "public-ok");
@@ -50,8 +47,6 @@ public class JwtAuthenticationTests
         response.Content.Headers.ContentType!.ToString().Should().Be("application/problem+json");
         (await response.Content.ReadAsStringAsync()).Should().Be(Unauthorized(path));
     }
-
-    // ---------- 401: token yok / sahte / süresi dolmuş / yanlış algoritma -> hepsi AYNI cevap ----------
 
     [Fact]
     public async Task Me_withoutToken_returns401ProblemDetail()
@@ -106,7 +101,6 @@ public class JwtAuthenticationTests
         reference.Should().Be(Unauthorized("/api/users/me"));
     }
 
-    // Kontrol: elle imzalanan HS256 token (SignedWith) kabul edilir; yani HS384/HS512'nin reddi imza hesabından değil, algoritmadandır
     [Fact]
     public async Task ManuallySignedHs256Token_isAccepted_provingTheHs384AndHs512RejectionsAreAboutTheAlgorithm()
     {
@@ -123,9 +117,8 @@ public class JwtAuthenticationTests
     {
         var clock = TestClock.Create(Now);
         await using var app = await StartAsync(clock);
-        var token = app.AccessToken(2);   // 5 dk geçerli
+        var token = app.AccessToken(2);
 
-        // 5 dk + 60 sn tolerans geçince
         clock.Advance(TimeSpan.FromMinutes(5) + TimeSpan.FromSeconds(61));
         var response = await app.Client.SendAsync(Request(HttpMethod.Get, "/api/users/me", token));
 
@@ -159,8 +152,6 @@ public class JwtAuthenticationTests
         await AssertUnauthorizedAsync(response, "/api/users/me");
     }
 
-    // ---------- geçerli token ----------
-
     [Fact]
     public async Task ValidToken_authenticates_andCurrentUserIsTheSubClaim()
     {
@@ -180,7 +171,6 @@ public class JwtAuthenticationTests
         var verified = await app.Client.SendAsync(Request(HttpMethod.Get, "/api/claims", app.AccessToken(2, emailVerified: true)));
         var unverified = await app.Client.SendAsync(Request(HttpMethod.Get, "/api/claims", app.AccessToken(2, emailVerified: false)));
 
-        // MapInboundClaims=false: "sub" ClaimTypes.NameIdentifier'a çevrilmez
         (await verified.Content.ReadAsStringAsync()).Should().Be("email_verified,exp,iat,iss,sub|verified=True");
         (await unverified.Content.ReadAsStringAsync()).Should().Be("email_verified,exp,iat,iss,sub|verified=False");
     }
@@ -196,8 +186,6 @@ public class JwtAuthenticationTests
 
         (await response.Content.ReadAsStringAsync()).Should().Be("user:5");
     }
-
-    // ---------- izin listesi (Java SecurityConfig, birebir) ----------
 
     [Fact]
     public void PublicEndpoints_areExactlyTheJavaPermitAllList()
@@ -215,7 +203,7 @@ public class JwtAuthenticationTests
             ("GET", "/api/auth/verify-email"),
             ("POST", "/api/auth/verify-email"),
         });
-        PublicEndpoints.IsPublic("DELETE", "/error").Should().BeTrue();   // requestMatchers("/error"): her yöntem
+        PublicEndpoints.IsPublic("DELETE", "/error").Should().BeTrue();
     }
 
     [Theory]
@@ -246,7 +234,6 @@ public class JwtAuthenticationTests
     {
         await using var app = await StartAsync();
 
-        // Spring BearerTokenAuthenticationFilter: token VARSA ve geçersizse permitAll uçta da 401
         var response = await app.Client.SendAsync(Request(new HttpMethod(method), path, "not-a-real-token"));
 
         await AssertUnauthorizedAsync(response, path);
@@ -290,13 +277,13 @@ public class JwtAuthenticationTests
     }
 
     [Theory]
-    [InlineData("Bearer")]          // token'sız
+    [InlineData("Bearer")]
     [InlineData("Bearer ")]
     [InlineData("Bearer  two-spaces")]
     [InlineData("Bearer a b")]
     [InlineData("Bearer a$b")]
-    [InlineData("Bearer a=b")]       // '=' yalnız sonda olabilir
-    [InlineData("Bearerx token")]    // "bearer" ile başlıyor ama biçim bozuk
+    [InlineData("Bearer a=b")]
+    [InlineData("Bearerx token")]
     public async Task MalformedBearerHeader_returns401_evenOnPublicEndpoints(string header)
     {
         await using var app = await StartAsync();
@@ -308,14 +295,13 @@ public class JwtAuthenticationTests
         await AssertUnauthorizedAsync(response, "/api/health");
     }
 
-    // Spring requestMatchers yöntem + yolu KATI eşler: izinli olmayan her kombinasyon kilitli
     [Theory]
-    [InlineData("GET", "/api/auth/login")]       // yöntem yanlış
+    [InlineData("GET", "/api/auth/login")]
     [InlineData("POST", "/api/health")]
-    [InlineData("HEAD", "/api/health")]          // Java'da HEAD de eşleşmez (yalnız GET)
+    [InlineData("HEAD", "/api/health")]
     [InlineData("PUT", "/api/auth/register")]
-    [InlineData("POST", "/api/auth/login/")]     // sonda eğik çizgi (Spring 6: eşleşmez)
-    [InlineData("POST", "/API/AUTH/LOGIN")]      // büyük/küçük harf duyarlı
+    [InlineData("POST", "/api/auth/login/")]
+    [InlineData("POST", "/API/AUTH/LOGIN")]
     [InlineData("POST", "/api/auth/logout-all")]
     [InlineData("GET", "/api/auth/providers")]
     public async Task NotExactlyAllowListed_withoutToken_returns401(string method, string path)
@@ -326,14 +312,11 @@ public class JwtAuthenticationTests
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         response.Headers.WwwAuthenticate.ToString().Should().Be("Bearer");
-        // HEAD yanıtının gövdesi yoktur; diğerlerinde aynı ProblemDetail
         if (method != "HEAD")
         {
             (await response.Content.ReadAsStringAsync()).Should().Be(Unauthorized(path));
         }
     }
-
-    // ---------- bilinmeyen yollar: kimlik doğrulama 404 üretiminden ÖNCE ----------
 
     [Fact]
     public async Task UnknownPath_withoutToken_returns401_not404()
@@ -387,8 +370,6 @@ public class JwtAuthenticationTests
 
         response.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
     }
-
-    // ---------- 403 ----------
 
     [Fact]
     public async Task AuthenticatedButNotAllowed_returns403ProblemDetail()

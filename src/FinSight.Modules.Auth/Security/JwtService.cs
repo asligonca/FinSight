@@ -16,7 +16,6 @@ public sealed class JwtService : IJwtService
     private readonly TimeProvider _clock;
     private readonly TimeSpan _accessTokenTtl;
 
-    // Anahtar JwtOptions'tan (JWT_SECRET Base64, en az 32 bayt: zayıf sır açılışı durdurur). Doğrulama tarafı (Api) aynı baytları kullanır.
     public JwtService(JwtOptions options, TimeProvider clock)
     {
         _credentials = new SigningCredentials(new SymmetricSecurityKey(options.GetSecretBytes()), SecurityAlgorithms.HmacSha256);
@@ -28,8 +27,6 @@ public sealed class JwtService : IJwtService
     {
         var now = _clock.GetUtcNow();
 
-        // Yük elle yazılır: claim SIRASI sabit (iss, sub, iat, exp, email_verified) ve sub Java gibi METİN ("2"), sayı değil.
-        // iat/exp NumericDate (saniye). Anahtar adlarının hiçbiri kullanıcı girdisi değil, kaçış sorunu yok.
         using var stream = new MemoryStream();
         using (var writer = new Utf8JsonWriter(stream))
         {
@@ -45,6 +42,5 @@ public sealed class JwtService : IJwtService
         return _handler.CreateToken(Encoding.UTF8.GetString(stream.ToArray()), _credentials);
     }
 
-    // Java Duration.toSeconds(): aşağı yuvarlar
     public long AccessTokenTtlSeconds => (long)Math.Floor(_accessTokenTtl.TotalSeconds);
 }

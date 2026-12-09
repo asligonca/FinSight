@@ -7,10 +7,6 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace FinSight.Modules.Auth.Security;
 
-// Frontend Google'dan bir ID token alır (Google Identity Services) ve bize gönderir; burada doğrulanır:
-// imza (Google'ın yayınladığı açık anahtarlarla, YALNIZ RS256), süre, issuer ve audience (BİZİM client id'miz).
-// Audience kontrolü şart: başka bir uygulama için üretilmiş geçerli bir Google token'ı kabul edilmemeli.
-// Kendi HS256 token'larımızı doğrulayan JwtBearer ile karışmasın diye ayrı sınıf, ayrı anahtar kaynağı.
 public sealed class GoogleIdTokenVerifier : IGoogleIdTokenVerifier
 {
     internal static readonly IReadOnlyCollection<string> Issuers = ["https://accounts.google.com", "accounts.google.com"];
@@ -24,7 +20,6 @@ public sealed class GoogleIdTokenVerifier : IGoogleIdTokenVerifier
     private readonly ILogger _logger;
     private readonly JsonWebTokenHandler _handler = new() { MapInboundClaims = false };
 
-    // keys == null ya da clientId boş: özellik kapalı (Java: decoder == null). Anahtar kaynağı dışarıdan verilir (test: bellek RSA)
     public GoogleIdTokenVerifier(string? clientId, IGoogleSigningKeySource? keys, TimeProvider clock, ILogger<GoogleIdTokenVerifier>? logger = null)
     {
         _clientId = clientId ?? string.Empty;
@@ -65,7 +60,6 @@ public sealed class GoogleIdTokenVerifier : IGoogleIdTokenVerifier
         }
         catch (Exception e)
         {
-            // Sebep (süre mi, imza mı, audience mı, anahtar kaynağı mı) dışarı sızmaz; yalnızca tür adı debug'a yazılır, token asla
             _logger.LogDebug("Google ID token could not be verified: {Reason}", e.GetType().Name);
             throw new GoogleTokenInvalidException();
         }
@@ -84,13 +78,11 @@ public sealed class GoogleIdTokenVerifier : IGoogleIdTokenVerifier
         IssuerSigningKeys = keys,
         ValidateIssuerSigningKey = true,
         RequireSignedTokens = true,
-        // Algoritma token'ın başlığından DEĞİL burada belirlenir (alg=none / HS256 karışıklığı saldırısına karşı)
         ValidAlgorithms = [SecurityAlgorithms.RsaSha256],
         ValidateLifetime = true,
         RequireExpirationTime = true,
         ClockSkew = ClockSkew,
         LifetimeValidator = JwtLifetimeValidator.Create(_clock, ClockSkew),
-        // Java: issuer kümesi ve "aud listesi client id'yi içerir" kuralı birebir (kitaplığın URL/eğik çizgi toleransları devre dışı)
         ValidateIssuer = true,
         IssuerValidator = (issuer, _, _) => issuer is not null && Issuers.Contains(issuer)
             ? issuer
@@ -99,12 +91,10 @@ public sealed class GoogleIdTokenVerifier : IGoogleIdTokenVerifier
         AudienceValidator = (audiences, _, _) => audiences is not null && audiences.Contains(_clientId, StringComparer.Ordinal),
     };
 
-    // Google bazen boolean, bazen "true" metni gönderir
     private static bool IsTrue(JsonWebToken jwt, string name)
         => jwt.TryGetPayloadValue<object>(name, out var claim)
            && (claim is bool b ? b : string.Equals(claim?.ToString(), "true", StringComparison.OrdinalIgnoreCase));
 
-    // Spring getClaimAsString: metin olduğu gibi, sayı/bool metne çevrilir; yoksa/null/nesne/dizi ise null
     private static string? ClaimAsString(JsonWebToken jwt, string name)
     {
         if (!jwt.TryGetPayloadValue<object>(name, out var claim))
@@ -120,7 +110,6 @@ public sealed class GoogleIdTokenVerifier : IGoogleIdTokenVerifier
         };
     }
 
-    // users.first_name zorunlu: given_name yoksa name, o da yoksa email'in @ öncesi
     private static string FirstNameOf(JsonWebToken jwt, string email)
         => Truncate(FirstNonBlank(
             ClaimAsString(jwt, "given_name"),
@@ -152,8 +141,6 @@ public sealed class GoogleIdTokenVerifier : IGoogleIdTokenVerifier
         {
             return trimmed;
         }
-        // Java substring(0, 100) vekil çiftin ortasından kesebilir ve geçersiz UTF-16 üretir (PostgreSQL yazarken hata verir).
-        // C# düzeltmesi: kesim noktası çiftin ortasına düşerse yüksek vekili de bırak
         var length = char.IsHighSurrogate(trimmed[NameMax - 1]) ? NameMax - 1 : NameMax;
         return trimmed[..length];
     }

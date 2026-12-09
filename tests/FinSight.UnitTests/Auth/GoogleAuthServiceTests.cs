@@ -16,7 +16,6 @@ using NSubstitute.ExceptionExtensions;
 
 namespace FinSight.UnitTests.Auth;
 
-// Java GoogleAuthServiceTest
 public class GoogleAuthServiceTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-12-07T12:00:00Z");
@@ -71,7 +70,6 @@ public class GoogleAuthServiceTests
 
         var session = await _service.LoginAsync(Request);
 
-        // silinme kontrolü oturumdan ÖNCE
         session.Should().Be(Session);
         linked.LastLoginAt.Should().Be(Now);
         Received.InOrder(() =>
@@ -105,7 +103,6 @@ public class GoogleAuthServiceTests
 
         var session = await _service.LoginAsync(Request);
 
-        // email Google'ın güvencesiyle doğrulanmış başlar, şifre kimliği YOK
         session.Should().Be(Session);
         await _userService.Received(1).MarkEmailVerifiedAsync(UserId, Arg.Any<CancellationToken>());
         var identity = SavedIdentity();
@@ -131,13 +128,12 @@ public class GoogleAuthServiceTests
         await _identities.DidNotReceiveWithAnyArgs().DeleteByUserIdAndProviderAsync(default, default, default);
         await _refreshTokens.DidNotReceiveWithAnyArgs().RevokeAllForUserAsync(default, default);
         await _userService.DidNotReceiveWithAnyArgs().CreateUserAsync(default!, default, default!, default);
-        await _userService.DidNotReceiveWithAnyArgs().UpdateProfileAsync(default, default!, default);   // doğrulanmış hesabın profiline dokunulmaz
+        await _userService.DidNotReceiveWithAnyArgs().UpdateProfileAsync(default, default!, default);
     }
 
     [Fact]
     public async Task Login_localAccountWithUnverifiedEmail_dropsItsPasswordRevokesSessionsAndClaimsAccount()
     {
-        // kayıt doğrulanmamış = şifreyi saldırgan koymuş olabilir (pre-hijacking)
         GivenProfile(Profile);
         GivenNotLinkedYet();
         GivenEmailOwnedBy(UserId);
@@ -151,7 +147,6 @@ public class GoogleAuthServiceTests
         await _refreshTokens.Received(1).RevokeAllForUserAsync(UserId, Arg.Any<CancellationToken>());
         await _userService.Received(1).MarkEmailVerifiedAsync(UserId, Arg.Any<CancellationToken>());
         SavedIdentity().Provider.Should().Be(AuthProvider.GOOGLE);
-        // Kayıt eden kişinin girdiği profil verisi sıfırlanır: ad Google'dan, telefon ve doğum tarihi boş
         await _userService.Received(1).UpdateProfileAsync(UserId, new ProfileUpdate(
             new ProfileUpdate.Change<string?>("Ayşe"), new ProfileUpdate.Change<string?>("Yılmaz"),
             new ProfileUpdate.Change<string?>(null), new ProfileUpdate.Change<DateOnly?>(null)), Arg.Any<CancellationToken>());
@@ -160,8 +155,6 @@ public class GoogleAuthServiceTests
     [Fact]
     public async Task Login_unverifiedTakeoverOfAccountPendingDeletion_restoresTheUser()
     {
-        // Opus bulgusu 7 (pre-hijack kilitleme): saldırgan kurbanın e-postasıyla kayıt olup hesap silme isteği verdiyse, gerçek sahip
-        // Google ile girince hesap devralınır VE silinme isteği kalkar; yoksa kurban 403 ile dışarıda kalırdı
         GivenProfile(Profile);
         GivenNotLinkedYet();
         GivenEmailOwnedBy(UserId);
@@ -201,7 +194,6 @@ public class GoogleAuthServiceTests
     [Fact]
     public async Task Login_verifiedAccountPendingDeletion_isNotRestored_andStill403s()
     {
-        // Doğrulanmış (gerçek) hesabın sahibi silme istemiştir: Google girişi onu GERİ ALMAZ, 403 ACCOUNT_PENDING_DELETION (Java paritesi)
         GivenProfile(Profile);
         GivenNotLinkedYet();
         GivenEmailOwnedBy(UserId);
@@ -218,15 +210,12 @@ public class GoogleAuthServiceTests
         await _authService.DidNotReceiveWithAnyArgs().IssueSessionAsync(default, default);
     }
 
-    // ---- Opus bulgusu 6: eşzamanlı ilk giriş ----
-
     private static DbUpdateException UniqueViolation(string constraint)
         => new("save failed", new PostgresException("duplicate", "ERROR", "ERROR", "23505", constraintName: constraint));
 
     private void GivenFirstLoginRacesAndThenFindsTheLinkedIdentity()
     {
         var linked = UserIdentity.External(UserId, AuthProvider.GOOGLE, "google-sub-1");
-        // 1. deneme: bağlı kimlik yok; 2. deneme (yeniden deneme): yarışı kazanan kimliği görür
         _identities.FindByProviderAndProviderUserIdAsync(AuthProvider.GOOGLE, "google-sub-1", Arg.Any<CancellationToken>())
             .Returns((UserIdentity?)null, linked);
         _authService.IssueSessionAsync(UserId, Arg.Any<CancellationToken>()).Returns(Session);
@@ -244,7 +233,6 @@ public class GoogleAuthServiceTests
         var session = await _service.LoginAsync(Request);
 
         session.Should().Be(Session);
-        // token YENİDEN doğrulanmaz: aynı profille tek yeniden deneme
         await _verifier.Received(1).VerifyAsync("google-id-token", Arg.Any<CancellationToken>());
         await _userService.ReceivedWithAnyArgs(1).CreateUserAsync(default!, default, default!, default);
     }
@@ -299,7 +287,6 @@ public class GoogleAuthServiceTests
     [Fact]
     public async Task Login_accountAlreadyHasADifferentGoogleIdentity_isRejectedWithoutChanges()
     {
-        // aynı email'li hesaba başka bir Google kimliği bağlı
         GivenProfile(Profile);
         GivenNotLinkedYet();
         GivenEmailOwnedBy(UserId);

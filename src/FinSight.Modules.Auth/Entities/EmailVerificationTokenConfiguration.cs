@@ -4,7 +4,6 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace FinSight.Modules.Auth.Entities;
 
-// V3 şemasının birebir eşlemesi (fk_email_verification_tokens_user için UserIdentityConfiguration'daki nota bak)
 internal sealed class EmailVerificationTokenConfiguration : IEntityTypeConfiguration<EmailVerificationToken>
 {
     public void Configure(EntityTypeBuilder<EmailVerificationToken> builder)
@@ -22,7 +21,6 @@ internal sealed class EmailVerificationTokenConfiguration : IEntityTypeConfigura
         builder.Property(t => t.CreatedAt).HasColumnName("created_at").IsRequired();
 
         builder.HasIndex(t => t.TokenHash).IsUnique().HasDatabaseName("uk_email_verification_tokens_token_hash");
-        // Kullanıcının kullanılmamış token'ı EN FAZLA 1 (partial unique index)
         builder.HasIndex(t => t.UserId).IsUnique().HasFilter("used_at IS NULL").HasDatabaseName("uk_email_verification_tokens_user_active");
     }
 }

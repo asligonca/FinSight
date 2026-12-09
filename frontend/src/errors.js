@@ -1,6 +1,3 @@
-// Backend yanıtları İngilizce; yalnızca arayüzde Türkçeye çevrilir (backend'e dokunulmaz).
-// Sıra: hata kodu → bilinen mesaj → HTTP durumu → genel Türkçe mesaj. Eşleşmeyen ham mesaj gösterilmez.
-
 export const GENERIC = 'Bir şeyler ters gitti. Lütfen biraz sonra tekrar dene.'
 export const UNREACHABLE = "FinSight API'sine ulaşılamıyor. Biraz sonra tekrar dene."
 export const SESSION_EXPIRED = 'Oturumun sona erdi. Lütfen tekrar giriş yap.'
@@ -42,10 +39,8 @@ const byMessage = {
 
 const byStatus = { 0: UNREACHABLE, 401: SESSION_EXPIRED, 404: 'Kayıt bulunamadı', 429: 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.', 503: 'Servis şu anda kullanılamıyor' }
 
-// Tek bir alan mesajını (ör. errors.email[0]) çevirir.
 export const translateMessage = (msg) => byMessage[msg] ?? GENERIC
 
-// ApiError → Türkçe metin.
 export function errorText(err) {
   return (err?.code && byCode[err.code]) || byMessage[err?.detail] || byStatus[err?.status] || GENERIC
 }

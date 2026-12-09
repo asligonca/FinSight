@@ -57,14 +57,12 @@ public class ProblemDetailWriterTests
 
         var (_, body) = await WriteAsync(problem, "/");
 
-        // boş title Spring NON_EMPTY ile atılır (ReasonPhrase'e düşme yalnızca null için); status boş sayılmaz
         body.Should().Be("{\"status\":404,\"kept\":\"x\"}");
     }
 
     [Fact]
     public async Task Write_instanceIsNeverFilledFromTheRequestPath_onlyWrittenWhenGiven()
     {
-        // Çalışan Java uygulaması hiçbir hata gövdesine instance koymuyor (ölçüldü)
         (await WriteAsync(new ProblemResponse(400, "t", "d"), "/other")).Body.Should().NotContain("instance");
 
         var (_, body) = await WriteAsync(new ProblemResponse(400, "t", "d") { Instance = "/custom" }, "/other");

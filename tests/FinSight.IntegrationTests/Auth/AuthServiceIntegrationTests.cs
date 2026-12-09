@@ -14,7 +14,6 @@ using static FinSight.IntegrationTests.Auth.AuthTestSupport;
 
 namespace FinSight.IntegrationTests.Auth;
 
-// AuthService / GoogleAuthService uçtan uca (gerçek UnitOfWork, olay dağıtıcı, PostgreSQL; JWT ve Google sahte)
 [Collection(DatabaseCollection.Name)]
 public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
 {
@@ -38,7 +37,6 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
     private static Task Auth(TestHarness harness, Func<IAuthService, Task> action)
         => WithScopeAsync(harness, sp => action(sp.GetRequiredService<IAuthService>()));
 
-    // Yanıt gövdesi id taşımaz (e-posta sızıntısını önlemek için), testler id'yi kullanıcı servisinden okur
     private sealed record Registered(long Id, string Email);
 
     private static Task<RegisterResponse> RegisterRaw(TestHarness harness, string email = "Ayse@Example.com")
@@ -94,7 +92,6 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         await using var harness = Harness(db);
 
-        // Kapı: iki istek de "e-posta yok" görüp INSERT'e gelsin ki uk_users_email (23505) yarışı gerçekten tetiklensin
         using var gate = new Barrier(2);
         var tasks = Enumerable.Range(0, 2).Select(_ => Task.Run(async () =>
         {
@@ -120,7 +117,7 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
 
         var session = await Auth(harness, s => s.LoginAsync(new LoginRequest("  AYSE@example.com ", Password)));
 
-        session.AccessToken.Should().Be($"access-{registered.Id}-False");   // doğrulanmamış kullanıcı da girer
+        session.AccessToken.Should().Be($"access-{registered.Id}-False");
         session.ExpiresIn.Should().Be(300);
         session.RefreshToken.ExpiresAt.Should().Be(Now + RefreshTtl);
         (await db.ScalarAsync<DateTimeOffset>("SELECT last_login_at FROM user_identities WHERE provider = 'LOCAL'")).Should().Be(Now);
@@ -149,7 +146,6 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
         await Auth(harness, s => s.RestoreAccountAsync(new LoginRequest("ayse@example.com", Password)));
         (await Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", Password)))).Should().NotBeNull();
 
-        // süre dolmuş ama purge çalışmamış: yanlış şifreyle aynı cevap
         await Auth(harness, s => s.RequestAccountDeletionAsync(registered.Id, new ConfirmPasswordRequest(Password, null)));
         harness.Clock.Advance(TimeSpan.FromDays(30));
         var gone = () => Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", Password)));
@@ -167,8 +163,8 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
 
         var refreshed = await Auth(harness, s => s.RefreshAsync(s1.RefreshToken.RawToken).SessionAsync());
         refreshed.Should().NotBeNull();
-        (await Auth(harness, s => s.RefreshAsync(s1.RefreshToken.RawToken).SessionAsync())).Should().BeNull();   // reuse
-        (await Auth(harness, s => s.RefreshAsync(refreshed!.RefreshToken.RawToken).SessionAsync())).Should().BeNull();   // aile iptal
+        (await Auth(harness, s => s.RefreshAsync(s1.RefreshToken.RawToken).SessionAsync())).Should().BeNull();
+        (await Auth(harness, s => s.RefreshAsync(refreshed!.RefreshToken.RawToken).SessionAsync())).Should().BeNull();
 
         await Auth(harness, async s => { await s.LogoutAsync(s2.RefreshToken.RawToken); return 0; });
         (await Auth(harness, s => s.RefreshAsync(s2.RefreshToken.RawToken).SessionAsync())).Should().BeNull();
@@ -196,7 +192,7 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
         await unverified.Should().ThrowAsync<EmailNotVerifiedException>();
 
         await db.ExecuteAsync("UPDATE users SET email_verified = TRUE");
-        harness.Clock.Advance(TimeSpan.FromMinutes(2));   // kayıttaki doğrulama token'ının bekleme süresi geçsin
+        harness.Clock.Advance(TimeSpan.FromMinutes(2));
         await Auth(harness, async s => { await s.ChangeEmailAsync(registered.Id, new ChangeEmailRequest(Password, null, "Yeni@Example.com")); return 0; });
 
         (await db.StringsAsync("SELECT email || '|' || pending_email FROM users")).Should().Equal("ayse@example.com|yeni@example.com");
@@ -205,14 +201,11 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
         var notice = _notices.Events.Should().ContainSingle().Subject;
         (notice.CurrentEmail, notice.NewEmail).Should().Be(("ayse@example.com", "yeni@example.com"));
 
-        // hemen ikinci istek: bekleme süresi (Java hatası #4: 429)
         var again = () => Auth(harness, s => s.ChangeEmailAsync(registered.Id, new ChangeEmailRequest(Password, null, "baska@example.com")));
         await again.Should().ThrowAsync<VerificationResendTooSoonException>();
-        (await db.StringsAsync("SELECT pending_email FROM users")).Should().Equal("yeni@example.com");   // reddedilen istek geri alındı
+        (await db.StringsAsync("SELECT pending_email FROM users")).Should().Equal("yeni@example.com");
         _notices.Events.Should().HaveCount(1);
     }
-
-    // ---------- Google ----------
 
     private static async Task InsertGoogleOnlyUserAsync(TestDatabase db, string email, string sub)
     {
@@ -249,14 +242,14 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         await using var harness = Harness(db);
-        var registered = await Register(harness, "kurban@example.com");   // saldırgan önceden kayıt oldu
+        var registered = await Register(harness, "kurban@example.com");
         var attackerSession = await Auth(harness, s => s.LoginAsync(new LoginRequest("kurban@example.com", Password)));
         await db.ExecuteAsync("UPDATE users SET phone = '+905551234567', birthday = DATE '1990-01-01' WHERE id = @id", ("id", registered.Id));
         GivenGoogle(harness, new GoogleProfile("sub-victim", "kurban@example.com", true, "Gerçek", "Sahip"));
 
         await GoogleService(harness, s => s.LoginAsync(new GoogleLoginRequest("token")));
 
-        (await db.StringsAsync("SELECT provider FROM user_identities ORDER BY provider")).Should().Equal("GOOGLE");   // LOCAL şifre silindi
+        (await db.StringsAsync("SELECT provider FROM user_identities ORDER BY provider")).Should().Equal("GOOGLE");
         (await db.StringsAsync("SELECT first_name || '|' || last_name || '|' || COALESCE(phone, '-') || '|' || COALESCE(birthday::text, '-') || '|' || email_verified FROM users"))
             .Should().Equal("Gerçek|Sahip|-|-|true");
         (await Auth(harness, s => s.RefreshAsync(attackerSession.RefreshToken.RawToken).SessionAsync())).Should().BeNull();
@@ -276,14 +269,13 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
         await GoogleService(harness, s => s.LoginAsync(new GoogleLoginRequest("token")));
 
         (await db.StringsAsync("SELECT provider FROM user_identities ORDER BY provider")).Should().Equal("GOOGLE", "LOCAL");
-        (await db.StringsAsync("SELECT first_name FROM users")).Should().Equal("Ayşe");   // profil dokunulmadı
+        (await db.StringsAsync("SELECT first_name FROM users")).Should().Equal("Ayşe");
         (await Auth(harness, s => s.LinkedProvidersAsync(registered.Id))).Should().Equal(AuthProvider.LOCAL, AuthProvider.GOOGLE);
     }
 
     [Fact]
     public async Task GoogleLogin_unverifiedTakeoverOfAccountPendingDeletion_restoresTheUserAndLogsIn()
     {
-        // Opus bulgusu 7: saldırgan kurbanın e-postasıyla kayıt olup hesap silme istedi; kurban Google ile girince hesap geri gelir
         await using var db = await fixture.CreateDatabaseAsync();
         await using var harness = Harness(db);
         var registered = await Register(harness, "kurban@example.com");
@@ -300,7 +292,6 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
     [Fact]
     public async Task GoogleLogin_verifiedAccountPendingDeletion_stays403_andRestoreWorksWithGoogle()
     {
-        // Doğrulanmış hesabın silme isteği Google girişiyle sessizce kalkmaz (Java paritesi); /google/restore ile bilinçli geri alınır
         await using var db = await fixture.CreateDatabaseAsync();
         await using var harness = Harness(db);
         var registered = await Register(harness, "ayse@example.com");
@@ -309,7 +300,6 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
 
         var login = () => GoogleService(harness, s => s.LoginAsync(new GoogleLoginRequest("token")));
         await login.Should().ThrowAsync<AccountPendingDeletionException>();
-        // exception transaction'ı geri aldı: bağlama da yazılmadı (Java'da da @Transactional geri alırdı)
         (await db.ScalarAsync<long>("SELECT count(*) FROM user_identities WHERE provider = 'GOOGLE'")).Should().Be(0);
         (await db.ScalarAsync<DateTimeOffset?>("SELECT deleted_at FROM users")).Should().NotBeNull();
 
@@ -317,8 +307,6 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
         await GoogleService(harness, async s => { await s.RestoreAsync(new GoogleLoginRequest("token")); return 0; });
         (await db.ScalarAsync<DateTimeOffset?>("SELECT deleted_at FROM users")).Should().BeNull();
     }
-
-    // ---- Opus bulgusu 6: eşzamanlı ilk Google girişi ----
 
     private TestHarness RacingHarness(TestDatabase db, bool waitOnGoogleLookup = false, bool waitOnLocalLookup = false)
     {
@@ -362,8 +350,6 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
         (await db.StringsAsync("SELECT provider FROM user_identities ORDER BY provider")).Should().Equal("GOOGLE", "LOCAL");
     }
 
-    // ---- Opus bulgusu 8: Google-only hesapta eşzamanlı şifre belirleme ----
-
     [Fact]
     public async Task ChangePassword_twoParallelFirstPasswordsOnAGoogleOnlyAccount_bothSucceedAndLeaveOneLocalIdentity()
     {
@@ -381,8 +367,6 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
         (await db.ScalarAsync<long>("SELECT count(*) FROM user_identities WHERE provider = 'LOCAL'")).Should().Be(1);
         (await db.ScalarAsync<string>("SELECT password_hash FROM user_identities WHERE provider = 'LOCAL'")).Should().StartWith("$2a$10$");
     }
-
-    // ---- Opus K9#1: login/restore kimliği okumadan ÖNCE kullanıcı kilidini alır (eski şifreyle açılan oturum iptalden kaçmasın) ----
 
     private static async Task<(Npgsql.NpgsqlConnection Connection, Npgsql.NpgsqlTransaction Tx)> HoldUserLockAsync(TestDatabase db, long userId)
     {
@@ -406,7 +390,7 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
         await using var __ = tx;
 
         var unknown = () => Auth(harness, s => s.LoginAsync(new LoginRequest("yok@example.com", Password)));
-        await unknown.Should().ThrowAsync<BadCredentialsException>();   // kullanıcı yok: kilit yok, beklemez
+        await unknown.Should().ThrowAsync<BadCredentialsException>();
 
         var pending = Task.Run(() => Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", Password))));
         (await Task.WhenAny(pending, Task.Delay(TimeSpan.FromMilliseconds(800)))).Should().NotBe(pending, "login kullanıcı kilidini beklemeli");
@@ -442,7 +426,7 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
         {
             var email = $"race{i}@example.com";
             var registered = await Register(harness, email);
-            var delay = TimeSpan.FromMilliseconds((i % 10) * 15);   // login'in bcrypt'i change-password'ün commit'iyle farklı noktalarda kesişsin
+            var delay = TimeSpan.FromMilliseconds((i % 10) * 15);
 
             var results = await Task.WhenAll(
                 Task.Run(async () =>

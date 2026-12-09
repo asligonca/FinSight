@@ -2,7 +2,6 @@ using FinSight.SharedKernel.Text;
 
 namespace FinSight.UnitTests.Text;
 
-// Java HashMap yineleme sırası: beklenen sıralar çalışan Java uygulamasından ölçüldü (errors alanı, Allow başlığı)
 public class JavaHashMapOrderTests
 {
     [Theory]
@@ -15,7 +14,6 @@ public class JavaHashMapOrderTests
     [Fact]
     public void Order_registerFields_matchesMeasuredJavaErrorsOrder()
     {
-        // Java RegisterRequest doğrulama hataları: firstName, password, email (bildirim sırası firstName, lastName, email, password)
         JavaHashMapOrder.Order(["firstName", "email", "password"]).Should().Equal("firstName", "password", "email");
         JavaHashMapOrder.Order(["firstName", "lastName", "email", "password"]).Should().Equal("firstName", "lastName", "password", "email");
     }
@@ -38,13 +36,12 @@ public class JavaHashMapOrderTests
     [Fact]
     public void Order_collisionsKeepInsertionOrder_andTableGrowsPastTwelveEntries()
     {
-        // 13 anahtar: tablo 16 -> 32; sıra yine kova indeksine göre, kova içinde ekleme sırasına göre
         var keys = Enumerable.Range(0, 13).Select(i => $"key{i}").ToList();
 
         var ordered = JavaHashMapOrder.Order(keys);
 
         ordered.Should().BeEquivalentTo(keys);
         ordered.Should().HaveCount(13);
-        JavaHashMapOrder.Order(keys).Should().Equal(ordered);   // deterministik
+        JavaHashMapOrder.Order(keys).Should().Equal(ordered);
     }
 }

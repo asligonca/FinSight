@@ -4,7 +4,6 @@ using Npgsql;
 
 namespace FinSight.UnitTests.Users;
 
-// Java isUniqueViolation: zincirdeki kısıt ihlalinin ADINA bakar
 public class PostgresErrorsTests
 {
     private static PostgresException Pg(string sqlState, string? constraint)

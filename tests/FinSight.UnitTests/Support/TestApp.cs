@@ -8,8 +8,6 @@ using Microsoft.Extensions.Logging;
 
 namespace FinSight.UnitTests.Support;
 
-// SharedKernel web davranışını (JSON, doğrulama, ProblemDetail, hata eşleme) DB'siz gerçek ASP.NET hattında sınar:
-// TestServer + AddFinSightControllers + ProblemDetailsMiddleware. Test controller'ları yalnızca bu assembly'de.
 public sealed class TestApp : IAsyncDisposable
 {
     private readonly WebApplication _app;
@@ -43,7 +41,7 @@ public sealed class TestApp : IAsyncDisposable
         configureServices?.Invoke(builder.Services);
 
         var app = builder.Build();
-        configureEarly?.Invoke(app);   // Program.cs ile aynı sıra: güvenlik duvarı ve başlıklar ProblemDetails'ten ÖNCE
+        configureEarly?.Invoke(app);
         app.UseFinSightProblemDetails();
         configureApp?.Invoke(app);
         app.MapControllers();
@@ -58,7 +56,6 @@ public sealed class TestApp : IAsyncDisposable
     }
 }
 
-// Yalnızca TestApp için: kayıt defteri eşlemesi olan örnek exception'lar
 public sealed class SampleConflictException(string detail) : Exception(detail);
 
 public static class TestAppExtensions

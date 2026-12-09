@@ -8,7 +8,6 @@ using UserEntity = FinSight.Modules.User.Entities.User;
 
 namespace FinSight.IntegrationTests.Users;
 
-// Java'da repository testi yok; sorguların (existsByEmail, findByEmail, findById, save/flush, bulk DELETE) gerçek PostgreSQL'de doğruluğu
 [Collection(DatabaseCollection.Name)]
 public class UserRepositoryTests(PostgresTemplateFixture fixture)
 {
@@ -86,7 +85,6 @@ public class UserRepositoryTests(PostgresTemplateFixture fixture)
         {
             (await repo.ExistsByEmailAsync("ayse@example.com", default)).Should().BeTrue();
             (await repo.ExistsByEmailAsync("baska@example.com", default)).Should().BeFalse();
-            // Hibernate gibi büyük/küçük harf duyarlı: normalleştirme servisin işi (repository'nin değil)
             (await repo.ExistsByEmailAsync("AYSE@example.com", default)).Should().BeFalse();
             (await repo.FindByEmailAsync("ayse@example.com", default))!.Id.Should().Be(id);
             (await repo.FindByEmailAsync("yok@example.com", default)).Should().BeNull();
@@ -99,7 +97,6 @@ public class UserRepositoryTests(PostgresTemplateFixture fixture)
     [Fact]
     public async Task ExistsByEmail_ignoresPendingEmailColumn()
     {
-        // existsByEmail yalnız email kolonuna bakar (Java derived query); bekleyen adres "alınmış" sayılmaz
         await using var db = await fixture.CreateDatabaseAsync();
         await using var harness = UserTestSupport.CreateHarness(db);
         await db.ExecuteAsync("INSERT INTO users (first_name, email, pending_email) VALUES ('A', 'a@example.com', 'bekleyen@example.com')");
@@ -133,7 +130,7 @@ public class UserRepositoryTests(PostgresTemplateFixture fixture)
         await using var harness = UserTestSupport.CreateHarness(db);
         await UserTestSupport.InsertUserAsync(db, "a@example.com", phone: "+905551234567");
         await UserTestSupport.InsertUserAsync(db, "b@example.com");
-        await UserTestSupport.InsertUserAsync(db, "c@example.com");   // iki NULL telefon sorun değil
+        await UserTestSupport.InsertUserAsync(db, "c@example.com");
 
         var act = () => InScopeAsync(harness, async (repo, _) =>
         {
@@ -189,15 +186,12 @@ public class UserRepositoryTests(PostgresTemplateFixture fixture)
     [Fact]
     public async Task Save_pendingEmailEqualToEmail_isRejectedByCheckConstraint()
     {
-        // Entity bunu zaten engeller; yine de V4 kısıtı veritabanında da korur (modeldeki HasCheckConstraint ile uyumlu)
         await using var db = await fixture.CreateDatabaseAsync();
 
         var act = () => db.ExecuteAsync("INSERT INTO users (first_name, email, pending_email) VALUES ('A', 'a@example.com', 'a@example.com')");
 
         (await act.Should().ThrowAsync<PostgresException>()).Which.ConstraintName.Should().Be("chk_users_pending_email_differs");
     }
-
-    // ---------- deleteByDeletedAtBefore (@Modifying toplu DELETE) ----------
 
     [Fact]
     public async Task DeleteByDeletedAtBefore_deletesOnlyStrictlyOlderSoftDeletedUsers()
@@ -207,9 +201,9 @@ public class UserRepositoryTests(PostgresTemplateFixture fixture)
         var cutoff = DateTimeOffset.Parse("2026-12-11T03:00:00Z");
         await UserTestSupport.InsertUserAsync(db, "old@example.com", deletedAt: cutoff.AddSeconds(-1));
         await UserTestSupport.InsertUserAsync(db, "older@example.com", deletedAt: cutoff.AddDays(-100));
-        await UserTestSupport.InsertUserAsync(db, "boundary@example.com", deletedAt: cutoff);   // '<' : tam sınır silinmez
+        await UserTestSupport.InsertUserAsync(db, "boundary@example.com", deletedAt: cutoff);
         await UserTestSupport.InsertUserAsync(db, "recent@example.com", deletedAt: cutoff.AddSeconds(1));
-        await UserTestSupport.InsertUserAsync(db, "active@example.com");                          // deleted_at NULL
+        await UserTestSupport.InsertUserAsync(db, "active@example.com");
 
         var deleted = await InScopeAsync(harness, (repo, _) => repo.DeleteByDeletedAtBeforeAsync(cutoff, default));
 
@@ -224,7 +218,6 @@ public class UserRepositoryTests(PostgresTemplateFixture fixture)
         await using var harness = UserTestSupport.CreateHarness(db);
         await UserTestSupport.InsertUserAsync(db, "old@example.com", deletedAt: DateTimeOffset.Parse("2026-12-11T02:00:00Z"));
 
-        // 06:00+03:00 = 03:00Z: Npgsql timestamptz'e UTC dışı ofset yazmaz; repository UTC'ye çevirir
         var deleted = await InScopeAsync(harness, (repo, _) =>
             repo.DeleteByDeletedAtBeforeAsync(new DateTimeOffset(2026, 12, 11, 6, 0, 0, TimeSpan.FromHours(3)), default));
 
@@ -249,7 +242,6 @@ public class UserRepositoryTests(PostgresTemplateFixture fixture)
 
         var deleted = await InScopeAsync(harness, (repo, _) => repo.DeleteByDeletedAtBeforeAsync(cutoff, default));
 
-        // Tek SQL: bağlı satırları DB'deki ON DELETE CASCADE siler
         deleted.Should().Be(1);
         (await db.ScalarAsync<long>("SELECT count(*) FROM user_identities WHERE user_id = @u", ("u", expired))).Should().Be(0);
         (await db.ScalarAsync<long>("SELECT count(*) FROM email_verification_tokens WHERE user_id = @u", ("u", expired))).Should().Be(0);

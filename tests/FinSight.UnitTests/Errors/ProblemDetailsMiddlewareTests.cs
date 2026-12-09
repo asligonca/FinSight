@@ -14,8 +14,6 @@ public class ProblemDetailsMiddlewareTests
     private static async Task<JsonElement> ReadAsync(HttpResponseMessage response)
         => JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.Clone();
 
-    // ---- okunamayan gövde ----
-
     [Theory]
     [InlineData("{not json")]
     [InlineData("")]
@@ -38,14 +36,11 @@ public class ProblemDetailsMiddlewareTests
     {
         await using var app = await TestApp.StartAsync();
 
-        // birthday geçersiz tarih -> Jackson DateTimeParseException -> HttpMessageNotReadable
         var response = await app.Client.PostAsync("/test/json", Json("{\"birthday\":\"31/12/1990\"}"));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadAsync(response)).GetProperty("detail").GetString().Should().Be("Failed to read request");
     }
-
-    // ---- 405 / 415 / 404 ----
 
     [Fact]
     public async Task MethodNotSupported_returns405WithAllowHeader()
@@ -111,8 +106,6 @@ public class ProblemDetailsMiddlewareTests
         (await response.Content.ReadAsStringAsync()).Should().BeEmpty();
     }
 
-    // ---- yakalanmayan hata: Spring Boot /error biçimi ----
-
     [Fact]
     public async Task UncaughtException_returnsSpringBootErrorBodyWithoutLeakingDetails()
     {
@@ -127,8 +120,6 @@ public class ProblemDetailsMiddlewareTests
         body.Should().Be("{\"timestamp\":\"2026-03-04T05:06:07.089Z\",\"status\":500,\"error\":\"Internal Server Error\",\"path\":\"/test/boom\"}");
         body.Should().NotContain("hunter2").And.NotContain("secret");
     }
-
-    // ---- exception -> ProblemDetail kayıt defteri ----
 
     [Fact]
     public async Task RegisteredException_isMappedToItsProblemDetail()
@@ -146,7 +137,6 @@ public class ProblemDetailsMiddlewareTests
     [Fact]
     public async Task ForbiddenException_mappingRegisteredByApi_isCoveredInIntegrationTests_andUnmappedHereFallsBackTo500()
     {
-        // SharedKernel ForbiddenException'ı tanır ama eşlemesini Api kaydeder (modül/çerçeve bilgisi Api'dedir): burada eşleme yok
         await using var app = await TestApp.StartAsync();
 
         var response = await app.Client.GetAsync("/test/forbidden");
@@ -176,7 +166,7 @@ public class ProblemDetailsMiddlewareTests
         registry.TryMap(new ArgumentNullException("x"), out var derived).Should().BeTrue();
         registry.TryMap(new InvalidOperationException(), out var other).Should().BeTrue();
 
-        derived.Detail.Should().Be("argument");     // ArgumentNullException -> ArgumentException (en yakın)
+        derived.Detail.Should().Be("argument");
         other.Detail.Should().Be("generic");
     }
 

@@ -3,8 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
-// Test amaçlı entity eşlemeleri V1-V5 tablolarının üstünde. Yapılandırma sınıfları BİLEREK `internal` (modül entity'leri gibi);
-// ApplyConfigurationsFromAssembly'nin internal tipleri bulduğu da böylece sınanır. Her ad alanı ayrı bir "model varyantı"dır.
 namespace FinSight.IntegrationTests.Support.Models;
 
 public sealed class TestUser

@@ -24,10 +24,8 @@ internal sealed class UserRepository(FinSightDbContext db) : IUserRepository
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 
-    // JPQL: DELETE FROM User u WHERE u.deletedAt IS NOT NULL AND u.deletedAt < :cutoff (toplu, entity yüklemeden)
     public Task<int> DeleteByDeletedAtBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken)
     {
-        // timestamptz parametresi yalnız UTC ofsetli DateTimeOffset kabul eder
         var utcCutoff = cutoff.ToUniversalTime();
         return Users
             .Where(u => u.DeletedAt != null && u.DeletedAt < utcCutoff)

@@ -5,7 +5,6 @@ using FinSight.UnitTests.Support;
 
 namespace FinSight.UnitTests.Auth;
 
-// Java RefreshCookieFactoryTest (+ Spring ResponseCookie Set-Cookie biçimi)
 public class RefreshCookieFactoryTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-12-07T12:00:00Z");
@@ -41,14 +40,11 @@ public class RefreshCookieFactoryTests
     {
         var cookie = _factory.Clear();
 
-        // Aynı name/path/nitelikler, aksi halde tarayıcı silmez
         cookie.Value.Should().BeEmpty();
         cookie.MaxAge.Should().Be(TimeSpan.Zero);
         cookie.Path.Should().Be("/api/auth");
         cookie.HttpOnly.Should().BeTrue();
     }
-
-    // ---- Spring ResponseCookie.toString biçimi (OPUS-ARCH §4) ----
 
     [Fact]
     public void Create_setCookieHeader_matchesSpringFormatExactly()
@@ -78,7 +74,6 @@ public class RefreshCookieFactoryTests
     [Fact]
     public void Create_alreadyExpiredToken_clampsMaxAgeToZero()
     {
-        // Spring: Duration negatifse ZERO
         var cookie = _factory.Create(new IssuedRefreshToken("t", Now.AddMinutes(-5)));
 
         cookie.MaxAge.Should().Be(TimeSpan.Zero);

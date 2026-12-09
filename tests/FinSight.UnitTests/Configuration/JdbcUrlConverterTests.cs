@@ -109,8 +109,6 @@ public class JdbcUrlConverterTests
         act.Should().Throw<SettingsException>();
     }
 
-    // ---- Opus bulgusu 5: pgjdbc ssl/sslmode önceliği ----
-
     [Theory]
     [InlineData("ssl=true", SslMode.VerifyFull)]
     [InlineData("ssl=TRUE", SslMode.VerifyFull)]

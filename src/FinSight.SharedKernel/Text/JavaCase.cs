@@ -3,10 +3,6 @@ using System.Text;
 
 namespace FinSight.SharedKernel.Text;
 
-// Java String.toLowerCase(Locale.ROOT) davranışı. .NET ToLowerInvariant 1:1 harf eşler; Java ise Unicode SpecialCasing uygular:
-//  - 'İ' (U+0130) -> "i̇" (i + birleşik nokta U+0307)  — Java hatası değil, e-posta tekilliği için karar #2'nin çekirdeği
-//  - Yunanca 'Σ' kelime sonunda 'ς', diğer yerlerde 'σ' (final sigma)
-// Kullanıcı e-postası her yerde bununla küçültülür ki aynı adres iki farklı kayıt üretmesin ve Java veritabanıyla bire bir eşleşsin.
 public static class JavaCase
 {
     public static string Lower(string value)
@@ -33,7 +29,6 @@ public static class JavaCase
         return sb.ToString();
     }
 
-    // Unicode "Final_Sigma": öncesinde harf (case-ignorable atlanarak) VAR, sonrasında harf YOK
     private static bool IsFinalSigma(Rune[] runes, int index)
     {
         var before = false;

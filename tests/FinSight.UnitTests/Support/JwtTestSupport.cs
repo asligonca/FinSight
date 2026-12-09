@@ -15,15 +15,12 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace FinSight.UnitTests.Support;
 
-// Gerçek JWT hattı (JwtBearer + FallbackPolicy + geçersiz-Bearer ara katmanı) DB'siz TestServer'da.
-// Eski sahte "X-Test-Sub" şeması yerine web testleri artık gerçek imzalı token ile kimlik doğrular.
 public static class JwtTestSupport
 {
     public static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-12-07T12:00:00Z");
 
     public static FinSightSettings Settings() => FinSightSettings.Load(TestSettings.Reader(TestSettings.Minimal()));
 
-    // Üretimdeki kayıtların aynısı: ayarlar + Auth güvenlik servisleri + Api kimlik doğrulama + ICurrentUser + genel hata eşlemeleri
     public static void AddRealAuthentication(this IServiceCollection services)
     {
         services.AddFinSightSettings(Settings());
@@ -50,7 +47,6 @@ public static class JwtTestSupport
             },
             clock ?? TestClock.Create(Now));
 
-    // JwtService ile üretilmiş geçerli access token
     public static string AccessToken(this TestApp app, long userId, bool emailVerified = true)
         => app.Services.GetRequiredService<IJwtService>().GenerateAccessToken(userId, emailVerified);
 
@@ -65,8 +61,6 @@ public static class JwtTestSupport
         var request = new HttpRequestMessage(method, path);
         return bearer is null ? request : request.WithBearer(bearer);
     }
-
-    // ---- sahte / bozuk token üreticileri (hepsi AYNI 401 cevabını almalı) ----
 
     private static SymmetricSecurityKey RealKey() => new(Settings().Jwt.GetSecretBytes());
 
@@ -86,8 +80,6 @@ public static class JwtTestSupport
         return JsonSerializer.Serialize(claims);
     }
 
-    // Doğru anahtar baytlarıyla ama başka algoritmayla (HS384/HS512): yalnız HS256 kabul. Kitaplık 40 baytlık anahtarla HS512 imzalamayı
-    // reddettiği için imza elle (HMAC) hesaplanır: saldırgan sırrı biliyor olsa bile algoritmayı seçemez
     public static string SignedWith(string algorithm, DateTimeOffset? now = null)
     {
         var header = Base64UrlEncoder.Encode($"{{\"alg\":\"{algorithm}\",\"typ\":\"JWT\"}}");
@@ -103,25 +95,20 @@ public static class JwtTestSupport
         return $"{signingInput}.{Base64UrlEncoder.Encode(signature)}";
     }
 
-    // Başka bir sırla HS256
     public static string WrongSecret()
         => new JsonWebTokenHandler().CreateToken(Payload(Now),
             new SigningCredentials(new SymmetricSecurityKey(RandomNumberGenerator.GetBytes(32)), SecurityAlgorithms.HmacSha256));
 
-    // RS256 (asimetrik) imza
     public static string Rsa()
         => new JsonWebTokenHandler().CreateToken(Payload(Now),
             new SigningCredentials(new RsaSecurityKey(RSA.Create(2048)), SecurityAlgorithms.RsaSha256));
 
-    // alg=none, imza yok
     public static string Unsigned()
         => $"{Base64UrlEncoder.Encode("{\"alg\":\"none\",\"typ\":\"JWT\"}")}.{Base64UrlEncoder.Encode(Payload(Now))}.";
 
-    // Doğru imza ama exp yok
     public static string WithoutExpiration()
         => new JsonWebTokenHandler().CreateToken(Payload(Now, withExp: false), new SigningCredentials(RealKey(), SecurityAlgorithms.HmacSha256));
 
-    // Geçerli token'ın yükü değiştirilmiş (sub=1), imza eski kalmış
     public static string Tampered(string validToken)
     {
         var parts = validToken.Split('.');

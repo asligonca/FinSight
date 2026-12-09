@@ -1,4 +1,3 @@
-# .NET
 bin/
 obj/
 *.user
@@ -9,11 +8,9 @@ TestResults/
 *.log
 publish/
 
-# Sırlar ve yerel ayar
 .env
 .env.*
 !.env.example
 
-# Bağımlılıklar
 vendor/
 node_modules/

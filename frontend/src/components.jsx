@@ -42,7 +42,6 @@ export function Icon({ name, size = 18, className }) {
   )
 }
 
-// Logo A: siyah yuvarlak kare, beyaz "F", mavi nokta.
 export function LogoMark({ size = 34 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
@@ -203,7 +202,6 @@ export function Footer({ status, cta = false }) {
   )
 }
 
-// Sayfa iskeleti: üst menü + içerik + alt bilgi. API durumu altbilgideki rozete gider.
 export function Layout({ children, home = false }) {
   const [apiState, setApiState] = useState('checking')
   useEffect(() => {
@@ -233,7 +231,6 @@ export function Field({ label, hint, error, id, aside, ...input }) {
   )
 }
 
-// Parola alanı: göster/gizle düğmeli. `children` alanın altına (ör. güç çubuğu) eklenir.
 export function PasswordField({ label, children, hint, error, id, ...input }) {
   const [shown, setShown] = useState(false)
   const describedBy = [hint && `${id}-hint`, error && `${id}-err`].filter(Boolean).join(' ') || undefined

@@ -30,8 +30,6 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
         return rows;
     }
 
-    // ---- boş veritabanında V1-V5 ----
-
     [Fact]
     public async Task Migrate_emptyDatabase_appliesAllFiveMigrationsAndRecordsFlywayHistory()
     {
@@ -180,8 +178,6 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
         (await pendingSameAsEmail.Should().ThrowAsync<Npgsql.PostgresException>()).Which.ConstraintName.Should().Be("chk_users_pending_email_differs");
     }
 
-    // ---- idempotency ----
-
     [Fact]
     public async Task Migrate_secondRun_isNoOp()
     {
@@ -234,13 +230,12 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
     [Fact]
     public async Task Migrate_javaFlywayDatabase_isAdoptedWithoutReapplying()
     {
-        // Java uygulaması (Flyway) ile açılmış veritabanı: tablolar ve flyway_schema_history VAR, kayıtlar Flyway'in checksum'larıyla
         await using var db = await fixture.CreateEmptyDatabaseAsync();
         foreach (var script in JavaScripts())
         {
             await db.ExecuteAsync(script.Sql);
         }
-        await RunnerFor(db).MigrateAsync([]);   // yalnızca history tablosunu kur (kayıt yok, kod tarafı boş)
+        await RunnerFor(db).MigrateAsync([]);
         var rank = 0;
         foreach (var script in JavaScripts())
         {
@@ -253,8 +248,6 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
 
         report.Should().Be(new MigrationReport(0, 5));
     }
-
-    // ---- hata durumları ----
 
     [Fact]
     public async Task Migrate_checksumChangedInDatabase_failsWithMismatch()
@@ -341,7 +334,6 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
         var act = async () => await RunnerFor(db).MigrateAsync(broken);
 
         (await act.Should().ThrowAsync<MigrationException>()).Which.Message.Should().Contain("V3__broken.sql");
-        // V1-V2 kendi transaction'larında commit oldu, V3'ün yarım DDL'i ve geçmiş kaydı YOK
         (await HistoryAsync(db)).Select(h => h.Version).Should().Equal("1", "2");
         (await db.ScalarAsync<string>("SELECT to_regclass('half_done')::text")).Should().BeNull();
         (await db.ScalarAsync<string>("SELECT to_regclass('user_identities')::text")).Should().Be("user_identities");

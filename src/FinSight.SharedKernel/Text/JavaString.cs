@@ -1,9 +1,7 @@
 namespace FinSight.SharedKernel.Text;
 
-// Java String semantiği: Bean Validation ve servis kuralları .NET'in Trim/IsNullOrWhiteSpace'inden FARKLI kümeleri boşluk sayar.
 public static class JavaString
 {
-    // String.trim(): baştaki/sondaki U+0020 ve altındaki TÜM kontrol karakterlerini atar (başka Unicode boşluğa dokunmaz)
     public static string Trim(string value)
     {
         var start = 0;
@@ -19,7 +17,6 @@ public static class JavaString
         return value[start..end];
     }
 
-    // String.isBlank(): Character.isWhitespace kümesi (NBSP U+00A0, U+2007, U+202F HARİÇ; U+001C-001F DAHİL)
     public static bool IsBlank(string? value)
     {
         if (value is null)
@@ -36,7 +33,6 @@ public static class JavaString
         return true;
     }
 
-    // Character.isWhitespace(int)
     public static bool IsWhitespace(int codePoint)
     {
         if (codePoint is ' ' or ' ' or ' ')

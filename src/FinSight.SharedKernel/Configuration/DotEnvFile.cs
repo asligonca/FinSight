@@ -3,19 +3,8 @@ using System.Text;
 
 namespace FinSight.SharedKernel.Configuration;
 
-// Java: spring.config.import=optional:file:.env[.properties] — çalışma dizinindeki .env okunur, ortam değişkenleri onu EZER.
-// .NET'te çalışma dizini bin/ altında olabildiği için dosya, çalışma dizininden YUKARI doğru aranır (repo kökündeki .env bulunur).
 public static class DotEnvFile
 {
-    // java.util.Properties.load semantiği (Spring bu dosyayı .properties olarak okur):
-    //  - satır sonu \n, \r\n ya da \r; satır başındaki boşluk atlanır; boş satır ve '#' / '!' ile başlayan satır yorumdur
-    //    (yorum satırı '\' ile DEVAM ETMEZ)
-    //  - anahtarı değerden '=', ':' ya da boşluk (boşluk/sekme/form-feed) ayırır; ayırıcı çevresindeki boşluk atlanır
-    //    ('\' ile kaçırılmış ayırıcı anahtarın parçasıdır); değerin SONUNDAKİ boşluk korunur
-    //  - satır sonundaki tek sayıda '\' satırı sonrakine bağlar, devam satırının baştaki boşluğu atlanır
-    //  - kaçışlar: \t \n \r \f \uXXXX; başka her '\x' için '\' atılır, x kalır
-    // İKİ bilinçli sapma (docker compose aynı .env'i okuduğu için): `export ` öneki yok sayılır; değer baştan sona eşleşen
-    // "…" ya da '…' ile sarılıysa tırnaklar soyulur
     public static IReadOnlyDictionary<string, string> Parse(string content)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -23,7 +12,6 @@ public static class DotEnvFile
         {
             var line = StripExport(logical);
 
-            // Anahtar sonu: kaçırılmamış '=' ':' ya da boşluk
             var keyLen = 0;
             var valueStart = line.Length;
             var hasSeparator = false;
@@ -75,13 +63,11 @@ public static class DotEnvFile
 
     private static bool IsWhitespace(char c) => c is ' ' or '\t' or '\f';
 
-    // `export KEY=...`: tam sözcük olarak "export" + boşluk/sekme. "exportD=4" ve "export=5" normal anahtardır
     private static string StripExport(string line)
         => line.Length > 7 && line.StartsWith("export", StringComparison.Ordinal) && (line[6] == ' ' || line[6] == '\t')
             ? line[7..].TrimStart(' ', '\t', '\f')
             : line;
 
-    // Properties.LineReader: mantıksal satırları üretir (yorum ve boş satırlar atlanır, '\' devamları birleştirilir)
     private static IEnumerable<string> LogicalLines(string content)
     {
         var physical = content.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
@@ -108,7 +94,6 @@ public static class DotEnvFile
                     break;
                 }
 
-                // tek sayıda '\': satır devam eder (dosya sonunda ise yalnız son '\' atılır)
                 sb.Append(line, 0, line.Length - 1);
                 if (i >= physical.Length)
                 {
@@ -120,7 +105,6 @@ public static class DotEnvFile
         }
     }
 
-    // Properties.loadConvert
     private static string Unescape(string s)
     {
         if (!s.Contains('\\'))
@@ -138,14 +122,13 @@ public static class DotEnvFile
             }
             if (x >= s.Length)
             {
-                break;   // mantıksal satır tek '\' ile bitemez; yine de güvenli
+                break;
             }
             c = s[x++];
             if (c == 'u')
             {
                 if (x + 4 > s.Length || !IsHex4(s.AsSpan(x, 4)))
                 {
-                    // Java: IllegalArgumentException("Malformed \uxxxx encoding.")
                     throw new SettingsException("Malformed \\uxxxx encoding in .env");
                 }
                 sb.Append((char)int.Parse(s.AsSpan(x, 4), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture));

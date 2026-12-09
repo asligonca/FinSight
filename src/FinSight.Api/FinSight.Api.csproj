@@ -8,7 +8,6 @@
     <ProjectReference Include="..\FinSight.Modules.Auth\FinSight.Modules.Auth.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Flyway SQL dosyaları Java projesinden byte-byte kopya; mantıksal ad = Flyway'deki yol (db/migration/V1__x.sql) -->
     <EmbeddedResource Include="db\migration\*.sql" LogicalName="db/migration/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>

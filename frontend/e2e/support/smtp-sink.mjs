@@ -1,5 +1,3 @@
-// E2E testleri için gerçek SMTP yakalayıcı: backend maili gerçekten SMTP ile gönderir,
-// biz dışarıya hiçbir şey iletmeden saklarız. Testler HTTP üzerinden okur/temizler.
 import net from 'node:net'
 import http from 'node:http'
 

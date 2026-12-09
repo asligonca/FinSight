@@ -1,4 +1,3 @@
-// Tarayıcıdan gerçek kullanıcı akışları: React arayüzü → Vite /api vekili → C# backend → PostgreSQL → SMTP.
 import { expect, test } from '@playwright/test'
 import { clearMail, verificationLink, waitForMail } from '../support/mail.mjs'
 import { PASSWORD, field, loginViaUi, registerViaApi, registerViaUi, uniqueEmail } from './helpers.mjs'
@@ -26,13 +25,11 @@ test('kayıt → gerçek maildeki bağlantıyla doğrulama → giriş → hesap 
   const link = verificationLink(mail)
   expect(link.startsWith(page.url().replace(/\/login$/, ''))).toBe(true)
 
-  // GET sayfası hiçbir şeyi değiştirmez; doğrulama yalnızca düğmeyle (POST) olur.
   await page.goto(link)
   await expect(page.getByRole('heading', { name: 'Email adresinizi doğrulayın' })).toBeVisible()
   await page.getByRole('button', { name: 'Email adresimi doğrula' }).click()
   await expect(page.getByRole('heading', { name: 'Email adresiniz doğrulandı' })).toBeVisible()
 
-  // Aynı link ikinci kez kullanılamaz.
   await page.goto(link)
   await page.getByRole('button', { name: 'Email adresimi doğrula' }).click()
   await expect(page.getByRole('heading', { name: 'Doğrulama başarısız' })).toBeVisible()
@@ -199,7 +196,6 @@ test('doğrulama kartı: tekrar gönder 429 geri sayımı, Doğruladım ve gerç
 
   await page.goto('/login')
   await loginViaUi(page, email)
-  // Kayıt maili az önce gitti: tekrar gönderme bekleme süresine takılır (429 + Retry-After).
   await page.getByRole('button', { name: 'Doğrulama e-postası gönder' }).click()
   await expect(page.getByRole('alert')).toContainText('kısa süre önce gönderildi')
   await expect(page.getByRole('button', { name: /Tekrar göndermek için \d+ sn bekle/ })).toBeDisabled()
@@ -207,7 +203,6 @@ test('doğrulama kartı: tekrar gönder 429 geri sayımı, Doğruladım ve gerç
   await page.getByRole('button', { name: 'Doğruladım' }).click()
   await expect(page.getByText('henüz doğrulanmamış görünüyor')).toBeVisible()
 
-  // Bağlantıyı yeni sekmede (gerçek backend sayfası) doğrula, sonra profili yenile.
   const tab = await page.context().newPage()
   await tab.goto(verificationLink(mail))
   await tab.getByRole('button', { name: 'Email adresimi doğrula' }).click()
@@ -263,7 +258,6 @@ test('çıkış yap: sunucudaki oturum da kapanır, eski refresh cookie artık i
   await expect(page.getByRole('link', { name: 'Giriş yap' }).first()).toBeVisible()
   expect((await context.cookies()).find((c) => c.name === 'refresh_token')).toBeUndefined()
 
-  // Çalınmış/eski cookie ile yenileme denemesi reddedilir (oturum ailesi sunucuda iptal edildi)
   const stale = await request.post('/api/auth/refresh', { headers: { Cookie: `refresh_token=${before.value}`, 'X-Requested-With': 'e2e' } })
   expect(stale.status()).toBe(401)
   expect((await stale.json()).code).toBe('REFRESH_TOKEN_INVALID')
@@ -278,7 +272,7 @@ test('access token süresi dolmadan sessizce yenilenir ve oturum açık kalır',
   await expect(page).toHaveURL(/\/account/)
 
   const refreshed = page.waitForResponse((r) => r.url().endsWith('/api/auth/refresh') && r.request().method() === 'POST')
-  await page.clock.fastForward('04:50') // 5 dk'lık token'ın bitmesine 10 sn kala yenileme zamanı gelir
+  await page.clock.fastForward('04:50')
   expect((await refreshed).status()).toBe(200)
 
   await expect(page.getByRole('heading', { name: /Merhaba/ })).toBeVisible()

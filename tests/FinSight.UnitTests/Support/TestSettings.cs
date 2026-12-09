@@ -2,7 +2,6 @@ using FinSight.SharedKernel.Configuration;
 
 namespace FinSight.UnitTests.Support;
 
-// Ortamdan bağımsız ayar okuyucu: yalnızca verilen sözlük + (isteğe bağlı) .env sözlüğü
 public static class TestSettings
 {
     public const string ValidJwtSecret = "dGVzdC1qd3Qtc2VjcmV0LXRlc3Qtand0LXNlY3JldC0xMjM0NTY3OA==";
@@ -13,7 +12,6 @@ public static class TestSettings
         return new SettingsReader(name => source.TryGetValue(name, out var v) ? v : null, dotEnv);
     }
 
-    // Zorunlu iki ayar dolu, gerisi varsayılan
     public static Dictionary<string, string> Minimal() => new()
     {
         ["JWT_SECRET"] = ValidJwtSecret,

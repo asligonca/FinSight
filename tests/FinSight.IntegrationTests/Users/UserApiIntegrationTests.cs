@@ -8,8 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FinSight.IntegrationTests.Users;
 
-// Gerçek Program + gerçek PostgreSQL + gerçek UserService + controller + GERÇEK JWT hattı: istekler uygulamanın kendi JwtService'iyle
-// imzalanmış Bearer token taşır (eski sahte "X-Test-Sub" şeması kaldırıldı).
 [Collection(DatabaseCollection.Name)]
 public class UserApiIntegrationTests(PostgresTemplateFixture fixture)
 {
@@ -22,7 +20,6 @@ public class UserApiIntegrationTests(PostgresTemplateFixture fixture)
         b.UseSetting("FINSIGHT_SCHEMA_VALIDATE", "true");
     });
 
-    // Token'ı uygulamanın DI'daki JwtService'i üretir: imza anahtarı, saat ve claim'ler üretimle aynı
     private static string Token(WebApplicationFactory<Program> factory, long userId)
         => factory.Services.GetRequiredService<IJwtService>().GenerateAccessToken(userId, true);
 
@@ -81,7 +78,7 @@ public class UserApiIntegrationTests(PostgresTemplateFixture fixture)
         json.RootElement.GetProperty("firstName").GetString().Should().Be("Fatma");
         json.RootElement.GetProperty("lastName").GetString().Should().Be("Yılmaz");
         json.RootElement.GetProperty("birthday").GetString().Should().Be("1995-04-20");
-        json.RootElement.GetProperty("phone").GetString().Should().Be("+905550000000");   // gönderilmedi: dokunulmadı
+        json.RootElement.GetProperty("phone").GetString().Should().Be("+905550000000");
         (await db.ScalarAsync<string>("SELECT first_name FROM users WHERE id = @id", ("id", id))).Should().Be("Fatma");
     }
 
@@ -127,8 +124,6 @@ public class UserApiIntegrationTests(PostgresTemplateFixture fixture)
         (await response.Content.ReadAsStringAsync()).Should().Contain("\"errors\":{\"email\":[\"Field is unknown or cannot be updated here\"]}");
         (await db.ScalarAsync<string>("SELECT email FROM users WHERE id = @id", ("id", id))).Should().Be("ayse@example.com");
     }
-
-    // ---------- gerçek JWT hattı (Java 401 beklentileri) ----------
 
     [Fact]
     public async Task GetMe_withoutToken_returns401ProblemDetail_andTheDatabaseIsNotTouched()

@@ -3,8 +3,6 @@ using Npgsql;
 
 namespace FinSight.SharedKernel.Configuration;
 
-// Java DB_URL / SPRING_DATASOURCE_URL "jdbc:postgresql://host:port/db?param=..." biçiminde; Npgsql bağlantı dizesine çevrilir.
-// Aynı .env/compose dosyası iki platformda da çalışsın diye. "jdbc:" ile başlamayan değer zaten Npgsql dizesi sayılır.
 public static class JdbcUrlConverter
 {
     private const string Prefix = "jdbc:postgresql:";
@@ -28,7 +26,6 @@ public static class JdbcUrlConverter
             }
         }
 
-        // Java: spring.datasource.username/password ayrı özelliklerdir ve URL'deki user/password sorgu parametresini ezer
         if (!string.IsNullOrEmpty(username))
         {
             builder.Username = username;
@@ -44,7 +41,6 @@ public static class JdbcUrlConverter
     {
         if (!rest.StartsWith("//", StringComparison.Ordinal))
         {
-            // jdbc:postgresql:dbname biçimi (yerel makine, varsayılan port)
             rest = "//localhost/" + rest;
         }
         rest = rest[2..];
@@ -61,7 +57,6 @@ public static class JdbcUrlConverter
         var authority = slash >= 0 ? rest[..slash] : rest;
         var database = slash >= 0 ? Uri.UnescapeDataString(rest[(slash + 1)..]) : string.Empty;
 
-        // Çoklu host: "h1:5432,h2:5433" → Npgsql Host=h1,h2 + Port=(ilki)
         var hosts = new List<string>();
         int? port = null;
         foreach (var part in authority.Split(',', StringSplitOptions.RemoveEmptyEntries))
@@ -77,7 +72,6 @@ public static class JdbcUrlConverter
             builder.Database = database;
         }
 
-        // ssl ve sslmode birbirini etkiler ve sırası önemsizdir: önce hepsi toplanır, sonra pgjdbc önceliğiyle çözülür
         string? ssl = null;
         string? sslMode = null;
         foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
@@ -101,8 +95,6 @@ public static class JdbcUrlConverter
         ApplySsl(builder, ssl, sslMode);
     }
 
-    // pgjdbc SslMode.of: sslmode verilmişse O geçerlidir (ssl yok sayılır); yoksa ssl=true ya da boş "ssl=" -> VERIFY_FULL
-    // (Npgsql'in Require'ı sertifikayı doğrulamaz, yani sessizce zayıflardı); ssl=false -> kapalı. İkisi de yoksa Npgsql varsayılanı kalır
     private static void ApplySsl(NpgsqlConnectionStringBuilder builder, string? ssl, string? sslMode)
     {
         if (sslMode is not null)
@@ -135,7 +127,6 @@ public static class JdbcUrlConverter
     {
         if (part.StartsWith('['))
         {
-            // IPv6: [::1]:5432
             var end = part.IndexOf(']');
             if (end > 0)
             {
@@ -153,7 +144,6 @@ public static class JdbcUrlConverter
             ? p
             : throw new SettingsException("Database URL contains an invalid port");
 
-    // Yalnızca anlamı net olan pgjdbc parametreleri; bilinmeyenler (ör. reWriteBatchInserts) Npgsql karşılığı olmadığından yok sayılır
     private static void ApplyParameter(NpgsqlConnectionStringBuilder builder, string key, string value)
     {
         switch (key.ToLowerInvariant())

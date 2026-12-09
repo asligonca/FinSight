@@ -9,13 +9,10 @@ using static FinSight.IntegrationTests.Auth.AuthTestSupport;
 
 namespace FinSight.IntegrationTests.Auth;
 
-// Java'da repository testi yok; üç repository'nin tüm sorguları gerçek PostgreSQL'de (+ @Modifying -> ExecuteUpdate/Delete)
 [Collection(DatabaseCollection.Name)]
 public class AuthRepositoryTests(PostgresTemplateFixture fixture)
 {
-    private static readonly DateTimeOffset Now = new(2099, 12, 7, 12, 0, 0, TimeSpan.Zero); // gerçek saatten (created_at) sonra olmalı; sabit tarih zamanla geçmişte kalıp check kısıtını bozmasın
-
-    // ---------- UserIdentityRepository ----------
+    private static readonly DateTimeOffset Now = new(2099, 12, 7, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
     public async Task Identities_addAndFind_storeEnumNameAndTimestampsFromTimeProvider()
@@ -89,8 +86,6 @@ public class AuthRepositoryTests(PostgresTemplateFixture fixture)
             .Should().Equal($"{other}:LOCAL", $"{userId}:GOOGLE");
     }
 
-    // ---------- user_identities kısıtları ----------
-
     [Fact]
     public async Task IdentityConstraints_areEnforcedWithTheirExactNames()
     {
@@ -113,8 +108,6 @@ public class AuthRepositoryTests(PostgresTemplateFixture fixture)
         (await ExpectViolationAsync(db, "INSERT INTO user_identities (user_id, provider, password_hash) VALUES (999999, 'LOCAL', 'h')"))
             .ConstraintName.Should().Be("fk_user_identities_user");
     }
-
-    // ---------- EmailVerificationTokenRepository ----------
 
     [Fact]
     public async Task VerificationTokens_findQueries_deleteUnusedKeepsUsedTokens()
@@ -175,11 +168,9 @@ public class AuthRepositoryTests(PostgresTemplateFixture fixture)
         var other = await InsertUserAsync(db, "b@example.com");
         await InsertVerificationTokenAsync(db, userId, "a@example.com", "h1", Now.AddDays(1));
 
-        // aynı kullanıcıya ikinci KULLANILMAMIŞ token: partial unique index
         (await ExpectViolationAsync(db,
             "INSERT INTO email_verification_tokens (user_id, email, token_hash, expires_at) VALUES (@u, 'a@example.com', 'h2', now() + interval '1 day')", ("u", userId)))
             .ConstraintName.Should().Be("uk_email_verification_tokens_user_active");
-        // kullanılmış token'lar sınırsız, başka kullanıcı serbest
         await InsertVerificationTokenAsync(db, userId, "a@example.com", "used-1", Now.AddDays(1), usedAt: Now);
         await InsertVerificationTokenAsync(db, userId, "a@example.com", "used-2", Now.AddDays(1), usedAt: Now);
         await InsertVerificationTokenAsync(db, other, "b@example.com", "h3", Now.AddDays(1));
@@ -208,8 +199,6 @@ public class AuthRepositoryTests(PostgresTemplateFixture fixture)
         });
     }
 
-    // ---------- RefreshTokenRepository ----------
-
     [Fact]
     public async Task RefreshTokens_addFindRevokeFamilyAndAll_updateOnlyUnrevokedRows()
     {
@@ -231,15 +220,15 @@ public class AuthRepositoryTests(PostgresTemplateFixture fixture)
             var repo = sp.GetRequiredService<IRefreshTokenRepository>();
             (await repo.FindByTokenHashAsync("f1-a", default))!.FamilyId.Should().Be(family1);
             (await repo.FindByTokenHashAsync("yok", default)).Should().BeNull();
-            (await repo.RevokeFamilyAsync(family1, Now, default)).Should().Be(2);   // zaten iptal edilen satır sayılmaz
+            (await repo.RevokeFamilyAsync(family1, Now, default)).Should().Be(2);
         });
         (await db.ScalarAsync<DateTimeOffset>("SELECT revoked_at FROM refresh_tokens WHERE token_hash = 'f1-old'")).Should().Be(earlier);
         (await db.ScalarAsync<DateTimeOffset>("SELECT revoked_at FROM refresh_tokens WHERE token_hash = 'f1-a'")).Should().Be(Now);
 
         var revokedForUser = await WithScopeAsync(harness, sp => sp.GetRequiredService<IRefreshTokenRepository>().RevokeAllForUserAsync(userId, Now.AddHours(1), default));
 
-        revokedForUser.Should().Be(1);   // yalnız f2-a kaldı
-        (await db.ScalarAsync<long>("SELECT count(*) FROM refresh_tokens WHERE revoked_at IS NULL")).Should().Be(1);   // diğer kullanıcının satırı
+        revokedForUser.Should().Be(1);
+        (await db.ScalarAsync<long>("SELECT count(*) FROM refresh_tokens WHERE revoked_at IS NULL")).Should().Be(1);
     }
 
     [Fact]
@@ -260,7 +249,7 @@ public class AuthRepositoryTests(PostgresTemplateFixture fixture)
         {
             var context = sp.GetRequiredService<FinSightDbContext>();
             var token = (await sp.GetRequiredService<IRefreshTokenRepository>().FindByTokenHashAsync("h1", default))!;
-            context.ChangeTracker.Entries<RefreshToken>().Should().BeEmpty();   // izlenmez: used_at yalnız atomik UPDATE ile yazılır
+            context.ChangeTracker.Entries<RefreshToken>().Should().BeEmpty();
             token.MarkUsed(Now);
             await context.SaveChangesAsync();
         });
@@ -292,7 +281,7 @@ public class AuthRepositoryTests(PostgresTemplateFixture fixture)
         var userId = await InsertUserAsync(db, "a@example.com");
         await InsertRefreshTokenAsync(db, userId, Guid.NewGuid(), "expired", Now.AddSeconds(-1), Now.AddDays(1));
         await InsertRefreshTokenAsync(db, userId, Guid.NewGuid(), "family-expired", Now.AddSeconds(-2), Now.AddSeconds(-1));
-        await InsertRefreshTokenAsync(db, userId, Guid.NewGuid(), "exactly-now", Now, Now);   // '<': tam şimdi SİLİNMEZ (Java gibi)
+        await InsertRefreshTokenAsync(db, userId, Guid.NewGuid(), "exactly-now", Now, Now);
         await InsertRefreshTokenAsync(db, userId, Guid.NewGuid(), "alive", Now.AddDays(1), Now.AddDays(2));
 
         var deleted = await WithScopeAsync(harness, sp => sp.GetRequiredService<IRefreshTokenRepository>().DeleteExpiredAsync(Now, default));
@@ -318,8 +307,6 @@ public class AuthRepositoryTests(PostgresTemplateFixture fixture)
             "INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at, family_expires_at) VALUES (999999, @f, 'h3', now(), now())", ("f", Guid.NewGuid())))
             .ConstraintName.Should().Be("fk_refresh_tokens_user");
     }
-
-    // ---------- ON DELETE CASCADE ----------
 
     [Fact]
     public async Task DeletingUser_cascadesToIdentitiesVerificationTokensAndRefreshTokens()

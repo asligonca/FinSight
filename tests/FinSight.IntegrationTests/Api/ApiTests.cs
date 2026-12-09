@@ -7,7 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FinSight.IntegrationTests.Api;
 
-// Gerçek Program'ın (ayar okuma, DI, ara katman) ayağa kalkışı. DB'siz varyant: FINSIGHT_MIGRATE=false.
 [Collection(DatabaseCollection.Name)]
 public class ApiTests(PostgresTemplateFixture fixture)
 {
@@ -28,14 +27,12 @@ public class ApiTests(PostgresTemplateFixture fixture)
         var response = await factory.CreateClient().GetAsync("/api/health");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        // Spring: "text/plain;charset=UTF-8" (HttpClient başlığı yeniden biçimlendirdiği için ham değere bakılır)
         response.Content.Headers.NonValidated["Content-Type"].ToString().Should().Be("text/plain;charset=UTF-8");
         response.Headers.GetValues("X-Frame-Options").Should().Equal("DENY");
         response.Headers.GetValues("X-Content-Type-Options").Should().Equal("nosniff");
         (await response.Content.ReadAsStringAsync()).Should().Be("Finsight API is running");
     }
 
-    // Spring requestMatchers(HttpMethod.GET, "/api/health") HEAD'i eşlemez: Java'da token'sız HEAD 401 alır (parite korunur)
     [Fact]
     public async Task Health_head_withoutToken_returns401_likeSpringSecurity()
     {
@@ -53,7 +50,6 @@ public class ApiTests(PostgresTemplateFixture fixture)
 
         var response = await factory.CreateClient().SendAsync(Authorized(factory, HttpMethod.Head, "/api/health"));
 
-        // Gövdeyi atmak sunucunun (Kestrel) işidir; TestServer atmaz, bu yüzden yalnızca durum kodu doğrulanır
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
@@ -105,7 +101,6 @@ public class ApiTests(PostgresTemplateFixture fixture)
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
-    // Uygulamanın kendi JwtService'iyle imzalı geçerli token
     private static HttpRequestMessage Authorized(WebApplicationFactory<Program> factory, HttpMethod method, string path)
     {
         var request = new HttpRequestMessage(method, path);
@@ -181,7 +176,6 @@ public class ApiTests(PostgresTemplateFixture fixture)
         (await db.ScalarAsync<long>("SELECT count(*) FROM flyway_schema_history")).Should().Be(5);
     }
 
-    // Java FinSightApplicationTests.contextLoads (@SpringBootTest + ddl-auto=validate): gerçek Program, TÜM modüller, migrate + şema doğrulaması
     [Fact]
     public async Task ContextLoads_wholeApplicationStartsAgainstRealDatabaseWithSchemaValidation()
     {
@@ -200,12 +194,10 @@ public class ApiTests(PostgresTemplateFixture fixture)
         using var client = factory.CreateClient();
 
         (await client.GetAsync("/api/health")).StatusCode.Should().Be(HttpStatusCode.OK);
-        // Zamanlanmış işler (varsayılan cron'larla) açılışta ayağa kalkar: iki arka plan servisi kayıtlı
         factory.Services.GetServices<Microsoft.Extensions.Hosting.IHostedService>()
             .Select(h => h.GetType().Name).Should().Contain(["AccountPurgeBackgroundService", "RefreshTokenCleanupBackgroundService"]);
     }
 
-    // ddl-auto=validate'in olumsuz yönü: model ile şema ayrışırsa uygulama AÇILMAZ (Spring bağlamı başlatmaz)
     [Fact]
     public async Task ContextLoads_schemaDriftedFromModel_stopsTheApplication()
     {

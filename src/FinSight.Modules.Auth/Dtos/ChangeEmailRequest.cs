@@ -3,7 +3,6 @@ using FinSight.SharedKernel.Validation;
 
 namespace FinSight.Modules.Auth.Dtos;
 
-// Kimlik doğrulama: CurrentPassword YA DA GoogleIdToken
 public sealed record ChangeEmailRequest(
     string? CurrentPassword,
     string? GoogleIdToken,

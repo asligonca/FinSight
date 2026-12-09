@@ -9,7 +9,6 @@ export const GOOGLE_UNAVAILABLE = 'Google ile giriş şu an kullanılamıyor.'
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
 const GIS_SRC = 'https://accounts.google.com/gsi/client'
 
-// Sol mavi tanıtım kartı + sağda form kartı; login ve register ortak kullanır.
 export function AuthShell({ headline, children }) {
   return (
     <Layout>
@@ -35,7 +34,6 @@ const TXN = [
   ['Market alışverişi', 'Bugün', '−₺1.284', 'cart', 'cart'],
 ]
 
-// Saf CSS/SVG örnek bakiye kartı (temsilî tutarlar).
 export function SamplePanel() {
   return (
     <div className="sample">
@@ -77,8 +75,6 @@ function GoogleLogo() {
   )
 }
 
-// "veya" ayraçlı Google düğmesi. Client id varsa Google'ın kendi düğmesi (GIS) çizilir ve ID token
-// POST /api/auth/google'a gider; yoksa düğme görünür kalır, tıklanınca kullanılamıyor mesajı çıkar.
 export function GoogleSignIn({ onError }) {
   const { loginWithGoogle } = useAuth()
   const nav = useNavigate()

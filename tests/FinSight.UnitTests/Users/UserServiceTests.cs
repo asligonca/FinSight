@@ -11,7 +11,6 @@ using UserEntity = FinSight.Modules.User.Entities.User;
 
 namespace FinSight.UnitTests.Users;
 
-// Java UserServiceTest (Mockito -> NSubstitute). Java'da @Transactional etkisizdi; burada PassThroughUnitOfWork
 public class UserServiceTests
 {
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
@@ -62,7 +61,6 @@ public class UserServiceTests
 
         await _userService.MarkEmailVerifiedAsync(1);
 
-        // save yok: dirty checking, unit of work commit'i UPDATE'i yazar
         user.EmailVerified.Should().BeTrue();
     }
 
@@ -157,8 +155,6 @@ public class UserServiceTests
         await _users.Received(1).DeleteByDeletedAtBeforeAsync(cutoff, Arg.Any<CancellationToken>());
     }
 
-    // ---------- Email değişikliği ----------
-
     [Fact]
     public async Task RequestEmailChange_freeEmail_setsNormalizedPendingEmailAndKeepsLoginEmail()
     {
@@ -176,7 +172,6 @@ public class UserServiceTests
     [Fact]
     public async Task RequestEmailChange_emailTakenByAnyone_throwsAndSetsNothing()
     {
-        // kendi mevcut adresi de "dolu" sayılır
         var user = NewUser();
         GivenUser(1, user);
         _users.ExistsByEmailAsync("baskasi@example.com", Arg.Any<CancellationToken>()).Returns(true);
@@ -213,7 +208,6 @@ public class UserServiceTests
     [Fact]
     public async Task ConfirmPendingEmail_takenMeanwhile_returnsFalseAndChangesNothing()
     {
-        // doğrulama linki gönderildikten sonra başkası bu adresle kayıt oldu
         var user = NewUser();
         user.RequestEmailChange("yeni@example.com");
         GivenUser(1, user);
@@ -231,8 +225,6 @@ public class UserServiceTests
 
         (await _userService.ConfirmPendingEmailAsync(1)).Should().BeFalse();
     }
-
-    // ---------- Profil güncelleme (PATCH) ----------
 
     private static UserEntity UserWithProfile()
     {
@@ -254,7 +246,7 @@ public class UserServiceTests
         profile.LastName.Should().Be("Yılmaz");
         profile.Phone.Should().Be("+905551234567");
         profile.Birthday.Should().Be(new DateOnly(1995, 4, 20));
-        await _users.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());   // Java flush()
+        await _users.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -286,7 +278,6 @@ public class UserServiceTests
     [Fact]
     public async Task UpdateProfile_phoneUniqueViolation_throwsPhoneAlreadyExists()
     {
-        // uk_users_phone flush'ta patlar
         GivenUser(1, UserWithProfile());
         _users.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(UniqueViolation("uk_users_phone"));
         var update = new ProfileUpdate(null, null, new ProfileUpdate.Change<string?>("+905559999999"), null);
@@ -320,8 +311,6 @@ public class UserServiceTests
 
     private static DbUpdateException UniqueViolation(string constraint)
         => new("unique violation", new PostgresException("duplicate key", "ERROR", "ERROR", "23505", constraintName: constraint));
-
-    // ---------- Java testinde olmayan (yeni) metotlar ----------
 
     [Fact]
     public async Task CreateUser_normalizesEmailAndSavesNewUser()
@@ -364,7 +353,6 @@ public class UserServiceTests
     [Fact]
     public async Task ExistsByEmail_turkishDottedCapitalI_isLowercasedLikeJava()
     {
-        // Java toLowerCase(Locale.ROOT): 'İ' -> "i̇" (i + U+0307); .NET ToLowerInvariant bunu "i" yapardı (karar #2)
         _users.ExistsByEmailAsync("i̇@example.com", Arg.Any<CancellationToken>()).Returns(true);
 
         (await _userService.ExistsByEmailAsync("İ@example.com")).Should().BeTrue();

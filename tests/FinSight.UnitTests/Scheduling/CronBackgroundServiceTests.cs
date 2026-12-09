@@ -5,7 +5,6 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace FinSight.UnitTests.Scheduling;
 
-// Spring @Scheduled(cron) karşılığı: zaman FakeTimeProvider ile ilerletilir, gerçek bekleme yok
 public class CronBackgroundServiceTests
 {
     private sealed class CountingService(string cron, TrackedFakeTimeProvider clock, CapturingLogger<CountingService> logger)
@@ -37,7 +36,6 @@ public class CronBackgroundServiceTests
             }
         }
 
-        // Gerçek zaman yalnız hata durumunda (10 sn zaman aşımı) devreye girer; bekleme sonucu doğrulanır, sessizce yutulmaz
         public async Task WaitForRunAsync()
             => (await _signal.WaitAsync(TimeSpan.FromSeconds(10))).Should().BeTrue("zamanlanmış iş 10 sn içinde çalışmalıydı");
     }
@@ -53,7 +51,6 @@ public class CronBackgroundServiceTests
 
         service.IsEnabled.Should().BeFalse();
         await service.StartAsync(CancellationToken.None);
-        // Kapalı servis ExecuteAsync'ten hemen döner: "kapalı" satırı yazıldıktan sonra görev tamamlanır (yoklama/uyku yok)
         await service.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(10));
         clock.Advance(TimeSpan.FromDays(10));
         await service.StopAsync(CancellationToken.None);
@@ -73,8 +70,6 @@ public class CronBackgroundServiceTests
         await service.StartAsync(CancellationToken.None);
         await clock.WaitForTimersAsync(1);
 
-        // 02:59 henüz erken: zamanlayıcı tetiklenmez. Gerçek zamanla beklemeye gerek yok; erken çalışma olsaydı aşağıdaki
-        // RunTimes doğrulaması (ilk çalışma tam 03:00) yakalar
         clock.Advance(TimeSpan.FromHours(2).Add(TimeSpan.FromMinutes(59)));
         service.Runs.Should().Be(0);
 
@@ -149,7 +144,6 @@ public class CronBackgroundServiceTests
         var service = new CountingService("0 0 0 1 1 *", clock, new CapturingLogger<CountingService>());
         await service.StartAsync(CancellationToken.None);
 
-        // 365 gün Task.Delay üst sınırını (~49 gün) aşar; gün gün parçalı bekleme sayesinde iş yine zamanında çalışır
         for (var day = 1; day <= 365 && service.Runs == 0; day++)
         {
             await clock.WaitForTimersAsync(day);
@@ -163,7 +157,7 @@ public class CronBackgroundServiceTests
 
     [Theory]
     [InlineData("")]
-    [InlineData("0 0 3 * *")]       // 5 alan: saniye yok
+    [InlineData("0 0 3 * *")]
     [InlineData("not a cron")]
     public void InvalidCron_failsAtConstruction(string cron)
     {

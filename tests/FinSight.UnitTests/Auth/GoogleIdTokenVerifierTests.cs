@@ -6,13 +6,12 @@ using static FinSight.UnitTests.Support.GoogleTestTokens;
 
 namespace FinSight.UnitTests.Auth;
 
-// Java GoogleIdTokenVerifierTest: gerçek RSA anahtarıyla imzalanmış token'lar, Google'ın JWKS'i yerine bellek anahtarı, KURALLAR aynı
 public class GoogleIdTokenVerifierTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-12-07T12:00:00Z");
 
     private static readonly RsaSecurityKey GoogleKey = NewKey();
-    private static readonly RsaSecurityKey AttackerKey = NewKey();   // aynı kid, FARKLI anahtar
+    private static readonly RsaSecurityKey AttackerKey = NewKey();
 
     private readonly InMemoryGoogleKeySource _keys = new(PublicOnly(GoogleKey));
     private readonly GoogleIdTokenVerifier _verifier;
@@ -41,7 +40,6 @@ public class GoogleIdTokenVerifierTests
     [Fact]
     public async Task Verify_issuerWithoutScheme_isAlsoAccepted()
     {
-        // Google iki biçimi de kullanır
         var token = Sign(With(ValidClaims(Now), "iss", "accounts.google.com"), GoogleKey);
 
         (await _verifier.VerifyAsync(token)).Sub.Should().Be("google-sub-123");
@@ -70,7 +68,6 @@ public class GoogleIdTokenVerifierTests
     [Fact]
     public async Task Verify_tokenForAnotherApplication_isRejected()
     {
-        // Başka bir uygulama için üretilmiş, imzası geçerli bir Google token'ı bizde işe yaramamalı
         var token = Sign(With(ValidClaims(Now), "aud", new[] { "baska-uygulama.apps.googleusercontent.com" }), GoogleKey);
 
         var act = () => _verifier.VerifyAsync(token);
@@ -138,13 +135,11 @@ public class GoogleIdTokenVerifierTests
         await act.Should().ThrowAsync<GoogleSignInUnavailableException>();
     }
 
-    // ---- Java'da olmayan, kuralları sıkılaştıran ek senaryolar ----
-
     [Fact]
     public void IsConfigured_requiresNonBlankClientIdAndKeySource()
     {
         new GoogleIdTokenVerifier(ClientId, _keys, TestClock.Create(Now)).IsConfigured.Should().BeTrue();
-        new GoogleIdTokenVerifier("   ", _keys, TestClock.Create(Now)).IsConfigured.Should().BeFalse();   // Java isBlank
+        new GoogleIdTokenVerifier("   ", _keys, TestClock.Create(Now)).IsConfigured.Should().BeFalse();
         new GoogleIdTokenVerifier(null, _keys, TestClock.Create(Now)).IsConfigured.Should().BeFalse();
         new GoogleIdTokenVerifier(ClientId, null, TestClock.Create(Now)).IsConfigured.Should().BeFalse();
     }
@@ -198,7 +193,6 @@ public class GoogleIdTokenVerifierTests
     [Fact]
     public async Task Verify_clockSkewOf60Seconds_isTolerated_butNotMore()
     {
-        // Java JwtTimestampValidator(60 sn): exp'ten 30 sn sonra hâlâ geçerli, 90 sn sonra değil
         var justExpired = With(ValidClaims(Now), "exp", Now.AddSeconds(-30).ToUnixTimeSeconds());
         var longExpired = With(ValidClaims(Now), "exp", Now.AddSeconds(-90).ToUnixTimeSeconds());
         var notYetValidWithinSkew = With(ValidClaims(Now), "nbf", Now.AddSeconds(30).ToUnixTimeSeconds());
@@ -282,7 +276,6 @@ public class GoogleIdTokenVerifierTests
     [Fact]
     public async Task Verify_truncationNeverSplitsASurrogatePair()
     {
-        // 99 harf + 😀 (2 kod birimi): Java substring(0,100) çiftin yarısını bırakıp geçersiz UTF-16 üretirdi; burada çift düşer
         var name = new string('a', 99) + "😀";
         var claims = With(With(ValidClaims(Now), "given_name", name), "family_name", name);
 
@@ -295,7 +288,6 @@ public class GoogleIdTokenVerifierTests
     [Fact]
     public async Task Verify_emailWithoutAtSign_usesFirstCharacterAsFallbackName()
     {
-        // Java email.substring(0, Math.max(1, indexOf('@'))): '@' yoksa ilk karakter
         var token = Sign(With(MinimalClaims(Now), "email", "mehmet"), GoogleKey);
 
         (await _verifier.VerifyAsync(token)).FirstName.Should().Be("m");

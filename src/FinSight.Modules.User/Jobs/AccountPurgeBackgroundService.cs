@@ -5,8 +5,6 @@ using Microsoft.Extensions.Logging;
 
 namespace FinSight.Modules.User.Jobs;
 
-// Java @Scheduled(cron = "${finsight.account.purge-cron}"): ACCOUNT_PURGE_CRON, varsayılan "0 0 3 * * *", "-" = kapalı.
-// DbContext scoped olduğundan her çalışmada yeni kapsam açılır.
 internal sealed class AccountPurgeBackgroundService(
     IServiceScopeFactory scopeFactory,
     AccountOptions options,

@@ -11,11 +11,9 @@ public sealed record MailRequested(long UserId, string Email, string RawToken) :
 
 public sealed record Ping(string Name);
 
-// Commit sonrası olay dağıtımı (Spring @TransactionalEventListener AFTER_COMMIT) ve @Transactional katılım kuralları
 [Collection(DatabaseCollection.Name)]
 public class UnitOfWorkTests(PostgresTemplateFixture fixture)
 {
-    // Test dinleyicisi: çağrı anında kullanıcı satırının DİĞER bağlantıdan görünüp görünmediğini de kaydeder (commit sonrası kanıtı)
     private sealed class Recorder(TestDatabase db)
     {
         public List<string> Calls { get; } = [];
@@ -91,8 +89,6 @@ public class UnitOfWorkTests(PostgresTemplateFixture fixture)
 
     private static async Task<long> UserCountAsync(TestDatabase db) => await db.ScalarAsync<long>("SELECT count(*) FROM users");
 
-    // ---- commit ----
-
     [Fact]
     public async Task Execute_commits_andFlushesChangesWithoutExplicitSaveChanges()
     {
@@ -131,7 +127,7 @@ public class UnitOfWorkTests(PostgresTemplateFixture fixture)
         });
 
         s.Recorder.Calls.Should().Equal("mail:7");
-        s.Recorder.RowVisible.Should().Equal(true);   // handler çalışırken satır başka bağlantıdan görünür = commit olmuş
+        s.Recorder.RowVisible.Should().Equal(true);
     }
 
     [Fact]
@@ -178,8 +174,6 @@ public class UnitOfWorkTests(PostgresTemplateFixture fixture)
         await act.Should().NotThrowAsync();
     }
 
-    // ---- rollback ----
-
     [Fact]
     public async Task Execute_workThrows_rollsBackAndDropsEventsAndRethrows()
     {
@@ -206,7 +200,7 @@ public class UnitOfWorkTests(PostgresTemplateFixture fixture)
         var act = async () => await s.Uow.ExecuteAsync(_ =>
         {
             s.Context.Set<TestUser>().Add(User("dup@example.com"));
-            s.Context.Set<TestUser>().Add(User("dup@example.com"));   // uk_users_email
+            s.Context.Set<TestUser>().Add(User("dup@example.com"));
             s.Events.Raise(new MailRequested(1, "dup@example.com", "raw"));
             return Task.CompletedTask;
         });
@@ -238,8 +232,6 @@ public class UnitOfWorkTests(PostgresTemplateFixture fixture)
         (await s.Db.ScalarAsync<string>("SELECT email FROM users")).Should().Be("b@example.com");
     }
 
-    // ---- transaction yok ----
-
     [Fact]
     public async Task Raise_outsideTransaction_isNotProcessed_evenAfterALaterCommit()
     {
@@ -267,8 +259,6 @@ public class UnitOfWorkTests(PostgresTemplateFixture fixture)
         inside.Should().BeTrue();
         s.Uow.InTransaction.Should().BeFalse();
     }
-
-    // ---- iç içe katılım ----
 
     [Fact]
     public async Task Execute_nested_joinsOuterTransactionAndDispatchesAfterOutermostCommit()
@@ -327,7 +317,6 @@ public class UnitOfWorkTests(PostgresTemplateFixture fixture)
     [Fact]
     public async Task Execute_nestedFailureSwallowedByOuter_commitFailsAsRollbackOnly()
     {
-        // Spring UnexpectedRollbackException: iç katılımcı hata aldı, dış katman yutup devam etti -> commit YAPILAMAZ
         await using var s = await CreateAsync();
 
         var act = async () => await s.Uow.ExecuteAsync(async ct =>
@@ -340,7 +329,6 @@ public class UnitOfWorkTests(PostgresTemplateFixture fixture)
             }
             catch (InvalidOperationException)
             {
-                // dış katman hatayı yuttu
             }
         });
 
@@ -373,8 +361,6 @@ public class UnitOfWorkTests(PostgresTemplateFixture fixture)
 
         (await UserCountAsync(s.Db)).Should().Be(1);
     }
-
-    // ---- handler hataları ----
 
     [Fact]
     public async Task Handler_throws_isCaughtAndLoggedWithUserIdOnly_dataStaysCommitted()

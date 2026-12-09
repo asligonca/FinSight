@@ -10,8 +10,6 @@ using static FinSight.UnitTests.Auth.Controllers.AuthWebHarness;
 
 namespace FinSight.UnitTests.Auth.Controllers;
 
-// Java AuthControllerTest (MockMvc -> TestServer): her Java testi aynı iddialarla. Servisler NSubstitute, kimlik gerçek JWT hattı.
-// "verifyNoInteractions(x)" -> x.ReceivedCalls() boş. Sonda: Java'da test edilmeyen uçlar (register ...) ve cookie/JSON/başlık ayrıntıları.
 public class AuthControllerTests
 {
     private const string LoginJson = "{\"email\":\"ali@example.com\",\"password\":\"cok-uzun-bir-sifre-123\"}";
@@ -19,8 +17,6 @@ public class AuthControllerTests
     private const string ChangeEmailJson = "{\"currentPassword\":\"cok-uzun-bir-sifre-123\",\"newEmail\":\"yeni@example.com\"}";
 
     private readonly AuthWebHarness _h = new();
-
-    // ---------- resend-verification ----------
 
     [Fact]
     public async Task ResendVerification_withoutToken_returns401AndDoesNotCallService()
@@ -50,7 +46,6 @@ public class AuthControllerTests
     [Fact]
     public async Task ResendVerification_bodyContainsOtherUserId_isIgnored()
     {
-        // IDOR/BOLA: gövdedeki userId yok sayılır, sadece token'ın sub'ı geçerli
         _h.EmailVerificationService.ResendAsync(2, Arg.Any<CancellationToken>()).Returns(ResendResult.SENT);
         await using var app = await _h.StartAsync();
 
@@ -99,8 +94,6 @@ public class AuthControllerTests
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
-    // ---------- login: silinme bekleyen hesap ----------
-
     [Fact]
     public async Task Login_pendingDeletion_returns403WithCodeAndPurgeDate()
     {
@@ -115,8 +108,6 @@ public class AuthControllerTests
         body.GetProperty("code").GetString().Should().Be("ACCOUNT_PENDING_DELETION");
         body.GetProperty("purgeAt").GetString().Should().Be("2027-01-04T12:00:00Z");
     }
-
-    // ---------- restore (Bearer yok, herkese açık) ----------
 
     [Fact]
     public async Task Restore_validCredentials_returns204WithoutToken()
@@ -142,8 +133,6 @@ public class AuthControllerTests
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await JsonAsync(response)).GetProperty("detail").GetString().Should().Be("Invalid email or password");
     }
-
-    // ---------- change-password ----------
 
     [Fact]
     public async Task ChangePassword_withoutToken_returns401AndDoesNotCallService()
@@ -197,8 +186,6 @@ public class AuthControllerTests
         (await JsonAsync(response)).GetProperty("code").GetString().Should().Be("INVALID_CURRENT_PASSWORD");
     }
 
-    // ---------- delete-account ----------
-
     [Fact]
     public async Task DeleteAccount_withoutToken_returns401AndDoesNotCallService()
     {
@@ -231,8 +218,6 @@ public class AuthControllerTests
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         _h.AuthService.ReceivedCalls().Should().BeEmpty();
     }
-
-    // ---------- change-email ----------
 
     [Fact]
     public async Task ChangeEmail_withoutToken_returns401AndDoesNotCallService()
@@ -295,8 +280,6 @@ public class AuthControllerTests
         (await JsonAsync(response)).GetProperty("code").GetString().Should().Be("EMAIL_NOT_VERIFIED");
     }
 
-    // ---------- login: refresh token cookie'de, gövdede DEĞİL ----------
-
     [Fact]
     public async Task Login_success_returnsAccessTokenInBodyAndRefreshTokenOnlyInHttpOnlyCookie()
     {
@@ -315,8 +298,6 @@ public class AuthControllerTests
         response.Headers.GetValues("Set-Cookie").Should().ContainSingle().Which.Should().Be(RawRefreshCookie);
         await _h.AuthService.Received(1).LoginAsync(new LoginRequest("ali@example.com", "cok-uzun-bir-sifre-123"), Arg.Any<CancellationToken>());
     }
-
-    // ---------- refresh ----------
 
     [Fact]
     public async Task Refresh_withoutCsrfHeader_returns403AndDoesNotCallService()
@@ -359,14 +340,12 @@ public class AuthControllerTests
             "{\"detail\":\"Refresh token is missing, invalid or expired\",\"status\":401,\"title\":\"Unauthorized\","
             + "\"code\":\"REFRESH_TOKEN_INVALID\"}");
         response.Headers.GetValues("Set-Cookie").Should().ContainSingle().Which.Should().Be(ClearedCookie);
-        // Java refresh 401'inde WWW-Authenticate yok (ResponseEntity gövdesi), cookie temizleme var
         response.Headers.Contains("WWW-Authenticate").Should().BeFalse();
     }
 
     [Fact]
     public async Task Refresh_lostTheRace_returnsTheSame401BodyButDoesNotTouchTheCookie()
     {
-        // Opus bulgusu 9: kaybeden istek geçerli bir istemcidir; cookie'yi silmek kazananın yeni cookie'sini ezerdi
         _h.AuthService.RefreshAsync("dup", Arg.Any<CancellationToken>()).Returns(RefreshResult.LostRace);
         await using var app = await _h.StartAsync();
 
@@ -392,8 +371,6 @@ public class AuthControllerTests
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         await _h.AuthService.Received(1).RefreshAsync(null, Arg.Any<CancellationToken>());
     }
-
-    // ---------- logout / logout-all ----------
 
     [Fact]
     public async Task Logout_withCookie_revokesSessionAndClearsCookieWithoutBearer()
@@ -442,8 +419,6 @@ public class AuthControllerTests
         cookie.Should().Be(ClearedCookie);
         await _h.AuthService.Received(1).LogoutAllAsync(2, Arg.Any<CancellationToken>());
     }
-
-    // ---------- Google ile giriş ----------
 
     [Fact]
     public async Task Google_validToken_returnsAccessTokenInBodyAndRefreshTokenInCookie_withoutBearer()
@@ -517,8 +492,6 @@ public class AuthControllerTests
         await _h.GoogleAuthService.Received(1).RestoreAsync(new GoogleLoginRequest("google-id-token"), Arg.Any<CancellationToken>());
     }
 
-    // ---------- providers + Google ile yeniden doğrulama ----------
-
     [Fact]
     public async Task Providers_withoutToken_returns401()
     {
@@ -553,7 +526,7 @@ public class AuthControllerTests
 
         var response = await app.Client.SendAsync(JwtTestSupport.Request(HttpMethod.Head, "/api/auth/providers", app.AccessToken(2)));
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);   // gövdeyi HEAD'de Kestrel keser (TestServer kesmez)
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -592,10 +565,6 @@ public class AuthControllerTests
         await _h.AuthService.Received(1).ChangePasswordAsync(2,
             new ChangePasswordRequest(null, "google-id-token", "yeni-cok-uzun-sifre-2"), Arg.Any<CancellationToken>());
     }
-
-    // ================= Java'da controller testi olmayan uçlar ve ek ayrıntılar =================
-
-    // ---------- register ----------
 
     [Fact]
     public async Task Register_valid_returns201WithEmailOnlyBody_withoutBearer()
@@ -657,7 +626,6 @@ public class AuthControllerTests
         _h.AuthService.ReceivedCalls().Should().BeEmpty();
     }
 
-    // Mevcut e-posta için servis sessizce aynı yanıtı döner; controller 409'a çevirecek bir istisna beklemez (e-posta sızıntısı kapalı)
     [Fact]
     public async Task Register_emailAlreadyRegistered_returnsTheSame201BodyAsANewRegistration()
     {
@@ -684,8 +652,6 @@ public class AuthControllerTests
         (await JsonAsync(response)).GetProperty("detail").GetString().Should().Be("Failed to read request");
         _h.AuthService.ReceivedCalls().Should().BeEmpty();
     }
-
-    // ---------- login ----------
 
     [Fact]
     public async Task Login_blankFields_returns400WithErrors()
@@ -721,7 +687,6 @@ public class AuthControllerTests
 
         var response = await app.Client.GetAsync("/api/auth/login");
 
-        // Java requestMatchers(POST, ...): GET izin listesinde değil, token'sız istek 401 alır
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
@@ -751,8 +716,6 @@ public class AuthControllerTests
         _h.AuthService.ReceivedCalls().Should().BeEmpty();
     }
 
-    // ---------- refresh / logout: cookie ve X-Requested-With ayrıntıları ----------
-
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
@@ -771,7 +734,6 @@ public class AuthControllerTests
     [Fact]
     public async Task Refresh_emptyCookieValue_isTreatedAsNoToken()
     {
-        // ASP.NET boş değerli cookie'yi hiç sunmaz (Spring "" verirdi); servis ikisini de aynı (geçersiz) sayar
         _h.AuthService.RefreshAsync(Arg.Is<string?>(t => string.IsNullOrEmpty(t)), Arg.Any<CancellationToken>()).Returns(RefreshResult.Invalid);
         await using var app = await _h.StartAsync();
 
@@ -831,7 +793,6 @@ public class AuthControllerTests
     [Fact]
     public async Task Controller_requiresForbiddenExceptionForMissingCsrfHeader()
     {
-        // ForbiddenException -> 403 eşlemesi gerçekten kayıtlı mı (başka bir yol 403 üretmiyor)
         await using var app = await _h.StartAsync();
 
         var response = await app.Client.SendAsync(Post(app, "/api/auth/logout"));

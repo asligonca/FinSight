@@ -7,7 +7,6 @@ using NSubstitute;
 
 namespace FinSight.UnitTests.Scheduling;
 
-// REFRESH_TOKEN_CLEANUP_CRON bağlantısı: zamanlama -> yeni kapsam -> RefreshTokenCleanupJob -> IRefreshTokenService
 public class RefreshTokenCleanupBackgroundServiceTests
 {
     private static (RefreshTokenCleanupBackgroundService Service, IRefreshTokenService Tokens, TrackedFakeTimeProvider Clock) Create(string cron)

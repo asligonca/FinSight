@@ -5,7 +5,6 @@ using NSubstitute;
 
 namespace FinSight.UnitTests.Users;
 
-// ICurrentUser: Java `Long.valueOf(jwt.getSubject())`
 public class CurrentUserTests
 {
     private static HttpContextCurrentUser For(params Claim[] claims)
@@ -18,7 +17,7 @@ public class CurrentUserTests
     [Theory]
     [InlineData("2", 2L)]
     [InlineData("9223372036854775807", long.MaxValue)]
-    [InlineData("+7", 7L)]       // Long.valueOf("+7") = 7
+    [InlineData("+7", 7L)]
     public void UserId_isTheNumericSubClaim(string subject, long expected)
     {
         For(new Claim("sub", subject)).UserId.Should().Be(expected);

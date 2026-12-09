@@ -3,12 +3,10 @@ using FinSight.Modules.Auth.Mail;
 
 namespace FinSight.UnitTests.Auth.Mail;
 
-// Java EmailVerificationController'ın görünüm kısmı: durum kodu + başlık/mesaj eşlemesi
 public class VerifyEmailPagesTests
 {
     private static VerifyEmailPages Pages() => new();
 
-    // Java verify-email-page.html'in Thymeleaf çıktısı (çalışan Java uygulamasından alındı): BAYT BAYT aynı olmalı
     private const string JavaPage = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n    <meta charset=\"UTF-8\">\n"
         + "    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <meta name=\"referrer\" content=\"no-referrer\">\n"
         + "    <title>Email doğrulama</title>\n</head>\n"
@@ -28,7 +26,6 @@ public class VerifyEmailPagesTests
     [Fact]
     public async Task RenderPage_escapesTokenLikeThymeleaf()
     {
-        // Java çıktısı: value="a&#39;&lt;&gt;&amp;&quot;b ç"
         (await Pages().RenderPageAsync("a'<>&\"b ç")).Should().Contain("value=\"a&#39;&lt;&gt;&amp;&quot;b ç\">");
     }
 

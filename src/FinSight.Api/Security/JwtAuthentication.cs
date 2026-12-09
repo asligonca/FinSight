@@ -12,12 +12,10 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace FinSight.Api.Security;
 
-// Java SecurityConfig + JwtConfig (oauth2ResourceServer.jwt): Bearer token HS256 ile doğrulanır, oturum yok, çerez yok.
 public static class JwtAuthentication
 {
     public static readonly TimeSpan ClockSkew = TimeSpan.FromSeconds(60);
 
-    // Önkoşul: AddFinSightSettings (JwtOptions) kaydı. Hatalı/zayıf JWT_SECRET'ta Program açılışta zaten durdurur
     public static IServiceCollection AddFinSightAuthentication(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
@@ -32,17 +30,12 @@ public static class JwtAuthentication
             .AddJwtBearer();
         services.AddSingleton<IConfigureOptions<JwtBearerOptions>, ConfigureJwtBearerOptions>();
 
-        // Java anyRequest().authenticated(): kimliği doğrulanmış olmak ya da izin listesinde olmak. Hiçbir uca yazılmamış
-        // (unutulmuş) controller de otomatik kilitli kalır; bilinmeyen yollar da bu politikaya girer
         services.AddSingleton<IAuthorizationHandler, AuthenticatedOrPublicHandler>();
         services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().AddRequirements(new AuthenticatedOrPublicRequirement()).Build());
         return services;
     }
 
-    // Sıra: kimlik doğrulama -> bozuk Bearer'ı reddet -> yetkilendirme. Bu hat, eşleşen uç olmayan (bilinmeyen) yollarda da
-    // çalışır ve 404 gövdesi ProblemDetailsMiddleware tarafından en dışta, bu hat bittikten SONRA üretildiği için
-    // token'sız istek 404 değil 401 alır (Spring: güvenlik filtreleri MVC'den önce).
     public static IApplicationBuilder UseFinSightAuthentication(this IApplicationBuilder app)
     {
         app.UseAuthentication();
@@ -50,8 +43,6 @@ public static class JwtAuthentication
         return app.UseAuthorization();
     }
 
-    // Spring BearerTokenAuthenticationFilter: Authorization başlığında Bearer token VARSA ve geçersizse, uç herkese açık olsa
-    // bile 401 (permitAll "token yoksa geç" demektir, "bozuk token'ı yok say" değil). Token hiç yoksa/Bearer değilse anonim devam.
     internal sealed class InvalidBearerMiddleware(RequestDelegate next)
     {
         public async Task InvokeAsync(HttpContext context)
@@ -83,10 +74,8 @@ internal sealed class AuthenticatedOrPublicHandler(IHttpContextAccessor accessor
     }
 }
 
-// OPUS-ARCH §4: MapInboundClaims=false (claim adı ham "sub"), yalnız HS256, issuer/audience doğrulanmaz, 60 sn saat toleransı
 internal sealed partial class ConfigureJwtBearerOptions(JwtOptions jwt, TimeProvider clock) : IConfigureNamedOptions<JwtBearerOptions>
 {
-    // Spring DefaultBearerTokenResolver
     [GeneratedRegex(@"^Bearer (?<token>[a-zA-Z0-9-._~+/]+=*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BearerPattern();
 
@@ -101,13 +90,12 @@ internal sealed partial class ConfigureJwtBearerOptions(JwtOptions jwt, TimeProv
 
         options.MapInboundClaims = false;
         options.SaveToken = false;
-        options.RequireHttpsMetadata = false; // uzak anahtar/metadata yok
+        options.RequireHttpsMetadata = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             IssuerSigningKey = new SymmetricSecurityKey(jwt.GetSecretBytes()),
             ValidateIssuerSigningKey = true,
             RequireSignedTokens = true,
-            // Token'daki alg'e güvenme: yalnız HS256 (alg=none, HS512 vb. reddedilir)
             ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
             ValidateIssuer = false,
             ValidateAudience = false,
@@ -124,8 +112,6 @@ internal sealed partial class ConfigureJwtBearerOptions(JwtOptions jwt, TimeProv
         };
     }
 
-    // Spring: başlık "bearer" ile başlıyorsa ama biçim bozuksa (boşluklu, geçersiz karakterli, token'sız) 401; başlık yoksa ya da
-    // başka şemaysa (Basic ...) anonim. .NET'in varsayılanı bozuk biçimi sessizce yok sayardı.
     private static Task OnMessageReceived(MessageReceivedContext context)
     {
         string? header = context.Request.Headers.Authorization.FirstOrDefault();
@@ -147,14 +133,12 @@ internal sealed partial class ConfigureJwtBearerOptions(JwtOptions jwt, TimeProv
         return Task.CompletedTask;
     }
 
-    // Token yok / sahte / süresi dolmuş / bozuk -> HEPSİ aynı cevap; iç sebep dışarı çıkmaz (WWW-Authenticate'te error= da yok)
     private static async Task OnChallenge(JwtBearerChallengeContext context)
     {
         context.HandleResponse();
         await ProblemDetailWriter.WriteAsync(context.HttpContext, FrameworkErrorMappings.Unauthorized());
     }
 
-    // Kimlik belli, yetki yok. Rol/politika olmadığı için bugün tetiklenmez; Java handleAccessDenied ile aynı gövde
     private static Task OnForbidden(ForbiddenContext context)
         => ProblemDetailWriter.WriteAsync(context.HttpContext, FrameworkErrorMappings.Forbidden());
 }

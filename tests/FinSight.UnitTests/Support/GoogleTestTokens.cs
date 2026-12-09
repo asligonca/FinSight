@@ -6,13 +6,11 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace FinSight.UnitTests.Support;
 
-// Gerçek RSA anahtarıyla imzalanmış Google ID token'ları: Google'ın JWKS'i yerine test anahtarı kullanılır, KURALLAR aynı
 public static class GoogleTestTokens
 {
     public const string ClientId = "finsight-test.apps.googleusercontent.com";
     public const string KeyId = "google-key";
 
-    // Java JwtClaimsSet.builder() ile aynı alanlar; sıra korunur
     public static Dictionary<string, object?> ValidClaims(DateTimeOffset now) => new()
     {
         ["iss"] = "https://accounts.google.com",
@@ -26,7 +24,6 @@ public static class GoogleTestTokens
         ["family_name"] = "Yılmaz",
     };
 
-    // email olmayan en küçük token
     public static Dictionary<string, object?> MinimalClaims(DateTimeOffset now) => new()
     {
         ["iss"] = "https://accounts.google.com",
@@ -47,14 +44,12 @@ public static class GoogleTestTokens
     public static string Sign(IDictionary<string, object?> claims, RsaSecurityKey key, string algorithm = SecurityAlgorithms.RsaSha256)
         => new JsonWebTokenHandler().CreateToken(JsonSerializer.Serialize(claims), new SigningCredentials(key, algorithm));
 
-    // Aynı kid'li başlık, HMAC imzası: algoritma karışıklığı saldırısı
     public static string SignWithHmac(IDictionary<string, object?> claims, string algorithm = SecurityAlgorithms.HmacSha256)
     {
         var secret = new SymmetricSecurityKey(RandomNumberGenerator.GetBytes(64)) { KeyId = KeyId };
         return new JsonWebTokenHandler().CreateToken(JsonSerializer.Serialize(claims), new SigningCredentials(secret, algorithm));
     }
 
-    // alg=none: imzasız token
     public static string Unsigned(IDictionary<string, object?> claims)
     {
         var header = Base64UrlEncoder.Encode($"{{\"alg\":\"none\",\"kid\":\"{KeyId}\"}}");
@@ -62,7 +57,6 @@ public static class GoogleTestTokens
     }
 }
 
-// Test için bellek anahtar kaynağı (üretimde HttpGoogleSigningKeySource)
 public sealed class InMemoryGoogleKeySource(params SecurityKey[] keys) : IGoogleSigningKeySource
 {
     public List<string?> RequestedKeyIds { get; } = [];

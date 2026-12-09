@@ -5,7 +5,6 @@ using System.Text.Json.Serialization;
 
 namespace FinSight.UnitTests.Support;
 
-// Java RegisterRequest / ChangeEmailRequest ile aynı kısıt kümesi
 public sealed record SampleRegisterRequest(
     [property: NotBlank("First name is required")]
     [property: Size("First name must be at most 100 characters", Max = 100)]
@@ -74,7 +73,6 @@ public sealed class TestController : ControllerBase
     [HttpGet("multi")]
     public IActionResult MultiGet() => Ok();
 
-    // Doğrulama sayfası gibi kendi Cache-Control'ünü koyan yanıt: Spring Pragma/Expires yazmaz
     [HttpGet("nostore")]
     public IActionResult NoStore()
     {
@@ -82,7 +80,6 @@ public sealed class TestController : ControllerBase
         return Ok();
     }
 
-    // Gerçek DTO'lar null olmayan tiptedir: eksik alan okunamayan gövde DEĞİL, @NotBlank hatasıdır
     [HttpPost("strict")]
     public IActionResult Strict([FromBody] SampleStrictRequest request) => Ok(new { request.Email });
 

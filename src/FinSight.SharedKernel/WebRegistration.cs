@@ -10,7 +10,6 @@ namespace FinSight.SharedKernel;
 
 public static class WebRegistration
 {
-    // Tüm Options sınıflarını doğrudan singleton olarak kaydeder (servisler somut tipi ister; IOptions<T> hiçbir yerde çözülmüyor)
     public static IServiceCollection AddFinSightSettings(this IServiceCollection services, FinSightSettings settings)
     {
         services.AddSingleton(settings);
@@ -33,7 +32,6 @@ public static class WebRegistration
         services.AddSingleton(options);
     }
 
-    // MVC: Jackson uyumlu JSON, modül controller'ları için genel doğrulama filtresi, ModelState otomatik 400'ü KAPALI
     public static IMvcBuilder AddFinSightControllers(this IServiceCollection services)
     {
         services.ConfigureHttpJsonOptions(o => FinSightJson.Configure(o.SerializerOptions));
@@ -47,19 +45,16 @@ public static class WebRegistration
             {
                 o.Filters.Add(new ValidationFilter());
                 o.Filters.Add(new JsonContentTypeFilter());
-                // Eksik/null alan "okunamayan gövde" DEĞİL, Bean Validation hatasıdır (@NotBlank): MVC'nin örtük [Required]'ı ModelState'i bozmasın
                 o.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
             })
             .AddJsonOptions(o => FinSightJson.Configure(o.JsonSerializerOptions))
             .ConfigureApiBehaviorOptions(o =>
             {
                 o.SuppressModelStateInvalidFilter = true;
-                // [ApiController] boş 4xx yanıtlara kendi ProblemDetails'ini (rfc type + traceId) ekler; gövdeyi ProblemDetailsMiddleware üretir
                 o.SuppressMapClientErrors = true;
             });
     }
 
-    // En dışa yakın konuma konur: sonrasındaki her şeyin hatasını ve gövdesiz 404/405/415 yanıtını yakalar
     public static IApplicationBuilder UseFinSightProblemDetails(this IApplicationBuilder app)
         => app.UseMiddleware<ProblemDetailsMiddleware>();
 }

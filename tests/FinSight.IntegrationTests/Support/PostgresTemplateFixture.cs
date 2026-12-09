@@ -4,9 +4,6 @@ using Npgsql;
 
 namespace FinSight.IntegrationTests.Support;
 
-// OPUS-ARCH §8: yerel PostgreSQL'de şablon veritabanı. Başta finsight_test_template yeniden kurulur ve MigrationRunner ile migrate edilir;
-// her test kendi veritabanını `CREATE DATABASE ... TEMPLATE` ile (migration tekrarlamadan, milisaniyeler içinde) alır ve sonda DROP ... WITH (FORCE).
-// Gerçek `finsight` veritabanına ASLA dokunulmaz: yalnızca finsight_test_ önekli adlar yaratılır/silinir.
 public sealed class PostgresTemplateFixture : IAsyncLifetime
 {
     public const string TemplateName = "finsight_test_template";
@@ -15,7 +12,6 @@ public sealed class PostgresTemplateFixture : IAsyncLifetime
     private readonly List<string> _created = [];
     private readonly object _lock = new();
 
-    // FINSIGHT_TEST_PG: sunucu bağlantısı (veritabanı adı olmadan). Varsayılan yerel postgres/postgres
     public static string ServerConnectionString { get; } =
         Environment.GetEnvironmentVariable("FINSIGHT_TEST_PG") ?? "Host=localhost;Username=postgres;Password=postgres";
 
@@ -28,7 +24,6 @@ public sealed class PostgresTemplateFixture : IAsyncLifetime
     public static string ConnectionStringFor(string database) => new NpgsqlConnectionStringBuilder(ServerConnectionString)
     {
         Database = database,
-        // Test veritabanı silinirken açık bağlantı kalmasın diye havuz kapalı
         Pooling = false,
     }.ConnectionString;
 
@@ -54,10 +49,8 @@ public sealed class PostgresTemplateFixture : IAsyncLifetime
         await DropAsync(TemplateName);
     }
 
-    // Migrate edilmiş şablonun kopyası (V1-V5 uygulanmış, flyway_schema_history dolu)
     public Task<TestDatabase> CreateDatabaseAsync() => CreateAsync(template: TemplateName);
 
-    // Boş veritabanı (migration testleri için)
     public Task<TestDatabase> CreateEmptyDatabaseAsync() => CreateAsync(template: null);
 
     private async Task<TestDatabase> CreateAsync(string? template)
@@ -83,7 +76,6 @@ public sealed class PostgresTemplateFixture : IAsyncLifetime
 
     private static async Task DropAsync(string name)
     {
-        // Güvenlik: yalnızca test önekli veritabanları silinir
         if (!name.StartsWith(NamePrefix, StringComparison.Ordinal))
         {
             throw new InvalidOperationException($"Refusing to drop database '{name}'");
@@ -100,14 +92,12 @@ public sealed class PostgresTemplateFixture : IAsyncLifetime
     }
 }
 
-// Tek bir testin veritabanı; Dispose'ta silinir
 public sealed class TestDatabase(string name, string connectionString, Func<string, Task> drop) : IAsyncDisposable
 {
     public string Name { get; } = name;
 
     public string ConnectionString { get; } = connectionString;
 
-    // Java tarzı JDBC URL (SPRING_DATASOURCE_URL / DB_URL testleri için)
     public string JdbcUrl
     {
         get
@@ -141,7 +131,6 @@ public sealed class TestDatabase(string name, string connectionString, Func<stri
         {
             return default;
         }
-        // GetFieldValue<T>: timestamptz -> DateTimeOffset, bigint -> long vb. doğrudan eşlenir
         return await reader.GetFieldValueAsync<T>(0);
     }
 
@@ -179,6 +168,5 @@ public sealed class TestDatabase(string name, string connectionString, Func<stri
 [CollectionDefinition(Name)]
 public sealed class DatabaseCollection : ICollectionFixture<PostgresTemplateFixture>
 {
-    // Tüm veritabanı testleri tek koleksiyonda: şablon bir kez kurulur, sınıflar sırayla çalışır
     public const string Name = "Database";
 }

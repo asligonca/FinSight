@@ -7,7 +7,6 @@ public class JavaTextTests
     [Fact]
     public void Lower_turkishDottedCapitalI_becomesIPlusCombiningDot()
     {
-        // Java "İ".toLowerCase(Locale.ROOT) = "i̇" (iki karakter); .NET 1:1 eşleme bunu vermez
         JavaCase.Lower("İSTANBUL@EXAMPLE.COM").Should().Be("i̇stanbul@example.com");
     }
 
@@ -16,7 +15,7 @@ public class JavaTextTests
     {
         JavaCase.Lower("Ayşe.Yılmaz+Tag@Example.COM").Should().Be("ayşe.yılmaz+tag@example.com");
         JavaCase.Lower("ÇĞÖÜ").Should().Be("çğöü");
-        JavaCase.Lower("I").Should().Be("i");   // Locale.ROOT: noktasız ı üretmez
+        JavaCase.Lower("I").Should().Be("i");
     }
 
     [Fact]
@@ -24,13 +23,12 @@ public class JavaTextTests
     {
         JavaCase.Lower("ΟΔΟΣ").Should().Be("οδος");
         JavaCase.Lower("ΣΟΦΟΣ").Should().Be("σοφος");
-        JavaCase.Lower("Σ").Should().Be("σ");   // tek başına: önünde harf yok
+        JavaCase.Lower("Σ").Should().Be("σ");
     }
 
     [Fact]
     public void Lower_supplementaryCharacters_areHandledAsWholeCodePoints()
     {
-        // Deseret capital long I (U+10400) -> small (U+10428)
         JavaCase.Lower("\U00010400").Should().Be("\U00010428");
     }
 
@@ -43,8 +41,8 @@ public class JavaTextTests
     [Theory]
     [InlineData("  a  ", "a")]
     [InlineData("\t\n a b \u0001", "a b")]
-    [InlineData(" a ", " a ")]        // trim() NBSP'yi atmaz (> U+0020)
-    [InlineData(" a ", " a ")]        // em space de atılmaz
+    [InlineData(" a ", " a ")]
+    [InlineData(" a ", " a ")]
     [InlineData("", "")]
     public void Trim_removesOnlyCharsUpToSpace(string input, string expected)
     {
@@ -55,9 +53,9 @@ public class JavaTextTests
     [InlineData("", true)]
     [InlineData("   ", true)]
     [InlineData("\t\r\n", true)]
-    [InlineData(" ", true)]            // em space: Character.isWhitespace true
-    [InlineData("\u001F", true)]            // unit separator: true
-    [InlineData(" ", false)]           // NBSP: false
+    [InlineData(" ", true)]
+    [InlineData("\u001F", true)]
+    [InlineData(" ", false)]
     [InlineData(" ", false)]
     [InlineData(" ", false)]
     [InlineData(" a ", false)]

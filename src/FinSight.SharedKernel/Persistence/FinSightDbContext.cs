@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace FinSight.SharedKernel.Persistence;
 
-// Modül entity'leri DbSet yerine Set<T>() ile kullanılır (repository'ler modüllerde, internal).
 public sealed class FinSightDbContext(DbContextOptions<FinSightDbContext> options, ModelAssemblyRegistry registry) : DbContext(options)
 {
     internal ModelAssemblyRegistry Registry { get; } = registry;
@@ -24,7 +23,6 @@ public sealed class FinSightDbContext(DbContextOptions<FinSightDbContext> option
     }
 }
 
-// Model önbellek anahtarına kayıtlı assembly kümesini ekler
 internal sealed class FinSightModelCacheKeyFactory : IModelCacheKeyFactory
 {
     public object Create(DbContext context, bool designTime)

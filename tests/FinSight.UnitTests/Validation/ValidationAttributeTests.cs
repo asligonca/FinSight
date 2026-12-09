@@ -4,28 +4,24 @@ namespace FinSight.UnitTests.Validation;
 
 public class ValidationAttributeTests
 {
-    // ---- @NotBlank ----
-
     [Theory]
     [InlineData(null, false)]
     [InlineData("", false)]
     [InlineData("   ", false)]
     [InlineData("\t\n", false)]
-    [InlineData("\u0001", false)]          // trim() ≤ U+0020 atar
+    [InlineData("\u0001", false)]
     [InlineData("a", true)]
     [InlineData(" a ", true)]
-    [InlineData(" ", true)]           // NBSP trim() ile atılmaz: NotBlank GEÇERLİ sayar (Java'daki gibi)
+    [InlineData(" ", true)]
     [InlineData(" ", true)]
     public void NotBlank_followsJavaTrimSemantics(string? value, bool valid)
     {
         new NotBlankAttribute("m").IsValid(value).Should().Be(valid);
     }
 
-    // ---- @Size ----
-
     [Theory]
-    [InlineData(null, true)]               // null geçerli
-    [InlineData("", false)]                // min=1
+    [InlineData(null, true)]
+    [InlineData("", false)]
     [InlineData("a", true)]
     [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false)]
     public void Size_minOneMax100_nullIsValid(string? value, bool valid)
@@ -47,12 +43,9 @@ public class ValidationAttributeTests
     [Fact]
     public void Size_countsUtf16CodeUnitsLikeJavaStringLength()
     {
-        // 😀 Java'da length() = 2
         new SizeAttribute("m") { Max = 1 }.IsValid("😀").Should().BeFalse();
         new SizeAttribute("m") { Max = 2 }.IsValid("😀").Should().BeTrue();
     }
-
-    // ---- @AssertTrue ----
 
     [Theory]
     [InlineData(true, true)]
@@ -63,25 +56,23 @@ public class ValidationAttributeTests
         new AssertTrueAttribute("m").IsValid(value).Should().Be(valid);
     }
 
-    // ---- @Email (Hibernate Validator) ----
-
     [Theory]
     [InlineData("ayse@example.com")]
     [InlineData("ayse.yilmaz@example.com")]
     [InlineData("ayse+tag@example.co.uk")]
-    [InlineData("a@b")]                                   // TLD zorunlu değil
+    [InlineData("a@b")]
     [InlineData("user@localhost")]
     [InlineData("o'brien@example.com")]
     [InlineData("a_b-c@sub.example-site.org")]
-    [InlineData("\"quoted local\"@example.com")]          // tırnaklı yerel kısım
-    [InlineData("\"a@b\"@example.com")]                   // '@' tırnak içinde
+    [InlineData("\"quoted local\"@example.com")]
+    [InlineData("\"a@b\"@example.com")]
     [InlineData("user@[192.168.0.1]")]
     [InlineData("user@[IPv6:2001:db8::1]")]
-    [InlineData("üser@example.com")]                      // yerel kısımda \u0080-￿
-    [InlineData("ayse@bücher.example")]                   // IDN alan adı
+    [InlineData("üser@example.com")]
+    [InlineData("ayse@bücher.example")]
     [InlineData("AYSE@EXAMPLE.COM")]
     [InlineData("1@2.3")]
-    [InlineData("")]                                      // boş geçerli (NotBlank ayrı bakar)
+    [InlineData("")]
     [InlineData(null)]
     public void Email_valid(string? value)
     {
@@ -93,7 +84,7 @@ public class ValidationAttributeTests
     [InlineData("@example.com")]
     [InlineData("user@")]
     [InlineData("user@.com")]
-    [InlineData("user@example.")]                         // sondaki nokta
+    [InlineData("user@example.")]
     [InlineData("user@example..com")]
     [InlineData(".user@example.com")]
     [InlineData("user.@example.com")]
@@ -126,8 +117,8 @@ public class ValidationAttributeTests
     public void Email_domainLongerThan255_isInvalid()
     {
         var label = new string('a', 63);
-        var ok = $"{label}.{label}.{label}.{new string('a', 61)}";   // 63*3 + 3 nokta + 61 = 253
-        var tooLong = ok + ".abc";                                   // 257
+        var ok = $"{label}.{label}.{label}.{new string('a', 61)}";
+        var tooLong = ok + ".abc";
 
         new EmailAttribute("m").IsValid("u@" + ok).Should().BeTrue();
         new EmailAttribute("m").IsValid("u@" + tooLong).Should().BeFalse();
@@ -136,7 +127,6 @@ public class ValidationAttributeTests
     [Fact]
     public void Email_labelLongerThan63_isInvalid()
     {
-        // IDN.toASCII 63 baytı aşan etiketi reddeder
         new EmailAttribute("m").IsValid("u@" + new string('a', 64) + ".com").Should().BeFalse();
     }
 

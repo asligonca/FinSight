@@ -3,8 +3,6 @@ using FinSight.SharedKernel.Validation;
 
 namespace FinSight.Modules.Auth.Dtos;
 
-// Hassas işlemlerde (hesap silme vb.) kimliği tekrar doğrulamak için: çalınmış access token tek başına yetmesin.
-// CurrentPassword YA DA GoogleIdToken
 public sealed record ConfirmPasswordRequest(string? CurrentPassword, string? GoogleIdToken)
 {
     [JsonIgnore]

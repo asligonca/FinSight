@@ -2,9 +2,6 @@ using Microsoft.Net.Http.Headers;
 
 namespace FinSight.SharedKernel.Web;
 
-// Tomcat/Spring istek yereli (AcceptHeaderLocaleResolver -> request.getLocale()) ve Content-Language biçimi (Locale.toLanguageTag).
-// Ölçülen Java davranışı: en yüksek q'lu etiket seçilir (eşitse ilk), "tr-TR" -> "tr-TR", "EN-us" -> "en-US", "*" -> "und",
-// başlık yok/ayrıştırılamaz -> sunucu yereli "en-US". Betik etiketleri (zh-Hant-TW) gibi uç durumlar taklit edilmez.
 public static class RequestLocale
 {
     public const string Default = "en-US";

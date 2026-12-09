@@ -5,7 +5,6 @@ using System.Text.RegularExpressions;
 
 namespace FinSight.SharedKernel.Migrations;
 
-// Flyway sürümlü migration: V<sürüm>__<açıklama>.sql
 public sealed partial class MigrationScript
 {
     [GeneratedRegex(@"^V(?<version>\d+(?:[._]\d+)*)__(?<description>.+)\.sql$")]
@@ -22,13 +21,10 @@ public sealed partial class MigrationScript
         Checksum = FlywayChecksum.Compute(content);
     }
 
-    // Flyway sürüm dizgesi: "1", "1.1" ("_" noktaya çevrilir)
     public string Version { get; }
 
-    // Flyway: alt çizgiler boşluğa çevrilir ("create_users" -> "create users")
     public string Description { get; }
 
-    // flyway_schema_history.script: dosya adı
     public string Script { get; }
 
     public byte[] Content { get; }
@@ -53,7 +49,6 @@ public sealed partial class MigrationScript
 
     public static MigrationScript Create(string fileName, string sql) => Create(fileName, new System.Text.UTF8Encoding(false).GetBytes(sql));
 
-    // Api assembly'sinde EmbeddedResource olarak gömülü db/migration/*.sql dosyalarını sürüm sırasıyla yükler
     public static IReadOnlyList<MigrationScript> LoadEmbedded(Assembly assembly)
     {
         var scripts = new List<MigrationScript>();
@@ -80,7 +75,6 @@ public sealed partial class MigrationScript
 
     private static string CompareKey(string version) => string.Join('.', version.Split('.').Select(p => BigInteger.Parse(p, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture)));
 
-    // Sayısal sürüm karşılaştırma ("2" < "10", "1" < "1.1")
     public static int CompareVersions(string a, string b)
     {
         var pa = a.Split('.');

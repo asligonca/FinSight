@@ -8,7 +8,6 @@ const fmt = (opts) => new Intl.DateTimeFormat('tr-TR', opts)
 const longDate = fmt({ dateStyle: 'long' })
 const dayName = fmt({ weekday: 'long', day: 'numeric', month: 'long' })
 
-// Her saniye değil, geri sayım gerektiğinde tik atan basit zamanlayıcı.
 function useNow(interval) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
@@ -50,12 +49,11 @@ const NEXT = [
 function CopyButton({ value, label }) {
   const [done, setDone] = useState(false)
   async function copy() {
-    try { await navigator.clipboard.writeText(String(value)); setDone(true); setTimeout(() => setDone(false), 1500) } catch { /* pano izni yok */ }
+    try { await navigator.clipboard.writeText(String(value)); setDone(true); setTimeout(() => setDone(false), 1500) } catch {}
   }
   return <button type="button" className="icon-btn" aria-label={done ? 'Kopyalandı' : label} onClick={copy}><Icon name={done ? 'check' : 'copy'} size={15} /></button>
 }
 
-// E-posta doğrulama kartı. Tekrar gönderme 429 + Retry-After verirse düğme geri sayımla kilitlenir.
 function VerifyCard({ profile }) {
   const { token, loadProfile } = useAuth()
   const [busy, setBusy] = useState(false)

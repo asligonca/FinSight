@@ -5,7 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FinSight.IntegrationTests.Persistence;
 
-// Java ddl-auto=validate karşılığı. Model boşken de çalışmalı; modül entity'leri gelince kapsam kendiliğinden genişler.
 [Collection(DatabaseCollection.Name)]
 public class SchemaValidatorTests(PostgresTemplateFixture fixture)
 {
@@ -130,7 +129,6 @@ public class SchemaValidatorTests(PostgresTemplateFixture fixture)
     [Fact]
     public async Task ExtraDatabaseColumnsAndTables_areNotErrors()
     {
-        // Hibernate validate de DB'deki fazlalığa karışmaz: users'ın modelde olmayan pending_email kolonu ve tüm diğer tablolar
         await using var db = await fixture.CreateDatabaseAsync();
         await db.ExecuteAsync("ALTER TABLE users ADD COLUMN extra_note TEXT");
         await using var harness = TestHarness.Create(db, Variants.Valid);

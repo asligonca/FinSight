@@ -32,7 +32,6 @@ public class BCryptPasswordHasherTests
         _hasher.Verify("", hash).Should().BeFalse();
     }
 
-    // Spring BCryptPasswordEncoder'ın (jBCrypt/OpenBSD) ürettiği hash'ler: Java ile yazılmış mevcut kullanıcılar giriş yapabilmeli
     [Theory]
     [InlineData("U*U", "$2a$05$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW")]
     [InlineData("U*U*", "$2a$05$CCCCCCCCCCCCCCCCCCCCC.VGOzA784oUp/Z0DY336zx7pLYAy0lwK")]
@@ -44,7 +43,7 @@ public class BCryptPasswordHasherTests
     }
 
     [Theory]
-    [InlineData("$2y$05$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW")]   // $2y$ Spring'de geçerli, aynı algoritma
+    [InlineData("$2y$05$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW")]
     [InlineData("$2b$05$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW")]
     public void Verify_2yAnd2bPrefixes_areAcceptedLikeSpring(string hash)
     {
@@ -65,13 +64,11 @@ public class BCryptPasswordHasherTests
     [InlineData("not-a-hash")]
     [InlineData("$2a$10$tooshort")]
     [InlineData("$1$salt$hash")]
-    [InlineData("$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhW!")]   // izin verilmeyen karakter
+    [InlineData("$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhW!")]
     public void Verify_malformedHash_isFalse_withoutThrowing(string hash)
     {
         _hasher.Verify("whatever-password-1234", hash).Should().BeFalse();
     }
-
-    // ---- karar #1: 72 BAYT (UTF-8) sınırı ----
 
     [Fact]
     public void Hash_exactly72Bytes_isAccepted_and73BytesIsRejected()
@@ -87,7 +84,6 @@ public class BCryptPasswordHasherTests
     [Fact]
     public void Hash_fewCharactersButMoreThan72Utf8Bytes_isRejected()
     {
-        // 40 karakter ama 80 bayt ("ş" = 2 bayt): karakter sayısı 15-72 arasında olsa da BCrypt sonunu yok sayardı
         var act = () => _hasher.Hash(new string('ş', 40));
 
         act.Should().Throw<ArgumentException>();
@@ -98,7 +94,6 @@ public class BCryptPasswordHasherTests
     {
         var hash = _hasher.Hash(new string('a', 72));
 
-        // BCrypt'in kendi davranışı olan "kes ve eşleştir" kapalı: sonu farklı şifre eşleşmez
         _hasher.Verify(new string('a', 72) + "SONRAKİ", hash).Should().BeFalse();
     }
 
@@ -110,14 +105,10 @@ public class BCryptPasswordHasherTests
         act.Should().Throw<ArgumentNullException>();
     }
 
-    // ---- sahte hash ile timing koruması ----
-
     [Fact]
     public void Verify_withoutHash_isFalse_andSpendsTheTimeOfARealBcryptVerification()
     {
-        // Süre karşılaştırması CI'da gürültülü olabilir: yalnız "bir BCrypt doğrulaması kadar iş yapıldı"yı (>= ~birkaç ms) denetleriz;
-        // BCrypt work factor 10 tipik olarak 40-100 ms sürer, atlanmış doğrulama mikrosaniyede biter.
-        _hasher.Verify("warm-up-password-123", null);   // JIT ısınması
+        _hasher.Verify("warm-up-password-123", null);
 
         var started = System.Diagnostics.Stopwatch.StartNew();
         var result = _hasher.Verify("some-password-1234567", null);
@@ -130,7 +121,6 @@ public class BCryptPasswordHasherTests
     [Fact]
     public void Verify_withoutHash_neverMatchesAnyPassword_evenTheOneTheDummyHashWasMadeFrom()
     {
-        // Sahte hash rastgele bir şifreden üretilir, ama hash == null her zaman false döner (sonuç atılır)
         var hasher = new BCryptPasswordHasher();
 
         for (var i = 0; i < 3; i++)

@@ -34,14 +34,12 @@ a { color: var(--blue); text-underline-offset: 3px; }
 .btn-solid:focus-visible { outline-color: var(--ink); }
 .wrap { width: var(--wrap-w); margin-inline: auto; }
 .muted { color: var(--ink-2); }
-/* Klavyeyle ilk Tab'ta görünür; dışında ekran dışına taşmadan gizli kalır (yalnızca ekran okuyucuya açık) */
 .skip-link { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); background: var(--ink); color: #fff; z-index: 50; }
 .skip-link:focus { width: auto; height: auto; clip-path: none; padding: .6rem 1rem; border-radius: 0 0 12px 0; }
 [id] { scroll-margin-top: 90px; }
 .section[id] { scroll-margin-top: 0; }
 main:not(.is-home) { padding-top: var(--nav); }
 
-/* Üst menü */
 .header { position: sticky; top: 0; z-index: 20; margin-bottom: calc(-1 * var(--nav)); background: rgba(255, 255, 255, .92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
 .header-row { display: flex; align-items: center; gap: 2rem; min-height: 76px; }
 .logo { display: inline-flex; align-items: center; min-height: 44px; gap: .6rem; color: var(--ink); font-weight: 800; font-size: 1.45rem; text-decoration: none; letter-spacing: -0.04em; }
@@ -69,7 +67,6 @@ main:not(.is-home) { padding-top: var(--nav); }
 .avatar-xs { width: 24px; height: 24px; border-radius: 50%; font-size: .68rem; background: var(--soft); color: var(--blue); }
 .avatar-lg { width: 60px; height: 60px; border-radius: 20px; font-size: 1.35rem; box-shadow: 0 10px 24px rgba(47, 91, 255, .3); }
 
-/* Düğmeler */
 .btn { font: 700 .95rem/1 var(--font); letter-spacing: -0.01em; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: 0 1.3rem; border-radius: 99px; border: 1px solid transparent; cursor: pointer; text-decoration: none; transition: background-color .15s, box-shadow .15s, border-color .15s; }
 .btn-solid { background: var(--blue); color: #fff; box-shadow: 0 8px 20px rgba(47, 91, 255, .3); }
 .btn-solid:hover { background: var(--blue-dark); }
@@ -87,7 +84,6 @@ main:not(.is-home) { padding-top: var(--nav); }
 .status-up .dot { background: #12b76a; }
 .status-down .dot { background: var(--err); }
 
-/* Ana sayfa: ilk ekranda yalnız hero, her bölüm bir ekran (en az 100svh), tek kap (.wrap) */
 .hero { position: relative; min-height: 100svh; display: flex; align-items: center; padding: calc(var(--nav) + 2rem) 0 4rem; overflow: hidden; background: radial-gradient(60% 70% at 85% 25%, #e3e9ff 0%, rgba(227, 233, 255, 0) 70%), linear-gradient(180deg, #fff 0%, #f7f8fd 100%); }
 .hero > .wrap { width: var(--wrap-w); }
 .hero-text { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; align-items: start; }
@@ -102,7 +98,6 @@ main:not(.is-home) { padding-top: var(--nav); }
 .ticks li { display: inline-flex; align-items: center; gap: .4rem; }
 .ticks svg { color: #0b7a44; }
 
-/* Hero'daki ürün penceresi: hesap sayfasının gerçek bileşenleri, tıklanmaz kopya */
 .appwin { background: var(--surface); border: 1px solid var(--line); border-radius: 24px; box-shadow: 0 40px 80px rgba(30, 50, 140, .18); overflow: hidden; }
 .appwin-bar { display: flex; gap: 6px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: #fafbfe; }
 .appwin-bar i { width: 10px; height: 10px; border-radius: 50%; background: #d5dbe8; }
@@ -145,7 +140,6 @@ main:not(.is-home) { padding-top: var(--nav); }
 .ti-brown { background: #f6ece4; color: #9a5a2c; }
 .ti-yellow { background: #fff6cc; color: #c58a00; }
 
-/* Bölümler: her biri en az bir ekran, başlık üstte, aynı boşluklar */
 .section { min-height: 100svh; display: flex; align-items: center; padding: calc(var(--nav) + 3.5rem) 0 4.5rem; }
 .section > .wrap { width: var(--wrap-w); }
 .ground-white { background: var(--surface); }
@@ -203,7 +197,6 @@ main:not(.is-home) { padding-top: var(--nav); }
 .faq dt { font-weight: 700; letter-spacing: -0.02em; }
 .faq dd { margin: .3rem 0 0; color: var(--ink-2); }
 
-/* Alt bilgi (ana sayfada kapanış ekranı: çağrı + alt bilgi tek ekranda) */
 .footer { margin-top: 5rem; background: var(--surface); border-top: 1px solid var(--line); padding-block: 3.5rem 2rem; }
 .footer.closing { margin-top: 0; min-height: 100svh; display: flex; padding: calc(var(--nav) + 1rem) 0 1.5rem; }
 .footer.closing > .wrap { display: flex; flex-direction: column; justify-content: space-between; gap: 3rem; }
@@ -222,7 +215,6 @@ main:not(.is-home) { padding-top: var(--nav); }
 .footer-legal > p:last-child { grid-column: 7 / 13; }
 .footer.closing .footer-legal { margin-top: 0; }
 
-/* Giriş / kayıt */
 .auth { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; padding-block: 2.5rem 1rem; align-items: stretch; }
 .promo { position: relative; overflow: hidden; border-radius: 40px; padding: 3.5rem 3.5rem 0; color: #fff; background: linear-gradient(145deg, #3159ff 0%, #1d3fd8 60%, #1230b8 100%); display: flex; flex-direction: column; min-height: 640px; }
 .promo h2 { font-size: clamp(2.2rem, 3.6vw, 3rem); font-weight: 800; letter-spacing: -0.055em; line-height: 1.05; max-width: 11em; }
@@ -270,7 +262,6 @@ main:not(.is-home) { padding-top: var(--nav); }
 .alert-ok { background: var(--ok-bg); color: #0b6b3b; }
 .alert-info { background: var(--info-bg); color: #1d3a8a; }
 
-/* Hesap */
 .account { padding-block: 2.5rem 1rem; }
 .greet { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.75rem; }
 .greet h1 { font-size: clamp(2rem, 4vw, 2.9rem); font-weight: 800; letter-spacing: -0.055em; }
@@ -360,7 +351,6 @@ main:not(.is-home) { padding-top: var(--nav); }
   .sk-title { width: 180px; }
 }
 
-/* Düğmeler ve girişte hero: yalnızca ince imleçte hareket; sıra: yükselme, basma */
 @media (hover: hover) and (pointer: fine) {
   .btn { transition: transform .15s var(--ease), background-color .15s, box-shadow .15s, border-color .15s; }
   .btn:hover { transform: translateY(-1px); }

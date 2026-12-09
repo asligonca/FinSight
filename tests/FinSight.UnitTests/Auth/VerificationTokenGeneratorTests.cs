@@ -3,16 +3,12 @@ using FinSight.Modules.Auth.Security;
 
 namespace FinSight.UnitTests.Auth;
 
-// Java VerificationTokenGeneratorTest
 public class VerificationTokenGeneratorTests
 {
-    // Resmi SHA-256 test değeri (NIST): SHA-256("abc"). Elle yazıldı, kodla hesaplatılmadı.
     private const string AbcSha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
-    // Base64URL alfabesi: harf, rakam, '-' ve '_'. '+', '/' ve '=' yok.
     private const string UrlSafe = "^[A-Za-z0-9_-]+$";
 
-    // Bağımlılığı yok (DB yok, saat yok) -> düz new
     private readonly VerificationTokenGenerator _generator = new();
 
     [Fact]
@@ -54,13 +50,11 @@ public class VerificationTokenGeneratorTests
     [Fact]
     public void Hash_null_throwsNullReferenceEquivalent()
     {
-        // Java NullPointerException("rawToken zorunlu") -> ArgumentNullException, aynı mesaj
         var act = () => _generator.Hash(null!);
 
         act.Should().Throw<ArgumentNullException>().WithParameterName("rawToken").WithMessage("rawToken zorunlu*");
     }
 
-    // Java'da yok: Spring ile birebir parmak izi için hex KÜÇÜK harf (HexFormat.of()) ve UTF-8 olmalı
     [Fact]
     public void Hash_isLowercaseHexOfTheUtf8Bytes()
     {

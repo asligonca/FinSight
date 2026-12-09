@@ -1,10 +1,8 @@
-<!-- Razor SDK: Mail bileşenleri (.razor) derlenir; HtmlRenderer ile Thymeleaf şablonlarının yerini alır -->
 <Project Sdk="Microsoft.NET.Sdk.Razor">
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="BCrypt.Net-Next" />
     <PackageReference Include="MailKit" />
-    <!-- JWT üretimi/Google ID token doğrulaması için Microsoft.IdentityModel (JsonWebTokenHandler) -->
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
   </ItemGroup>
   <ItemGroup>

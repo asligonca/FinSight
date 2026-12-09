@@ -1,9 +1,7 @@
 namespace FinSight.Modules.Auth.Entities;
 
-// email_verification_tokens tablosu. Public setter YOK. created_at'i SaveChanges interceptor'ı TimeProvider'dan yazar.
 internal sealed class EmailVerificationToken
 {
-    // EF için (Java: protected no-arg ctor)
     private EmailVerificationToken()
     {
     }
@@ -13,7 +11,6 @@ internal sealed class EmailVerificationToken
         UserId = userId;
         Email = email ?? throw new ArgumentNullException(nameof(email), "email zorunlu");
         TokenHash = tokenHash ?? throw new ArgumentNullException(nameof(tokenHash), "tokenHash zorunlu");
-        // timestamptz'e yalnız UTC ofsetli değer yazılabilir
         ExpiresAt = expiresAt.ToUniversalTime();
     }
 
@@ -31,7 +28,6 @@ internal sealed class EmailVerificationToken
 
     public DateTimeOffset CreatedAt { get; private set; }
 
-    // Yeni token üret: ham token değil, SHA-256 hash'i saklanır
     public static EmailVerificationToken Issue(long userId, string email, string tokenHash, DateTimeOffset expiresAt)
         => new(userId, email, tokenHash, expiresAt);
 
@@ -41,7 +37,6 @@ internal sealed class EmailVerificationToken
 
     public bool IsUsable(DateTimeOffset now) => !IsUsed && !IsExpired(now);
 
-    // Ders 13: token, gönderildiği email hâlâ güncel ise geçerli
     public bool IsIssuedFor(string currentEmail) => string.Equals(Email, currentEmail, StringComparison.Ordinal);
 
     public void MarkUsed(DateTimeOffset now)
@@ -53,7 +48,6 @@ internal sealed class EmailVerificationToken
         UsedAt = now.ToUniversalTime();
     }
 
-    // Java: id null ise (henüz kaydedilmemiş) yalnız aynı nesne eşittir; hashCode sabit (id atanınca değişmesin)
     public override bool Equals(object? obj)
         => ReferenceEquals(this, obj) || (obj is EmailVerificationToken other && Id != 0 && Id == other.Id);
 

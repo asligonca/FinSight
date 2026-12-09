@@ -5,7 +5,6 @@ namespace FinSight.UnitTests.Validation;
 
 public class ObjectValidatorTests
 {
-    // Parametre üzerinde yazılmış attribute (Java record bileşeni gibi) ve property: hedefli olan birlikte okunur
     private sealed record ParameterStyle([NotBlank("Name is required")] string? Name, [Size("Too long", Max = 3)] string? Code);
 
     private sealed record MultipleRules(
@@ -43,7 +42,7 @@ public class ObjectValidatorTests
 
         errors.Keys.Should().Equal("firstName", "email", "password");
         errors["firstName"].Should().Equal("First name is required");
-        errors["email"].Should().Equal("Email is required");     // @Email null'ı geçerli sayar; @Size de
+        errors["email"].Should().Equal("Email is required");
         errors["password"].Should().Equal("Password is required");
     }
 
@@ -57,7 +56,7 @@ public class ObjectValidatorTests
         errors.Keys.Should().Equal("firstName", "lastName", "email", "password");
         errors["firstName"].Should().Equal("First name is required");
         errors["lastName"].Should().Equal("Last name must be between 1 and 100 characters");
-        errors["email"].Should().Equal("Email is required");       // "" için @Email geçerli, @Size(max) geçerli
+        errors["email"].Should().Equal("Email is required");
         errors["password"].Should().Equal("Password is required", "Password must be between 15 and 72 characters");
     }
 

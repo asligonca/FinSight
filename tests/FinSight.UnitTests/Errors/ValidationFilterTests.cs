@@ -36,7 +36,7 @@ public class ValidationFilterTests
             "\"firstName\":[\"First name is required\"]," +
             "\"lastName\":[\"Last name must be between 1 and 100 characters\"]," +
             "\"password\":[\"Password must be between 15 and 72 characters\"]," +
-            "\"email\":[\"Email format is invalid\"]}}");   // Java HashMap sırası: firstName, lastName, password, email
+            "\"email\":[\"Email format is invalid\"]}}");
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public class ValidationFilterTests
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var errors = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("errors");
-        errors.EnumerateObject().Select(p => p.Name).Should().Equal("firstName", "password", "email");   // Java HashMap yineleme sırası (bildirim sırası değil)
+        errors.EnumerateObject().Select(p => p.Name).Should().Equal("firstName", "password", "email");
     }
 
     [Fact]

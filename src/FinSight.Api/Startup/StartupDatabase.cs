@@ -6,8 +6,6 @@ namespace FinSight.Api.Startup;
 
 public static class StartupDatabase
 {
-    // Java: Flyway açılışta migrate eder, ardından Hibernate ddl-auto=validate şemayı doğrular.
-    // Burada: migration her zaman (FINSIGHT_MIGRATE=false yalnız DB'siz testler için), şema doğrulaması FINSIGHT_SCHEMA_VALIDATE=true ile.
     public static async Task RunStartupDatabaseTasksAsync(this IServiceProvider services, DatabaseOptions options)
     {
         var loggerFactory = services.GetRequiredService<ILoggerFactory>();

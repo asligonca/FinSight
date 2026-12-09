@@ -2,8 +2,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FinSight.SharedKernel.Errors;
 
-// Java @ExceptionHandler(X.class) kayıtlarının karşılığı. Modüller kendi exception tiplerini buraya eşler;
-// SharedKernel hiçbir modül tipini bilmez. Spring gibi EN YAKIN (en özel) tip kazanır: BadCredentials > Authentication.
 public sealed class ExceptionProblemRegistry
 {
     private readonly Dictionary<Type, Func<Exception, ProblemResponse>> _mappings = [];
@@ -31,7 +29,6 @@ public sealed class ExceptionProblemRegistry
 
 public static class ExceptionProblemRegistration
 {
-    // Singleton kayıt defteri; her modül AddExceptionProblem çağrılarıyla ekler (çağrı sırası önemsiz)
     public static IServiceCollection AddExceptionProblem<TException>(this IServiceCollection services, Func<TException, ProblemResponse> map)
         where TException : Exception
     {

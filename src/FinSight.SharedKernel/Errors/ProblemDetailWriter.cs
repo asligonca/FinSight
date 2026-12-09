@@ -6,8 +6,6 @@ using FinSight.SharedKernel.Web;
 
 namespace FinSight.SharedKernel.Errors;
 
-// Spring 7 / Jackson 3 ProblemDetail JSON biçimi. AddProblemDetails/traceId KULLANILMAZ: gövde Java ile birebir olmalı.
-// Jackson @JsonInclude(NON_EMPTY): null, boş metin, boş koleksiyon/harita YAZILMAZ.
 public static class ProblemDetailWriter
 {
     public const string ContentType = "application/problem+json";
@@ -19,7 +17,6 @@ public static class ProblemDetailWriter
         response.ContentType = ContentType;
         foreach (var (name, value) in problem.Headers)
         {
-            // Tekrarlı ad varsa (örn. iki Allow) birleştirmek yerine sonuncusu; başlıklar küçük küme
             response.Headers[name] = value;
         }
 
@@ -41,8 +38,6 @@ public static class ProblemDetailWriter
     {
         using var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Encoder = FinSightJson.Default.Encoder });
         writer.WriteStartObject();
-        // Java'nın GERÇEK çıktısı (çalışan uygulamadan ölçüldü): Jackson 3 özellikleri alfabetik yazar (detail, instance, status, title, type),
-        // "about:blank" türü ve Spring'in doldurmadığı instance YAZILMAZ; ek alanlar (errors, code...) sonda gelir.
         WriteIfNotEmpty(writer, "detail", problem.Detail);
         WriteIfNotEmpty(writer, "instance", problem.Instance);
         writer.WriteNumber("status", problem.Status);
