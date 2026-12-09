@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../api.js'
 import { useAuth } from '../auth.jsx'
-import { Alert, Icon, Layout, initials } from '../components.jsx'
-import { errorText } from '../errors.js'
+import { Alert, Field, Icon, Layout, initials } from '../components.jsx'
+import { errorText, translateMessage } from '../errors.js'
 
 const fmt = (opts) => new Intl.DateTimeFormat('tr-TR', opts)
 const longDate = fmt({ dateStyle: 'long' })
@@ -103,6 +103,133 @@ function VerifyCard({ profile }) {
   )
 }
 
+const pad = (n) => String(n).padStart(2, '0')
+const isoDay = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+
+function normalizePhone(raw) {
+  const v = raw.replace(/[\s\-().]/g, '')
+  if (/^0\d{10}$/.test(v)) return `+90${v.slice(1)}`
+  if (/^5\d{9}$/.test(v)) return `+90${v}`
+  if (/^00\d+$/.test(v)) return `+${v.slice(2)}`
+  return v
+}
+
+const formFrom = (p) => ({ firstName: p.firstName || '', lastName: p.lastName || '', phone: p.phone || '', birthday: p.birthday || '' })
+
+function ProfileForm({ profile, onDone }) {
+  const { updateProfile } = useAuth()
+  const [form, setForm] = useState(() => formFrom(profile))
+  const [errors, setErrors] = useState({})
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const yesterday = new Date()
+  yesterday.setDate(yesterday.getDate() - 1)
+
+  const set = (k) => (e) => {
+    setForm({ ...form, [k]: e.target.value })
+    if (errors[k]) setErrors({ ...errors, [k]: undefined })
+  }
+
+  async function submit(e) {
+    e.preventDefault()
+    const next = {
+      firstName: form.firstName.trim(),
+      lastName: form.lastName.trim(),
+      phone: normalizePhone(form.phone.trim()),
+      birthday: form.birthday,
+    }
+    const local = {}
+    if (!next.firstName) local.firstName = 'Ad zorunlu'
+    if (next.phone && !/^\+[1-9]\d{6,14}$/.test(next.phone)) local.phone = 'Telefonu ülke koduyla yaz, örneğin +905551234567'
+    if (Object.keys(local).length) { setErrors(local); return }
+
+    const before = formFrom(profile)
+    const patch = {}
+    for (const k of Object.keys(next)) {
+      if (next[k] !== before[k]) patch[k] = k === 'firstName' ? next[k] : next[k] || null
+    }
+    if (!Object.keys(patch).length) { onDone(null); return }
+
+    setBusy(true); setError(null); setErrors({})
+    try {
+      await updateProfile(patch)
+      onDone('Bilgilerin güncellendi.')
+    } catch (err) {
+      const fields = Object.fromEntries(Object.entries(err?.fieldErrors || {}).map(([k, v]) => [k, translateMessage([].concat(v)[0])]))
+      if (err?.code === 'PHONE_ALREADY_EXISTS') fields.phone = errorText(err)
+      if (Object.keys(fields).length) setErrors(fields)
+      else setError(err)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="profile-form" onSubmit={submit} noValidate>
+      {error && <Alert>{errorText(error)}</Alert>}
+      <div className="row2">
+        <Field id="firstName" label="Ad" autoComplete="given-name" maxLength={100} value={form.firstName} onChange={set('firstName')} error={errors.firstName} autoFocus />
+        <Field id="lastName" label="Soyad" autoComplete="family-name" maxLength={100} value={form.lastName} onChange={set('lastName')} error={errors.lastName} aside="İsteğe bağlı" />
+      </div>
+      <Field id="phone" label="Telefon" type="tel" autoComplete="tel" inputMode="tel" placeholder="+90 555 123 45 67" value={form.phone} onChange={set('phone')} error={errors.phone} aside="İsteğe bağlı" hint="0555 123 45 67 yazarsan Türkiye kodunu biz ekleriz." />
+      <Field id="birthday" label="Doğum tarihi" type="date" min="1900-01-01" max={isoDay(yesterday)} value={form.birthday} onChange={set('birthday')} error={errors.birthday} aside="İsteğe bağlı" />
+      <p className="hint form-note"><Icon name="info" size={15} />E-posta adresin giriş için kullanılır ve buradan değiştirilemez.</p>
+      <div className="form-actions">
+        <button type="button" className="btn btn-line" onClick={() => onDone(null)} disabled={busy}>Vazgeç</button>
+        <button type="submit" className="btn btn-solid" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</button>
+      </div>
+    </form>
+  )
+}
+
+function ProfileCard({ profile }) {
+  const [editing, setEditing] = useState(false)
+  const [saved, setSaved] = useState('')
+  const editBtn = useRef(null)
+
+  useEffect(() => {
+    if (!saved) return
+    const t = setTimeout(() => setSaved(''), 4000)
+    return () => clearTimeout(t)
+  }, [saved])
+
+  function done(message) {
+    setEditing(false)
+    setSaved(message || '')
+    requestAnimationFrame(() => editBtn.current?.focus())
+  }
+
+  const rows = [
+    ['Ad soyad', [profile.firstName, profile.lastName].filter(Boolean).join(' ')],
+    ['E-posta', profile.email, <CopyButton key="c" value={profile.email} label="E-postayı kopyala" />],
+    ['Telefon', profile.phone],
+    ['Doğum tarihi', profile.birthday && longDate.format(new Date(`${profile.birthday}T00:00:00`))],
+    ['Üyelik tarihi', longDate.format(new Date(profile.createdAt))],
+    ['Hesap no', profile.id, <CopyButton key="c" value={profile.id} label="Hesap numarasını kopyala" />],
+  ]
+
+  return (
+    <section className="card" aria-labelledby="info-h">
+      <div className="card-head">
+        <h2 id="info-h">{editing ? 'Bilgilerini düzenle' : 'Hesap bilgileri'}</h2>
+        {!editing && <button ref={editBtn} type="button" className="btn btn-line btn-sm" onClick={() => { setSaved(''); setEditing(true) }}><Icon name="pencil" size={15} />Düzenle</button>}
+      </div>
+      {editing ? <ProfileForm profile={profile} onDone={done} /> : (
+        <>
+          {saved && <div className="saved-msg"><Alert kind="ok">{saved}</Alert></div>}
+          <dl className="profile">
+            {rows.map(([k, v, extra]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd><span className={v ? 'val' : 'muted'}>{v || 'Girilmemiş'}</span>{k === 'E-posta' && profile.emailVerified ? <span className="ok-badge" title="Doğrulandı" role="img" aria-label="E-posta doğrulandı"><Icon name="check" size={15} /></span> : extra}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
+    </section>
+  )
+}
+
 function Skeleton() {
   return (
     <div className="wrap account" role="status" aria-label="Hesabın yükleniyor">
@@ -132,14 +259,6 @@ export default function Account() {
     )
   }
 
-  const rows = [
-    ['E-posta', profile.email, <CopyButton key="c" value={profile.email} label="E-postayı kopyala" />],
-    ['Telefon', profile.phone],
-    ['Doğum tarihi', profile.birthday && longDate.format(new Date(`${profile.birthday}T00:00:00`))],
-    ['Üyelik tarihi', longDate.format(new Date(profile.createdAt))],
-    ['Hesap no', profile.id, <CopyButton key="c" value={profile.id} label="Hesap numarasını kopyala" />],
-  ]
-
   return (
     <Layout>
       <div className="wrap account">
@@ -161,18 +280,7 @@ export default function Account() {
                 <p>İşlemler açıldığında bakiyen, gelirin ve giderin burada görünecek.</p>
               </div>
             </section>
-            <section className="card" aria-labelledby="info-h">
-              <h2 id="info-h">Hesap bilgileri</h2>
-              <dl className="profile">
-                {rows.map(([k, v, extra]) => (
-                  <div key={k}>
-                    <dt>{k}</dt>
-                    <dd><span className={v ? 'val' : 'muted'}>{v || 'Girilmemiş'}</span>{k === 'E-posta' && profile.emailVerified ? <span className="ok-badge" title="Doğrulandı" role="img" aria-label="E-posta doğrulandı"><Icon name="check" size={15} /></span> : extra}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="note"><Icon name="info" size={15} />Profil düzenleme yakında geliyor.</p>
-            </section>
+            <ProfileCard profile={profile} />
           </div>
           <div className="col">
             <SessionCard expiresAt={expiresAt} ttlMs={ttlMs} onLogout={() => logout()} />
