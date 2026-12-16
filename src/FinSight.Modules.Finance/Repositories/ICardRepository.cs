@@ -9,7 +9,7 @@ internal interface ICardRepository
 
     Task<List<CardEntity>> ListAsync(long userId, CancellationToken cancellationToken);
 
-    Task<Dictionary<long, CardActivity>> ActivityAsync(long userId, IReadOnlyCollection<CardEntity> cards, DateOnly monthStart, CancellationToken cancellationToken);
+    Task<Dictionary<long, CardActivity>> ActivityAsync(long userId, IReadOnlyCollection<CardEntity> cards, DateOnly today, CancellationToken cancellationToken);
 
     void Add(CardEntity card);
 

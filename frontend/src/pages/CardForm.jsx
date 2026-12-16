@@ -64,6 +64,10 @@ export default function CardForm({ card, onClose, onSaved }) {
     if (!clean(form.bankName)) local.bankName = 'Banka adı zorunlu'
     if (form.lastFour.trim() && !/^\d{4}$/.test(form.lastFour.trim())) local.lastFour = 'Son 4 hane tam 4 rakam olmalı'
     const keys = form.type === 'DEBIT' ? ['balance'] : ['creditLimit', 'availableLimit']
+    // A live amount can be negative or above the limit. Metadata edits must leave it alone.
+    const original = initial(card)
+    const amountsUntouched = editing && form.type === card.type && keys.every((k) => form[k] === original[k])
+    if (amountsUntouched) return { local, values, amountsUntouched }
     for (const k of keys) {
       const parsed = parseAmount(form[k])
       if (parsed === null) local[k] = form[k].trim() ? 'Geçerli bir tutar gir' : 'Tutar zorunlu'
@@ -78,7 +82,7 @@ export default function CardForm({ card, onClose, onSaved }) {
 
   async function submit(e) {
     e.preventDefault()
-    const { local, values } = validate()
+    const { local, values, amountsUntouched } = validate()
     if (Object.keys(local).length) { setErrors(local); setError(null); return }
 
     const body = {
@@ -104,11 +108,11 @@ export default function CardForm({ card, onClose, onSaved }) {
       // server takes the values shown in the form (current values, not the old start).
       const shown = { ...card, balance: card.currentBalance ?? card.balance, availableLimit: card.currentAvailableLimit ?? card.availableLimit }
       const amountKeys = ['balance', 'creditLimit', 'availableLimit']
-      const amountsChanged = patch.type || amountKeys.some((k) => {
+      const amountsChanged = patch.type || (!amountsUntouched && amountKeys.some((k) => {
         const before = shown[k] === null || shown[k] === undefined ? null : Number(shown[k])
         const after = body[k] === null ? null : Number(body[k])
         return before !== after
-      })
+      }))
       if (amountsChanged) for (const k of amountKeys) if (body[k] !== null || patch.type) patch[k] = body[k]
       if (!Object.keys(patch).length) { onClose(); return }
       call = () => api.updateCard(token, card.id, patch)

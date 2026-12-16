@@ -17,16 +17,18 @@ internal sealed class CardRepository(FinSightDbContext db) : ICardRepository
     public Task<List<CardEntity>> ListAsync(long userId, CancellationToken cancellationToken)
         => Cards.AsNoTracking().Where(c => c.UserId == userId).ToListAsync(cancellationToken);
 
-    public async Task<Dictionary<long, CardActivity>> ActivityAsync(long userId, IReadOnlyCollection<CardEntity> cards, DateOnly monthStart, CancellationToken cancellationToken)
+    public async Task<Dictionary<long, CardActivity>> ActivityAsync(long userId, IReadOnlyCollection<CardEntity> cards, DateOnly today, CancellationToken cancellationToken)
     {
         if (cards.Count == 0)
         {
             return [];
         }
+        var monthStart = new DateOnly(today.Year, today.Month, 1);
         var ids = cards.Select(c => c.Id).ToList();
         var from = cards.Select(c => CardActivityRule.StartDay(c.AmountsUpdatedAt)).Append(monthStart).Min();
         var rows = await db.Set<TransactionEntity>().AsNoTracking()
-            .Where(t => t.UserId == userId && t.CardId != null && ids.Contains(t.CardId.Value) && t.OccurredOn >= from)
+            .Where(t => t.UserId == userId && t.CardId != null && ids.Contains(t.CardId.Value)
+                && t.OccurredOn >= from && t.OccurredOn <= today)
             .Select(t => new { CardId = t.CardId!.Value, t.Type, t.Amount, t.OccurredOn, t.CreatedAt })
             .ToListAsync(cancellationToken);
 
