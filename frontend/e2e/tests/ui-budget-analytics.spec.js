@@ -64,10 +64,22 @@ test('analiz dönem toplamlarını, öne çıkanları ve tabloyu gösterir', asy
   ])
   await openLoggedIn(page, email, '/analytics')
 
+  await expect(page.getByRole('heading', { name: 'Finansal sağlık puanı' })).toBeVisible()
+  await expect(page.locator('.an-score')).toContainText('40')
+  await expect(page.locator('.an-health .chip')).toHaveText('Orta')
+  await expect(page.getByText('Gelirinin %55 kadarını biriktirdin.')).toBeVisible()
   await expect(page.getByText(/Market harcaman .*%800 artış/)).toBeVisible()
   await expect(page.getByText(/en çok Market kategorisine harcadın/)).toBeVisible()
   await page.getByText('Tablo olarak göster').click()
   await expect(page.getByRole('table').getByRole('row')).toHaveCount(7)
   await page.getByRole('radio', { name: '3 ay' }).click()
   await expect(page.getByRole('table').getByRole('row')).toHaveCount(4)
+})
+
+test('işlemi olmayan ay için sağlık puanı hesaplanamaz', async ({ page, request }) => {
+  const { email } = await setupUser(request, 'anh')
+  await openLoggedIn(page, email, '/analytics')
+
+  await expect(page.getByRole('heading', { name: 'Finansal sağlık puanı' })).toBeVisible()
+  await expect(page.getByText(/için puan hesaplanamadı/)).toBeVisible()
 })

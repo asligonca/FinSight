@@ -20,33 +20,6 @@ function useNow(interval) {
   return now
 }
 
-function SessionCard({ expiresAt, ttlMs, onLogout }) {
-  const total = ttlMs || expiresAt - Date.now()
-  const left = Math.max(0, expiresAt - useNow(5000))
-  const minutes = Math.ceil(left / 60000)
-  const C = 2 * Math.PI * 26
-  return (
-    <section className="card" aria-labelledby="sess-h">
-      <h2 id="sess-h">Oturum</h2>
-      <div className="session">
-        <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
-          <circle cx="32" cy="32" r="26" fill="none" stroke="#e6ebf5" strokeWidth="6" />
-          <circle cx="32" cy="32" r="26" fill="none" stroke="#2f5bff" strokeWidth="6" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - Math.min(1, left / total))} transform="rotate(-90 32 32)" />
-        </svg>
-        <div>
-          <p className="session-left">Oturum açık</p>
-          <p className="muted">Güvenliğin için oturum anahtarın her {Math.round(total / 60000)} dakikada bir sessizce yenilenir (sonraki yenileme ~{minutes} dk). Çıkış yapınca oturum sunucuda da kapanır.</p>
-        </div>
-      </div>
-      <button type="button" className="btn btn-line btn-block" onClick={onLogout}><Icon name="logout" />Çıkış yap</button>
-    </section>
-  )
-}
-
-const NEXT = [
-  ['shield', 'Finansal sağlık puanı', 'Ayını tek bir puanla özetleyen rapor.'],
-]
-
 function CopyButton({ value, label }) {
   const [done, setDone] = useState(false)
   async function copy() {
@@ -336,7 +309,7 @@ function Skeleton() {
 }
 
 export default function Account() {
-  const { expiresAt, ttlMs, logout, profile, profileError, loadProfile } = useAuth()
+  const { profile, profileError, loadProfile } = useAuth()
   const now = useNow(60000)
 
   if (!profile) {
@@ -365,17 +338,10 @@ export default function Account() {
         <div className="account-grid">
           <div className="col">
             {!profile.emailVerified && <VerifyCard profile={profile} />}
-            <MonthCard />
             <ProfileCard profile={profile} />
           </div>
           <div className="col">
-            <SessionCard expiresAt={expiresAt} ttlMs={ttlMs} onLogout={() => logout()} />
-            <section className="card" aria-labelledby="next-h">
-              <div className="card-head"><h2 id="next-h">Sırada ne var</h2><span className="chip">Yakında</span></div>
-              <ul className="next">
-                {NEXT.map(([i, t, d]) => <li key={t}><span className="nicon"><Icon name={i} size={16} /></span><span><b>{t}</b><small>{d}</small></span></li>)}
-              </ul>
-            </section>
+            <MonthCard />
           </div>
         </div>
       </div>
