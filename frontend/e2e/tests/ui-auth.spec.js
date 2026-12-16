@@ -132,8 +132,31 @@ test('ana sayfa: hero, bölümler ve menü bağlantıları', async ({ page }) =>
     await expect(page.locator(`#${id}`)).toBeInViewport()
   }
   await expect(page.getByText('FinSight, öğrenme odaklı bir portföy projesidir.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Hesabını aç' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'İşlemlerime git' })).toHaveCount(0)
   await page.getByRole('main').getByRole('link', { name: 'Ücretsiz hesap aç' }).first().click()
   await expect(page).toHaveURL(/\/register$/)
+})
+
+test('giriş yapmış kullanıcı ana sayfada kayıt ve giriş çağrıları yerine uygulamaya yönlendirilir', async ({ page, request }) => {
+  const email = uniqueEmail('home-in')
+  await registerViaApi(request, { firstName: 'Ada', lastName: null, email, password: PASSWORD })
+  await page.goto('/login')
+  await loginViaUi(page, email)
+  await expect(page).toHaveURL(/\/account$/)
+
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ücretsiz hesap aç' })).toHaveCount(0)
+  await expect(page.getByRole('main').getByRole('link', { name: 'Giriş yap' })).toHaveCount(0)
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Giriş yap' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Hesabın hazır' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Hesabını aç' })).toHaveCount(0)
+  await expect(page.getByText('Şimdi kaydolursan')).toHaveCount(0)
+  await expect(page.getByRole('main').getByRole('link', { name: 'Hesabım' })).toBeVisible()
+
+  await page.getByRole('main').getByRole('link', { name: 'İşlemlerime git' }).first().click()
+  await expect(page).toHaveURL(/\/transactions$/)
 })
 
 test('tanımsız rota 404 sayfası gösterir', async ({ page }) => {
