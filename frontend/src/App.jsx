@@ -5,6 +5,8 @@ import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
 import Register from './pages/Register.jsx'
 import Account from './pages/Account.jsx'
+import Transactions from './pages/Transactions.jsx'
+import Categories from './pages/Categories.jsx'
 import NotFound from './pages/NotFound.jsx'
 
 function Protected({ children }) {
@@ -38,6 +40,8 @@ export default function App() {
         <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
         <Route path="/register" element={<GuestOnly><Register /></GuestOnly>} />
         <Route path="/account" element={<Protected><Account /></Protected>} />
+        <Route path="/transactions" element={<Protected><Transactions /></Protected>} />
+        <Route path="/categories" element={<Protected><Categories /></Protected>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </>
