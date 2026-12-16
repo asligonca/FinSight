@@ -397,3 +397,15 @@ test('profil düzenleme: değişiklikleri kaydeder, Türkçe hata gösterir ve v
   await expect(page.locator('dl.profile')).not.toContainText('Hopper')
   await expect(page.locator('dl.profile div').filter({ hasText: 'Telefon' })).toContainText('Girilmemiş')
 })
+
+test('hesap bilgilerinde hesap numarası gösterilmez', async ({ page, request }) => {
+  const { email } = await setupUser(request, 'noid')
+  await openLoggedIn(page, email, '/account')
+
+  const info = page.locator('dl.profile')
+  await expect(page.getByRole('heading', { name: 'Hesap bilgileri' })).toBeVisible()
+  await expect(info).toContainText('Ada Lovelace')
+  await expect(info.locator('dt')).toHaveText(['Ad soyad', 'E-posta', 'Telefon', 'Doğum tarihi', 'Üyelik tarihi'])
+  await expect(page.getByText('Hesap no')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Hesap numarasını kopyala' })).toHaveCount(0)
+})
