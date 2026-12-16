@@ -2,6 +2,21 @@
 
 Bu rehber FinSight'ı kendi bilgisayarında sıfırdan çalıştırmak için gereken her adımı anlatır: API (ASP.NET Core), veritabanı (PostgreSQL), e-posta yakalayıcı (Mailpit) ve React arayüzü.
 
+Aksi belirtilmedikçe bütün komutlar deponun kök dizininden (`FinSight/`) çalıştırılır.
+
+## Hızlı başlangıç
+
+Docker ve .NET SDK kuruluysa beş komutla açılır:
+
+```bash
+cp .env.example .env        # DB_PASSWORD ve JWT_SECRET değerlerini doldur
+docker compose up -d postgres mailpit
+dotnet run --project src/FinSight.Api
+cd frontend && npm ci && npm run dev
+```
+
+Ardından http://localhost:5173 adresini aç. Ayrıntılar aşağıda.
+
 ## 1. Gereksinimler
 
 | Araç | Sürüm | Not |
@@ -155,7 +170,15 @@ npm run test:e2e
 
 Bu testler `finsight_e2e` adlı ayrı bir veritabanı kullanır; bağlantı `E2E_PG_HOST`, `E2E_PG_PORT`, `E2E_PG_USER`, `E2E_PG_PASSWORD` değişkenleriyle değiştirilebilir.
 
-## 9. Sık karşılaşılan sorunlar
+## 9. İlk kullanım
+
+1. http://localhost:5173 adresinde **Ücretsiz hesap aç** ile kaydol.
+2. Doğrulama e-postasını Mailpit'te (http://localhost:8025) aç ve bağlantıya tıkla.
+3. Giriş yap. Varsayılan kategoriler (Market, Kira, Maaş, Ek gelir...) ilk kullanımda otomatik oluşturulur.
+4. **İşlemler** sayfasından işlem ekle ya da **İçe aktar** ile CSV yükle. Örnek dosyayı içe aktarma penceresinden indirebilirsin.
+5. **Bütçeler** sayfasında kategori limitleri koy, **Analiz** sayfasında aylık grafikleri ve finansal sağlık puanını gör.
+
+## 10. Sık karşılaşılan sorunlar
 
 | Belirti | Çözüm |
 |---|---|
