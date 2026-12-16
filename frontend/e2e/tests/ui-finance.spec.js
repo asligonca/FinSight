@@ -298,7 +298,7 @@ test('CSV içe aktarma: önizle → aktar → CSV etiketi → tekrar yükle → 
   const file = csvFile('ekstre-aralık.csv', csv)
 
   await page.getByRole('button', { name: 'İçe aktar' }).click()
-  const dialog = page.getByRole('dialog', { name: "CSV'den içe aktar" })
+  const dialog = page.getByRole('dialog', { name: 'Dosyadan içe aktar' })
   await expect(dialog.getByText('Henüz içe aktarma yok')).toBeVisible()
   await dialog.getByLabel('CSV dosyası').setInputFiles(file)
 
@@ -351,7 +351,7 @@ test('CSV içe aktarma: kategori seçilmeyen satır aktarmayı engeller', async 
   await openLoggedIn(page, email, '/transactions')
 
   await page.getByRole('button', { name: 'İçe aktar' }).click()
-  const dialog = page.getByRole('dialog', { name: "CSV'den içe aktar" })
+  const dialog = page.getByRole('dialog', { name: 'Dosyadan içe aktar' })
   await dialog.getByLabel('CSV dosyası').setInputFiles(csvFile('kategorisiz.csv', `Tarih;Tutar\n${trDate(0, 1)};-75,50\n`))
   await expect(dialog.getByText('Seçili satırların hepsine kategori seç')).toBeVisible()
   await expect(dialog.getByRole('button', { name: '1 işlemi aktar' })).toBeDisabled()
@@ -364,7 +364,7 @@ test('CSV içe aktarma: Tutar sütunu olmayan dosya Türkçe hata gösterir', as
   await openLoggedIn(page, email, '/transactions')
 
   await page.getByRole('button', { name: 'İçe aktar' }).click()
-  const dialog = page.getByRole('dialog', { name: "CSV'den içe aktar" })
+  const dialog = page.getByRole('dialog', { name: 'Dosyadan içe aktar' })
   await dialog.getByLabel('CSV dosyası').setInputFiles(csvFile('eksik.csv', `Tarih;Açıklama\n${trDate(0, 1)};Market\n`))
   await expect(dialog.getByText('Dosyada Tarih ve Tutar sütunları olmalı')).toBeVisible()
   await expect(dialog.getByText('CSV dosyası')).toBeVisible()

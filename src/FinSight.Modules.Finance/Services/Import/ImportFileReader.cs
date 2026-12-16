@@ -1,5 +1,6 @@
 using FinSight.Modules.Finance.Dtos;
 using FinSight.Modules.Finance.Exceptions;
+using FinSight.Modules.Finance.Services.Import.Statements;
 
 namespace FinSight.Modules.Finance.Services.Import;
 
@@ -7,6 +8,7 @@ internal static class ImportFileReader
 {
     internal const string FileRequired = "File is required";
     internal const string FileTooLarge = "File must be at most 1 MB";
+    internal const string PdfTooLarge = "PDF must be at most 5 MB";
     internal const string FileUnreadable = "File could not be read as CSV";
     internal const string MissingColumns = "Required columns: date, amount";
     internal const string TooManyRows = "File can have at most 1000 rows";
@@ -16,6 +18,10 @@ internal static class ImportFileReader
         if (content.Length == 0)
         {
             throw Invalid(FileRequired);
+        }
+        if (PdfStatementTextExtractor.LooksLikePdf(content))
+        {
+            return ReadPdf(content);
         }
         if (content.Length > FinanceLimits.ImportMaxFileBytes)
         {
@@ -44,6 +50,24 @@ internal static class ImportFileReader
             throw Invalid(TooManyRows);
         }
         return new ImportFile(columns, rows);
+    }
+
+    private static ImportFile ReadPdf(byte[] content)
+    {
+        if (content.Length > FinanceLimits.ImportMaxPdfBytes)
+        {
+            throw Invalid(PdfTooLarge);
+        }
+        var (file, error) = BankStatementFile.Read(content);
+        if (file is null)
+        {
+            throw Invalid(error!);
+        }
+        if (file.Rows.Count > FinanceLimits.ImportMaxRows)
+        {
+            throw Invalid(TooManyRows);
+        }
+        return file;
     }
 
     private static TransactionValidationException Invalid(string message) => TransactionValidationException.For("file", message);

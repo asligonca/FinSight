@@ -3,6 +3,9 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="PdfPig" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\FinSight.SharedKernel\FinSight.SharedKernel.csproj" />
   </ItemGroup>
   <ItemGroup>

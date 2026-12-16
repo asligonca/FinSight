@@ -46,6 +46,7 @@ Görüntüler örnek veri girilmiş bir hesapla alınmıştır.
 - Varsayılan kategoriler; renk ve ikonla özelleştirme, arşivleme
 - Aylık özet: gelir, gider, kalan, kategori payları ve önceki ayla karşılaştırma
 - Banka ya da Excel'den CSV içe aktarma: önizleme, kategori önerisi, tekrar eden satırları atlama ve tek tıkla geri alma
+- Kredi kartı ekstresini PDF olarak doğrudan içe aktarma (şimdilik Akbank Axess); kart borcu ödemeleri atlanır
 
 **Bütçe ve analiz**
 
@@ -131,7 +132,7 @@ Bütün uçlar oturum ister ve yalnızca oturumdaki kullanıcının verisine eri
 | `PATCH /api/transactions/{id}` | Sadece gönderilen alanlar değişir; `"cardId": null` kartı kaldırır |
 | `DELETE /api/transactions/{id}` | `204` |
 | `GET /api/transactions/summary?month=YYYY-MM` | Aylık özet |
-| `POST /api/transactions/imports/preview` | CSV dosyası (`multipart/form-data`, alan `file`, isteğe bağlı `cardId`) → önizleme, veritabanına yazmaz |
+| `POST /api/transactions/imports/preview` | CSV dosyası (en fazla 1 MB) ya da PDF kredi kartı ekstresi (en fazla 5 MB) (`multipart/form-data`, alan `file`, isteğe bağlı `cardId`) → önizleme, veritabanına yazmaz. PDF'ler ilk baytlarından tanınır; desteklenen bankalar `Services/Import/Statements` altındaki `IBankStatementReader` sınıflarıdır |
 | `POST /api/transactions/imports` | `{ fileName, rows, cardId? }`; önizlemede seçilen satırları aktarır, daha önce aktarılanları atlar |
 | `GET /api/cards` · `GET /api/cards/{id}` | Kartlarım: kullanıcının kartları; güncel bakiye/limit karta bağlı işlemlerden hesaplanır |
 | `POST /api/cards` | `{ type: DEBIT\|CREDIT, name, bankName, lastFour?, color, balance?, creditLimit?, availableLimit? }` → `201` |
