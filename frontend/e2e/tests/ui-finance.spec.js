@@ -275,3 +275,97 @@ test('doğrulama hataları Türkçe gösterilir', async ({ page, request }) => {
   await expect(dialog.getByText('Bu isimde bir kategori zaten var')).toBeVisible()
   await expect(dialog.getByLabel('Ad', { exact: true })).toHaveAttribute('aria-describedby', 'cat-name-err')
 })
+
+function csvFile(name, text) {
+  return { name, mimeType: 'text/csv', buffer: Buffer.from(text, 'utf-8') }
+}
+
+function trDate(offset, day) {
+  const [y, m] = monthIso(offset).split('-')
+  return `${String(day).padStart(2, '0')}.${m}.${y}`
+}
+
+test('CSV içe aktarma: önizle → aktar → CSV etiketi → tekrar yükle → geri al', async ({ page, request }) => {
+  const { email, auth } = await setupUser(request)
+  await openLoggedIn(page, email, '/transactions')
+
+  const csv = [
+    'Tarih;Açıklama;Tutar;Kategori',
+    `${trDate(0, 1)};Migros şarküteri;-1.234,56;Market`,
+    `${trDate(0, 2)};Aylık maaş ödemesi;25.000,00;Maaş`,
+    '',
+  ].join('\r\n')
+  const file = csvFile('ekstre-aralık.csv', csv)
+
+  await page.getByRole('button', { name: 'İçe aktar' }).click()
+  const dialog = page.getByRole('dialog', { name: "CSV'den içe aktar" })
+  await expect(dialog.getByText('Henüz içe aktarma yok')).toBeVisible()
+  await dialog.getByLabel('CSV dosyası').setInputFiles(file)
+
+  await expect(dialog.getByText('2 satır okundu · 2 geçerli · 0 daha önce aktarılmış')).toBeVisible()
+  const market = dialog.getByRole('row', { name: /Migros şarküteri/ })
+  const salary = dialog.getByRole('row', { name: /Aylık maaş ödemesi/ })
+  await expect(market).toContainText('−₺1.234,56')
+  await expect(salary).toContainText('+₺25.000,00')
+  await expect(market.getByRole('combobox')).toHaveValue(String(byName(await categoriesViaApi(request, auth), 'Market').id))
+  await expect(salary.getByRole('combobox').locator('option:checked')).toHaveText('Maaş')
+  await expect(market.getByRole('checkbox')).toBeChecked()
+  await expect(salary.getByRole('checkbox')).toBeChecked()
+
+  await dialog.getByRole('button', { name: '2 işlemi aktar' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByText('2 işlem içe aktarıldı', { exact: true })).toBeVisible()
+
+  const marketRow = page.getByRole('button', { name: /Migros şarküteri/ })
+  const salaryRow = page.getByRole('button', { name: /Aylık maaş ödemesi/ })
+  await expect(marketRow).toContainText('−₺1.234,56')
+  await expect(marketRow.getByLabel("CSV'den aktarıldı")).toHaveText('CSV')
+  await expect(salaryRow.getByLabel("CSV'den aktarıldı")).toBeVisible()
+  await expect(page.getByText('Kalan').locator('..').getByText('₺23.765,44')).toBeVisible()
+  const list = await transactionsViaApi(request, auth)
+  expect(list.items.filter((t) => t.source === 'IMPORT')).toHaveLength(2)
+
+  await page.getByRole('button', { name: 'İçe aktar' }).click()
+  await expect(dialog.getByText('ekstre-aralık.csv')).toBeVisible()
+  await expect(dialog.getByText(/2 işlem ·/)).toBeVisible()
+  await dialog.getByLabel('CSV dosyası').setInputFiles(file)
+  await expect(dialog.getByText('2 satır okundu · 2 geçerli · 2 daha önce aktarılmış')).toBeVisible()
+  await expect(dialog.getByRole('row', { name: /Migros şarküteri/ }).getByText('Daha önce aktarıldı')).toBeVisible()
+  await expect(dialog.getByRole('row', { name: /Migros şarküteri/ }).getByRole('checkbox')).not.toBeChecked()
+  await expect(dialog.getByRole('row', { name: /Aylık maaş ödemesi/ }).getByRole('checkbox')).not.toBeChecked()
+  await expect(dialog.getByRole('button', { name: '0 işlemi aktar' })).toBeDisabled()
+
+  await dialog.getByRole('button', { name: 'Geri', exact: true }).click()
+  await dialog.getByRole('button', { name: /içe aktarmasını geri al/ }).click()
+  await expect(dialog.getByText('Bu içe aktarmadaki 2 işlem silinsin mi?')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Evet, geri al' }).click()
+  await expect(dialog.getByText('Henüz içe aktarma yok')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Kapat' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByText('Bu ay henüz işlem yok')).toBeVisible()
+  await expect(page.getByText('Kalan').locator('..').getByText('₺0,00')).toBeVisible()
+})
+
+test('CSV içe aktarma: kategori seçilmeyen satır aktarmayı engeller', async ({ page, request }) => {
+  const { email } = await setupUser(request)
+  await openLoggedIn(page, email, '/transactions')
+
+  await page.getByRole('button', { name: 'İçe aktar' }).click()
+  const dialog = page.getByRole('dialog', { name: "CSV'den içe aktar" })
+  await dialog.getByLabel('CSV dosyası').setInputFiles(csvFile('kategorisiz.csv', `Tarih;Tutar\n${trDate(0, 1)};-75,50\n`))
+  await expect(dialog.getByText('Seçili satırların hepsine kategori seç')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: '1 işlemi aktar' })).toBeDisabled()
+  await dialog.getByRole('row').nth(1).getByRole('combobox').selectOption({ label: 'Market' })
+  await expect(dialog.getByRole('button', { name: '1 işlemi aktar' })).toBeEnabled()
+})
+
+test('CSV içe aktarma: Tutar sütunu olmayan dosya Türkçe hata gösterir', async ({ page, request }) => {
+  const { email } = await setupUser(request)
+  await openLoggedIn(page, email, '/transactions')
+
+  await page.getByRole('button', { name: 'İçe aktar' }).click()
+  const dialog = page.getByRole('dialog', { name: "CSV'den içe aktar" })
+  await dialog.getByLabel('CSV dosyası').setInputFiles(csvFile('eksik.csv', `Tarih;Açıklama\n${trDate(0, 1)};Market\n`))
+  await expect(dialog.getByText('Dosyada Tarih ve Tutar sütunları olmalı')).toBeVisible()
+  await expect(dialog.getByText('CSV dosyası')).toBeVisible()
+})

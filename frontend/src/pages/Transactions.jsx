@@ -6,6 +6,7 @@ import { Alert, CategoryBadge, Field, Icon, Layout, SelectField, Segmented } fro
 import { currentMonth, dayLabel, monthLabel, monthRange, shiftMonth } from '../dates.js'
 import { SESSION_EXPIRED, errorText } from '../errors.js'
 import { formatMoney, formatSignedMoney } from '../money.js'
+import ImportDialog from './ImportDialog.jsx'
 import TransactionForm from './TransactionForm.jsx'
 
 const PAGE_SIZE = 50
@@ -39,7 +40,7 @@ function Row({ tx, onOpen }) {
         <CategoryBadge icon={tx.categoryIcon} color={tx.categoryColor} />
         <span className="tx-main">
           <b>{name}</b>
-          <small>{tx.categoryName}</small>
+          <small>{tx.categoryName}{tx.source === 'IMPORT' && <span className="src-tag" aria-label="CSV'den aktarıldı">CSV</span>}</small>
         </span>
         <strong className={tx.type === 'INCOME' ? 'pos' : 'tx-out'}>{formatSignedMoney(tx.amount, tx.type)}</strong>
       </button>
@@ -66,7 +67,10 @@ export default function Transactions() {
   const [loadingMore, setLoadingMore] = useState(false)
   const [reload, setReload] = useState(0)
   const [dialog, setDialog] = useState(null)
+  const [importing, setImporting] = useState(null)
+  const [status, setStatus] = useState(null)
   const addBtn = useRef(null)
+  const importBtn = useRef(null)
   const lastKey = useRef('')
 
   useEffect(() => {
@@ -150,7 +154,20 @@ export default function Transactions() {
     requestAnimationFrame(() => (trigger?.isConnected ? trigger : addBtn.current)?.focus())
   }
 
+  function closeImport() {
+    setImporting(null)
+    requestAnimationFrame(() => importBtn.current?.focus())
+  }
+
+  function imported(result) {
+    const skipped = result.skippedAlreadyImported
+    setStatus(`${result.imported} işlem içe aktarıldı${skipped > 0 ? `, ${skipped} satır daha önce aktarıldığı için atlandı` : ''}`)
+    setReload((n) => n + 1)
+    closeImport()
+  }
+
   function saved() {
+    setStatus(null)
     setReload((n) => n + 1)
     loadCategories()
     close()
@@ -214,9 +231,12 @@ export default function Transactions() {
           </div>
           <div className="tx-actions">
             <Link to="/categories" className="btn btn-line btn-sm"><Icon name="tag" size={15} />Kategoriler</Link>
+            <button type="button" ref={importBtn} className="btn btn-line btn-sm" onClick={() => { setStatus(null); setImporting(true) }}><Icon name="arrowDown" size={15} />İçe aktar</button>
             <button type="button" ref={addBtn} className="btn btn-solid btn-sm" onClick={(e) => open(null, e.currentTarget)}><Icon name="plus" size={15} />İşlem ekle</button>
           </div>
         </div>
+
+        <div className="cat-status" aria-live="polite">{status && <Alert kind="ok">{status}</Alert>}</div>
 
         <div className="stats" aria-busy={summary === null}>
           <Stat label="Gelir" value={summary ? summary.income : null} tone="pos" />
@@ -236,6 +256,7 @@ export default function Transactions() {
         <div className="tx-list" aria-busy={items === null && !error}>{body}</div>
       </section>
 
+      {importing && <ImportDialog categories={categories} onClose={closeImport} onChanged={() => setReload((n) => n + 1)} onImported={imported} />}
       {dialog && <TransactionForm transaction={dialog.transaction} categories={categories} defaultDate={defaultDate} onClose={close} onSaved={saved} />}
     </Layout>
   )

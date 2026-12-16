@@ -16,6 +16,7 @@ const byCode = {
   CATEGORY_ARCHIVED: 'Bu kategori arşivde, başka bir kategori seç',
   CATEGORY_NOT_FOUND: 'Kategori bulunamadı',
   TRANSACTION_NOT_FOUND: 'İşlem bulunamadı',
+  IMPORT_NOT_FOUND: 'İçe aktarma bulunamadı',
 }
 
 const byMessage = {
@@ -82,9 +83,23 @@ const byMessage = {
   'Transaction type must match the category type': byCode.CATEGORY_TYPE_MISMATCH,
   'Category is archived': byCode.CATEGORY_ARCHIVED,
   'Transaction not found': byCode.TRANSACTION_NOT_FOUND,
+  'Import not found': byCode.IMPORT_NOT_FOUND,
+  'File is required': 'Dosya seçmelisin',
+  'File must be at most 1 MB': 'Dosya en fazla 1 MB olabilir',
+  'File could not be read as CSV': 'Dosya CSV olarak okunamadı',
+  'Required columns: date, amount': 'Dosyada Tarih ve Tutar sütunları olmalı',
+  'File can have at most 1000 rows': 'Dosyada en fazla 1000 satır olabilir',
+  'Date could not be read': 'Tarih okunamadı',
+  'Amount could not be read': 'Tutar okunamadı',
+  'Type could not be read': 'Tür okunamadı',
+  'Must contain between 1 and 1000 rows': 'En az 1, en fazla 1000 satır aktarılabilir',
+  'Must be an object': 'Geçersiz satır',
+  'Line is required': 'Satır numarası zorunlu',
+  'File name is required': 'Dosya adı zorunlu',
+  'File name must be at most 255 characters': 'Dosya adı en fazla 255 karakter olabilir',
 }
 
-const byStatus = { 0: UNREACHABLE, 401: SESSION_EXPIRED, 404: 'Kayıt bulunamadı', 429: 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.', 503: 'Servis şu anda kullanılamıyor' }
+const byStatus = { 0: UNREACHABLE, 401: SESSION_EXPIRED, 404: 'Kayıt bulunamadı', 413: 'Dosya çok büyük', 429: 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.', 503: 'Servis şu anda kullanılamıyor' }
 
 export const translateMessage = (msg) => byMessage[msg] ?? GENERIC
 

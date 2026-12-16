@@ -12,12 +12,13 @@ export class ApiError extends Error {
 async function request(path, { method = 'GET', body, token, csrf } = {}) {
   const headers = {}
   if (csrf) headers['X-Requested-With'] = 'fetch'
-  if (body) headers['Content-Type'] = 'application/json'
+  const form = body instanceof FormData
+  if (body && !form) headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = `Bearer ${token}`
 
   let res
   try {
-    res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined })
+    res = await fetch(path, { method, headers, body: form ? body : body ? JSON.stringify(body) : undefined })
   } catch {
     throw new ApiError(0, null)
   }
@@ -62,5 +63,13 @@ export const api = {
   createTransaction: (token, body) => request('/api/transactions', { method: 'POST', token, body }),
   updateTransaction: (token, id, patch) => request(`/api/transactions/${id}`, { method: 'PATCH', token, body: patch }),
   deleteTransaction: (token, id) => request(`/api/transactions/${id}`, { method: 'DELETE', token }),
+  previewImport: (token, file) => {
+    const body = new FormData()
+    body.append('file', file)
+    return request('/api/transactions/imports/preview', { method: 'POST', token, body })
+  },
+  confirmImport: (token, body) => request('/api/transactions/imports', { method: 'POST', token, body }),
+  imports: (token) => request('/api/transactions/imports', { token }),
+  deleteImport: (token, id) => request(`/api/transactions/imports/${id}`, { method: 'DELETE', token }),
   monthlySummary: (token, month) => request(`/api/transactions/summary${query({ month })}`, { token }),
 }

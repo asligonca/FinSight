@@ -321,7 +321,7 @@ export function SelectField({ label, hint, error, id, children, ...select }) {
   )
 }
 
-export function Dialog({ id, title, onClose, busy = false, focus = 'input, button', children }) {
+export function Dialog({ id, title, onClose, busy = false, focus = 'input, button', wide = false, children }) {
   const panel = useRef(null)
 
   useEffect(() => {
@@ -348,7 +348,7 @@ export function Dialog({ id, title, onClose, busy = false, focus = 'input, butto
 
   return (
     <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose() }}>
-      <div className="panel" role="dialog" aria-modal="true" aria-labelledby={id} ref={panel} onKeyDown={onKeyDown}>
+      <div className={wide ? 'panel panel-wide' : 'panel'} role="dialog" aria-modal="true" aria-labelledby={id} ref={panel} onKeyDown={onKeyDown}>
         <div className="panel-head">
           <h2 id={id}>{title}</h2>
           <button type="button" className="icon-btn" aria-label="Kapat" onClick={onClose} disabled={busy}><Icon name="close" size={18} /></button>
