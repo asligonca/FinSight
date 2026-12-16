@@ -17,6 +17,7 @@ Gelir ve giderleri takip etmek, harcamaları analiz etmek ve gelecek ayın büt�
 - Gelir ve gider kaydı: ekleme, düzenleme, silme; tarih, tür, kategori ve açıklamaya göre filtreleme
 - Kategoriler: varsayılan set, renk ve ikonla özelleştirme, arşivleme
 - Aylık özet: gelir, gider, kalan, kategori payları ve önceki ay karşılaştırması
+- Bankadan ya da Excel'den CSV ile içe aktarma: önizleme, kategori önerisi, tekrarları atlama, geri alma
 - Tamamen Türkçe React arayüzü
 
 **Planlanan**
@@ -91,8 +92,11 @@ Bütün uçlar oturum ister ve yalnızca oturumdaki kullanıcının verisine eri
 | `PATCH /api/transactions/{id}` | Sadece gönderilen alanlar değişir |
 | `DELETE /api/transactions/{id}` | `204` |
 | `GET /api/transactions/summary?month=YYYY-MM` | Aylık özet |
+| `POST /api/transactions/imports/preview` | CSV dosyası (`multipart/form-data`, alan `file`) → önizleme, veritabanına yazmaz |
+| `POST /api/transactions/imports` | Önizlemede seçilen satırları aktarır; daha önce aktarılanları atlar |
+| `GET /api/transactions/imports` · `DELETE /api/transactions/imports/{id}` | İçe aktarma geçmişi ve geri alma |
 
-İş kuralı hata kodları: `CATEGORY_NAME_TAKEN` (409), `CATEGORY_IN_USE` (409), `CATEGORY_TYPE_MISMATCH` (400), `CATEGORY_ARCHIVED` (400), `CATEGORY_NOT_FOUND` / `TRANSACTION_NOT_FOUND` (404).
+İş kuralı hata kodları: `CATEGORY_NAME_TAKEN` (409), `CATEGORY_IN_USE` (409), `CATEGORY_TYPE_MISMATCH` (400), `CATEGORY_ARCHIVED` (400), `CATEGORY_NOT_FOUND` / `TRANSACTION_NOT_FOUND` / `IMPORT_NOT_FOUND` (404).
 
 ## Kurulum
 
