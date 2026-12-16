@@ -77,10 +77,11 @@ function RecentImports({ items, error, confirm, busyId, onAsk, onCancel, onDelet
   )
 }
 
-export default function ImportDialog({ categories, cards = [], onClose, onChanged, onImported }) {
+export default function ImportDialog({ categories, cards = [], initialCardId = '', onClose, onChanged, onImported }) {
   const { token, logout } = useAuth()
   const [step, setStep] = useState('choose')
-  const [cardId, setCardId] = useState('')
+  const [cardId, setCardId] = useState(initialCardId ? String(initialCardId) : '')
+  const [autoCard, setAutoCard] = useState(false)
   const [fileName, setFileName] = useState('')
   const [fileError, setFileError] = useState(null)
   const [reading, setReading] = useState(false)
@@ -138,7 +139,16 @@ export default function ImportDialog({ categories, cards = [], onClose, onChange
     setUndoError(null)
     setReading(true)
     try {
-      const result = await api.previewImport(token, file, cardId)
+      let result = await api.previewImport(token, file, cardId)
+      const matches = !cardId && result.cardLastFour ? cards.filter((c) => c.lastFour === result.cardLastFour) : []
+      if (matches.length === 1) {
+        // The statement names its card: preview again with it so duplicate checks match what will be imported.
+        result = await api.previewImport(token, file, String(matches[0].id))
+        setCardId(String(matches[0].id))
+        setAutoCard(true)
+      } else {
+        setAutoCard(false)
+      }
       setPreview(result)
       setRows(initialRows(result))
       setRowErrors({})
@@ -230,6 +240,10 @@ export default function ImportDialog({ categories, cards = [], onClose, onChange
   function back() {
     setStep('choose')
     setPreview(null)
+    if (autoCard) {
+      setCardId(initialCardId ? String(initialCardId) : '')
+      setAutoCard(false)
+    }
     setSubmitError(null)
     requestAnimationFrame(() => document.getElementById('imp-file')?.focus())
   }
@@ -291,7 +305,8 @@ export default function ImportDialog({ categories, cards = [], onClose, onChange
               <div>
                 <b className="imp-file-name">{fileName}</b>
                 <p className="imp-summary" aria-live="polite">{preview.totalRows} satır okundu · {preview.validRows} geçerli · {preview.alreadyImportedRows} daha önce aktarılmış</p>
-                {cardId && <p className="imp-summary">Kart: {cards.find((c) => String(c.id) === cardId)?.name}</p>}
+                {preview.bank && <p className="imp-summary">PDF ekstre: {preview.bank}</p>}
+                {cardId && <p className="imp-summary">Kart: {cards.find((c) => String(c.id) === cardId)?.name}{autoCard ? ' (ekstredeki kart numarasından seçildi)' : ''}</p>}
               </div>
             </div>
             <p className="imp-help imp-help-tight">Aktarmak istemediğin satırların işaretini kaldır, her satır için bir kategori seç.</p>

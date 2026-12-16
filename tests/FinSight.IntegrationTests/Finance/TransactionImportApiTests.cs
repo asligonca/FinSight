@@ -152,6 +152,7 @@ public class TransactionImportApiTests(PostgresTemplateFixture fixture)
         await using var factory = Factory(db);
         var pdf = AxessPdf(
             (400, 800, "Axess Hesap Ozetiniz"),
+            (42, 760, "Kart Numarasi"), (194, 760, "5209 32** **** 9550"),
             (56, 680, "24/10/2026"), (130, 680, "Akbank Mobil-Odemeniz icin tesekkurler"), (430, 680, "2,646.65(-)"),
             (56, 660, "13/11/2026"), (130, 660, "MIGROS ANKARA"), (430, 660, "1,260.55"),
             (56, 640, "06/11/2026"), (130, 640, "Uyelik Ucreti Iptali"), (430, 640, "918.50(-)"),
@@ -163,6 +164,8 @@ public class TransactionImportApiTests(PostgresTemplateFixture fixture)
         var body = await JsonOf(response);
         body.GetProperty("fileName").GetString().Should().Be("23.11.2026 Axess Hesap Özetiniz.pdf");
         body.GetProperty("validRows").GetInt32().Should().Be(2);
+        body.GetProperty("bank").GetString().Should().Be("Akbank Axess");
+        body.GetProperty("cardLastFour").GetString().Should().Be("9550");
         var rows = body.GetProperty("rows").EnumerateArray().ToList();
         rows.Should().HaveCount(2);
         rows[0].GetProperty("occurredOn").GetString().Should().Be("2026-11-13");

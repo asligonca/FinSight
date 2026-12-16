@@ -7,6 +7,7 @@ import { BankCard, updatedLabel } from '../cards.jsx'
 import { SESSION_EXPIRED, errorText } from '../errors.js'
 import { formatMoney, formatPercent, formatSignedMoney } from '../money.js'
 import CardForm from './CardForm.jsx'
+import ImportDialog from './ImportDialog.jsx'
 
 const HIGH_USAGE = 80
 
@@ -55,7 +56,7 @@ function Activity({ card }) {
   )
 }
 
-function Tile({ card, onEdit }) {
+function Tile({ card, onEdit, onImport }) {
   return (
     <li className="card card-tile">
       <BankCard {...card} />
@@ -72,6 +73,7 @@ function Tile({ card, onEdit }) {
       <Activity card={card} />
       <div className="cat-actions card-actions">
         <Link to={`/transactions?cardId=${card.id}`} className="btn btn-line btn-sm" aria-label={`${card.name} işlemlerini gör`}><Icon name="list" size={15} />İşlemler</Link>
+        <button type="button" className="btn btn-line btn-sm" aria-label={`${card.name} için ekstre yükle`} onClick={(e) => onImport(card, e.currentTarget)}><Icon name="upload" size={15} />Ekstre yükle</button>
         <button type="button" className="btn btn-line btn-sm" aria-label={`${card.name} kartını düzenle`} onClick={(e) => onEdit(card, e.currentTarget)}><Icon name="pencil" size={15} />Düzenle</button>
       </div>
     </li>
@@ -85,6 +87,8 @@ export default function Cards() {
   const [reload, setReload] = useState(0)
   const [dialog, setDialog] = useState(null)
   const [status, setStatus] = useState(null)
+  const [importing, setImporting] = useState(null)
+  const [categories, setCategories] = useState(null)
   const addBtn = useRef(null)
 
   const load = useCallback(async () => {
@@ -113,6 +117,30 @@ export default function Cards() {
 
   const open = (card, trigger) => { setStatus(null); setDialog({ card, trigger }) }
 
+  async function openImport(card, trigger) {
+    setStatus(null)
+    try {
+      if (categories === null) setCategories(await api.categories(token, { includeArchived: true }))
+      setImporting({ card, trigger })
+    } catch (err) {
+      if (err?.status === 401) logout(SESSION_EXPIRED)
+      else setError(err)
+    }
+  }
+
+  function closeImport() {
+    const trigger = importing?.trigger
+    setImporting(null)
+    requestAnimationFrame(() => (trigger?.isConnected ? trigger : addBtn.current)?.focus())
+  }
+
+  function imported(result) {
+    const skipped = result.skippedAlreadyImported
+    closeImport()
+    setStatus(`${result.imported} işlem ${importing?.card.name ?? 'kart'} kartına aktarıldı${skipped > 0 ? `, ${skipped} satır daha önce aktarıldığı için atlandı` : ''}`)
+    load()
+  }
+
   let body
   if (error && cards === null) {
     body = (
@@ -132,7 +160,7 @@ export default function Cards() {
       </div>
     )
   } else {
-    body = <ul className="cards-grid">{cards.map((c) => <Tile key={c.id} card={c} onEdit={open} />)}</ul>
+    body = <ul className="cards-grid">{cards.map((c) => <Tile key={c.id} card={c} onEdit={open} onImport={openImport} />)}</ul>
   }
 
   return (
@@ -145,11 +173,12 @@ export default function Cards() {
             <button type="button" ref={addBtn} className="btn btn-solid btn-sm" onClick={(e) => open(null, e.currentTarget)}><Icon name="plus" size={15} />Kart ekle</button>
           </div>
         </div>
-        <p className="muted cards-intro">FinSight bankana bağlanmaz. Kartın bakiyesini ya da limitini bir kez elle girersin; sonra bu karta bağladığın harcamalar düşülür, gelir ve iadeler eklenir. Kartı işlem eklerken ya da CSV aktarırken seçebilirsin.</p>
+        <p className="muted cards-intro">FinSight bankana bağlanmaz. Kartın bakiyesini ya da limitini bir kez elle girersin; sonra bu karta bağladığın harcamalar düşülür, gelir ve iadeler eklenir. Kartı işlem eklerken seçebilir ya da kartın ekstresini (PDF veya CSV) doğrudan karta yükleyebilirsin.</p>
         <div className="cat-status" aria-live="polite">{status && <Alert kind="ok">{status}</Alert>}</div>
         <div aria-busy={cards === null && !error}>{body}</div>
       </section>
       {dialog && <CardForm card={dialog.card} onClose={closeDialog} onSaved={saved} />}
+      {importing && <ImportDialog categories={categories ?? []} cards={cards ?? []} initialCardId={importing.card.id} onClose={closeImport} onChanged={load} onImported={imported} />}
     </Layout>
   )
 }

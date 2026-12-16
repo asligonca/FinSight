@@ -38,6 +38,6 @@ internal static class BankStatementFile
                 row.Description,
             ]))
             .ToList();
-        return (new ImportFile(Columns, records), null);
+        return (new ImportFile(Columns, records, reader.BankName, reader.CardLastFour(statement)), null);
     }
 }

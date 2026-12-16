@@ -5,4 +5,6 @@ public sealed record ImportPreview(
     int TotalRows,
     int ValidRows,
     int AlreadyImportedRows,
-    IReadOnlyList<ImportPreviewRow> Rows);
+    IReadOnlyList<ImportPreviewRow> Rows,
+    string? Bank = null,
+    string? CardLastFour = null);

@@ -14,6 +14,8 @@ public class BankStatementFileTests
 
     private static EbcdicStatementPdf AxessLike() => new EbcdicStatementPdf()
         .Text(400, 800, "Hesap Özeti")
+        .Text(42, 760, "Kart Numarası")
+        .Text(194, 760, "5209 32** **** 9550")
         .Text(56, 700, "İşlem Tarihi")
         .Text(130, 700, "Dönem İçi İşlemler")
         .Text(410, 700, "Borç Tutarı (TL)")
@@ -46,6 +48,8 @@ public class BankStatementFileTests
         var file = ImportFileReader.Read(AxessLike().Build());
 
         file.Columns.Should().Be(new ImportColumns(0, 1, 2, null, null));
+        file.Bank.Should().Be("Akbank Axess");
+        file.CardLastFour.Should().Be("9550");
         file.Rows.Select(r => (r.Line, string.Join("|", r.Cells))).Should().Equal(
             (1, "2026-11-13|-1260.55|MİGROS ŞİŞLİ ŞUBE"),
             (2, "2026-11-06|918.50|Üyelik Ücreti İptali"));

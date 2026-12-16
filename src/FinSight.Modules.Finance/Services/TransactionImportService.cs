@@ -83,7 +83,9 @@ internal sealed class TransactionImportService(
             rows.Count,
             rows.Count(r => r.Errors.Count == 0),
             rows.Count(r => r.AlreadyImported),
-            rows);
+            rows,
+            file.Bank,
+            file.CardLastFour);
     }
 
     public async Task<ImportResult> ImportAsync(long userId, NewImport request, CancellationToken cancellationToken = default)

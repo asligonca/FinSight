@@ -70,4 +70,18 @@ public class AxessStatementReaderTests
     {
         reader.Read(Statement(Line("02/11/2026", "Bilgi satırı"))).Should().BeEmpty();
     }
+
+    [Theory]
+    [InlineData("5209 32** **** 9550")]
+    [InlineData("**** **** **** 9550 AD SOYAD Harcamaları")]
+    public void CardLastFour_readsTheMaskedCardNumber(string cell)
+    {
+        reader.CardLastFour(Statement(Line("Kart Numarası", cell))).Should().Be("9550");
+    }
+
+    [Fact]
+    public void CardLastFour_withoutCardNumber_isNull()
+    {
+        reader.CardLastFour(Statement(Line("13/11/2026", "MIGROS", "45.90"))).Should().BeNull();
+    }
 }
