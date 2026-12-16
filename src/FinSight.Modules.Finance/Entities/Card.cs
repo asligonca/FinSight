@@ -53,7 +53,7 @@ internal sealed partial class Card
     public decimal? UsagePercent => Type == CardType.CREDIT ? Usage(CreditLimit, AvailableLimit) : null;
 
     internal static decimal? Used(decimal? creditLimit, decimal? availableLimit)
-        => creditLimit is { } limit && availableLimit is { } available ? limit - available : null;
+        => creditLimit is { } limit && availableLimit is { } available ? Math.Max(0m, limit - available) : null;
 
     internal static decimal? Usage(decimal? creditLimit, decimal? availableLimit)
         => Used(creditLimit, availableLimit) is { } used && creditLimit is { } limit && limit > 0
@@ -108,9 +108,11 @@ internal sealed partial class Card
         AvailableLimit = availableLimit;
         if (changed)
         {
-            AmountsUpdatedAt = now.ToUniversalTime();
+            RestartActivity(now);
         }
     }
+
+    internal void RestartActivity(DateTimeOffset now) => AmountsUpdatedAt = now.ToUniversalTime();
 
     public static Dictionary<string, List<string>> ValidateAmounts(CardType type, decimal? balance, decimal? creditLimit, decimal? availableLimit)
     {

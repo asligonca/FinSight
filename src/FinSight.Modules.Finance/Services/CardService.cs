@@ -17,7 +17,7 @@ internal sealed class CardService(ICardRepository cards, IUnitOfWork unitOfWork,
     public async Task<IReadOnlyList<CardResponse>> ListAsync(long userId, CancellationToken cancellationToken = default)
     {
         var list = await cards.ListAsync(userId, cancellationToken);
-        var activity = await cards.ActivityAsync(userId, list, MonthStart(), cancellationToken);
+        var activity = await cards.ActivityAsync(userId, list, Today(), cancellationToken);
         return [.. list
             .OrderBy(c => c.Name, TurkishOrder)
             .ThenBy(c => c.Id)
@@ -53,7 +53,21 @@ internal sealed class CardService(ICardRepository cards, IUnitOfWork unitOfWork,
                 var creditLimit = update.CreditLimit is not null ? update.CreditLimit.Value : typeChanged ? null : entity.CreditLimit;
                 var availableLimit = update.AvailableLimit is not null ? update.AvailableLimit.Value : typeChanged ? null : entity.AvailableLimit;
                 ThrowIfInvalid(CardEntity.ValidateAmounts(type, balance, creditLimit, availableLimit));
-                entity.SetAmounts(type, balance, creditLimit, availableLimit, timeProvider.GetUtcNow());
+                var now = timeProvider.GetUtcNow();
+                var previousStart = entity.AmountsUpdatedAt;
+                entity.SetAmounts(type, balance, creditLimit, availableLimit, now);
+
+                // An explicit correction may match the stored baseline but differ from the live amount.
+                var entered = type == CardType.DEBIT ? update.Balance : update.AvailableLimit;
+                if (entered is not null && entity.AmountsUpdatedAt == previousStart)
+                {
+                    var current = await RespondAsync(entity, ct);
+                    var displayed = type == CardType.DEBIT ? current.CurrentBalance : current.CurrentAvailableLimit;
+                    if (entered.Value != displayed)
+                    {
+                        entity.RestartActivity(now);
+                    }
+                }
             }
             if (update.Name is not null)
             {
@@ -99,15 +113,11 @@ internal sealed class CardService(ICardRepository cards, IUnitOfWork unitOfWork,
     private async Task<CardEntity> RequireAsync(long userId, long cardId, CancellationToken ct)
         => await cards.FindAsync(userId, cardId, ct) ?? throw new CardNotFoundException(cardId);
 
-    private DateOnly MonthStart()
-    {
-        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
-        return new DateOnly(today.Year, today.Month, 1);
-    }
+    private DateOnly Today() => DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
 
     private async Task<CardResponse> RespondAsync(CardEntity card, CancellationToken ct)
     {
-        var activity = await cards.ActivityAsync(card.UserId, [card], MonthStart(), ct);
+        var activity = await cards.ActivityAsync(card.UserId, [card], Today(), ct);
         return ToResponse(card, activity.GetValueOrDefault(card.Id, CardActivity.None));
     }
 
