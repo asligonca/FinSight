@@ -1,3 +1,4 @@
+using System.Globalization;
 using FinSight.Modules.Finance.Dtos;
 using FinSight.Modules.Finance.Exceptions;
 using FinSight.Modules.Finance.Repositories;
@@ -12,6 +13,8 @@ internal sealed class TransactionService(ITransactionRepository transactions, IC
     internal const string CategoryForeignKey = "fk_transactions_category";
     internal const string CategoryNotFound = "Category not found";
 
+    private static readonly StringComparer TurkishOrder = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
+
     public async Task<TransactionPage> ListAsync(long userId, TransactionListQuery query, CancellationToken cancellationToken = default)
     {
         var (items, totalCount) = await transactions.ListAsync(userId, query, cancellationToken);
@@ -20,6 +23,47 @@ internal sealed class TransactionService(ITransactionRepository transactions, IC
 
     public async Task<TransactionResponse> GetAsync(long userId, long transactionId, CancellationToken cancellationToken = default)
         => await transactions.FindDetailAsync(userId, transactionId, cancellationToken) ?? throw new TransactionNotFoundException(transactionId);
+
+    public async Task<MonthlySummary> GetMonthlySummaryAsync(long userId, int year, int month, CancellationToken cancellationToken = default)
+    {
+        var first = new DateOnly(year, month, 1);
+        var last = new DateOnly(year, month, DateTime.DaysInMonth(year, month));
+        var previousFirst = first.AddMonths(-1);
+        var previousLast = first.AddDays(-1);
+
+        var totals = await transactions.GetCategoryTotalsAsync(userId, first, last, cancellationToken);
+        var previous = await transactions.GetTotalsAsync(userId, previousFirst, previousLast, cancellationToken);
+
+        var ordered = totals
+            .OrderBy(t => t.Type)
+            .ThenByDescending(t => t.Total)
+            .ThenBy(t => t.Name, TurkishOrder)
+            .ThenBy(t => t.CategoryId)
+            .ToList();
+
+        var byCategory = new List<CategorySummary>(ordered.Count);
+        foreach (var group in ordered.GroupBy(t => t.Type))
+        {
+            var rows = group.ToList();
+            var shares = ShareCalculator.Percentages(rows.Select(r => r.Total).ToList());
+            for (var i = 0; i < rows.Count; i++)
+            {
+                var r = rows[i];
+                byCategory.Add(new CategorySummary(r.CategoryId, r.Name, r.Color, r.Icon, r.Type, r.Total, r.Count, shares[i]));
+            }
+        }
+
+        var income = totals.Where(t => t.Type == CategoryType.INCOME).Sum(t => t.Total);
+        var expense = totals.Where(t => t.Type == CategoryType.EXPENSE).Sum(t => t.Total);
+        return new MonthlySummary(
+            first.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+            income,
+            expense,
+            income - expense,
+            totals.Sum(t => t.Count),
+            byCategory,
+            previous);
+    }
 
     public Task<TransactionResponse> CreateAsync(long userId, NewTransaction transaction, CancellationToken cancellationToken = default)
         => unitOfWork.ExecuteAsync(async ct =>

@@ -380,4 +380,41 @@ public class TransactionRequestParserTests
     {
         QueryErrors("x", "y", "z", "0", new string('a', 101), "0", "0").Keys.Should().BeEquivalentTo("from", "to", "type", "categoryId", "q", "page", "pageSize");
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void ParseSummaryMonth_missing_isRequired(string? month)
+    {
+        var errors = ErrorsOf(() => _parser.ParseSummaryMonth(month));
+
+        errors["month"].Should().Equal("Month is required");
+    }
+
+    [Theory]
+    [InlineData("2026-13")]
+    [InlineData("2026-00")]
+    [InlineData("2026-1")]
+    [InlineData("26-12")]
+    [InlineData("1899-12")]
+    [InlineData("2026-12-01")]
+    [InlineData(" 2026-12")]
+    [InlineData("2026-12\n")]
+    [InlineData("abcd-ef")]
+    public void ParseSummaryMonth_badFormat_isRejected(string month)
+    {
+        var errors = ErrorsOf(() => _parser.ParseSummaryMonth(month));
+
+        errors["month"].Should().Equal("Month must be in YYYY-MM format");
+    }
+
+    [Theory]
+    [InlineData("2026-12", 2026, 12)]
+    [InlineData("2026-01", 2026, 1)]
+    [InlineData("1900-01", 1900, 1)]
+    [InlineData("9999-12", 9999, 12)]
+    public void ParseSummaryMonth_valid_isParsed(string month, int year, int number)
+    {
+        _parser.ParseSummaryMonth(month).Should().Be(new SummaryMonth(year, number));
+    }
 }

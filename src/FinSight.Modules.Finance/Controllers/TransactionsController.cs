@@ -22,6 +22,13 @@ public sealed class TransactionsController(ITransactionService transactionServic
         CancellationToken cancellationToken)
         => await transactionService.ListAsync(currentUser.UserId, parser.ParseListQuery(from, to, type, categoryId, q, page, pageSize), cancellationToken);
 
+    [AcceptVerbs("GET", "HEAD", Route = "summary")]
+    public async Task<ActionResult<MonthlySummary>> Summary([FromQuery] string? month, CancellationToken cancellationToken)
+    {
+        var parsed = parser.ParseSummaryMonth(month);
+        return await transactionService.GetMonthlySummaryAsync(currentUser.UserId, parsed.Year, parsed.Month, cancellationToken);
+    }
+
     [AcceptVerbs("GET", "HEAD", Route = "{id:long}")]
     public async Task<ActionResult<TransactionResponse>> Get(long id, CancellationToken cancellationToken)
         => await transactionService.GetAsync(currentUser.UserId, id, cancellationToken);

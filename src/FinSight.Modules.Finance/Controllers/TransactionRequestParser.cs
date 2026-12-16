@@ -26,10 +26,15 @@ public sealed partial class TransactionRequestParser(TimeProvider timeProvider)
     internal const string SearchTooLong = "Search must be at most 100 characters";
     internal const string PageInvalid = "Page must be a positive integer";
     internal const string PageSizeInvalid = "Page size must be between 1 and 100";
+    internal const string MonthRequired = "Month is required";
+    internal const string MonthFormat = "Month must be in YYYY-MM format";
     internal const string BodyEmpty = "At least one field is required";
 
     [GeneratedRegex(@"^[0-9]{4}-[0-9]{2}-[0-9]{2}\z", RegexOptions.CultureInvariant)]
     private static partial Regex IsoDate();
+
+    [GeneratedRegex(@"^[0-9]{4}-[0-9]{2}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex IsoMonth();
 
     [GeneratedRegex(@"^[+-]?[0-9]+(\.[0-9]+)?\z", RegexOptions.CultureInvariant)]
     private static partial Regex PlainDecimal();
@@ -206,6 +211,25 @@ public sealed partial class TransactionRequestParser(TimeProvider timeProvider)
 
         ThrowIfAny(errors);
         return new TransactionListQuery(fromDate, toDate, parsedType, parsedCategory, search, (int)parsedPage, (int)parsedSize);
+    }
+
+    public SummaryMonth ParseSummaryMonth(string? month)
+    {
+        if (string.IsNullOrEmpty(month))
+        {
+            throw TransactionValidationException.For("month", MonthRequired);
+        }
+        if (!IsoMonth().IsMatch(month))
+        {
+            throw TransactionValidationException.For("month", MonthFormat);
+        }
+        var year = int.Parse(month.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture);
+        var number = int.Parse(month.AsSpan(5, 2), NumberStyles.None, CultureInfo.InvariantCulture);
+        if (year < 1900 || number < 1 || number > 12)
+        {
+            throw TransactionValidationException.For("month", MonthFormat);
+        }
+        return new SummaryMonth(year, number);
     }
 
     private DateOnly Today() => DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);

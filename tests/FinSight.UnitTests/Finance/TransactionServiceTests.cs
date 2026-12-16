@@ -301,4 +301,71 @@ public class TransactionServiceTests
         page.TotalCount.Should().Be(25);
         page.Items.Should().BeEmpty();
     }
+
+    private static CategoryTotal Total(long id, string name, CategoryType type, decimal total, int count)
+        => new(id, name, "#112233", "cart", type, total, count);
+
+    [Fact]
+    public async Task GetMonthlySummary_queriesFullMonthAndPreviousMonth()
+    {
+        _transactions.GetCategoryTotalsAsync(1, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([]);
+        _transactions.GetTotalsAsync(1, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns(new PreviousMonthTotals(5m, 7m));
+
+        var result = await _service.GetMonthlySummaryAsync(1, 2028, 2);
+
+        await _transactions.Received(1).GetCategoryTotalsAsync(1, new DateOnly(2028, 2, 1), new DateOnly(2028, 2, 29), Arg.Any<CancellationToken>());
+        await _transactions.Received(1).GetTotalsAsync(1, new DateOnly(2028, 1, 1), new DateOnly(2028, 1, 31), Arg.Any<CancellationToken>());
+        result.Month.Should().Be("2028-02");
+        result.PreviousMonth.Should().Be(new PreviousMonthTotals(5m, 7m));
+    }
+
+    [Fact]
+    public async Task GetMonthlySummary_january_looksAtDecemberOfPreviousYear()
+    {
+        _transactions.GetCategoryTotalsAsync(1, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([]);
+        _transactions.GetTotalsAsync(1, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns(new PreviousMonthTotals(0m, 0m));
+
+        await _service.GetMonthlySummaryAsync(1, 2027, 1);
+
+        await _transactions.Received(1).GetTotalsAsync(1, new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetMonthlySummary_emptyMonth_returnsZeros()
+    {
+        _transactions.GetCategoryTotalsAsync(1, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([]);
+        _transactions.GetTotalsAsync(1, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns(new PreviousMonthTotals(0m, 0m));
+
+        var result = await _service.GetMonthlySummaryAsync(1, 2026, 5);
+
+        result.Income.Should().Be(0m);
+        result.Expense.Should().Be(0m);
+        result.Balance.Should().Be(0m);
+        result.TransactionCount.Should().Be(0);
+        result.ByCategory.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetMonthlySummary_mapsTotalsOrderingAndShares()
+    {
+        _transactions.GetCategoryTotalsAsync(1, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns(
+        [
+            Total(1, "Şeker", CategoryType.EXPENSE, 10m, 1),
+            Total(2, "Maaş", CategoryType.INCOME, 3000m, 1),
+            Total(3, "Çay", CategoryType.EXPENSE, 10m, 2),
+            Total(4, "Kira", CategoryType.EXPENSE, 80m, 1),
+            Total(5, "Ek gelir", CategoryType.INCOME, 1000m, 3),
+        ]);
+        _transactions.GetTotalsAsync(1, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns(new PreviousMonthTotals(1m, 2m));
+
+        var result = await _service.GetMonthlySummaryAsync(1, 2026, 5);
+
+        result.Income.Should().Be(4000m);
+        result.Expense.Should().Be(100m);
+        result.Balance.Should().Be(3900m);
+        result.TransactionCount.Should().Be(8);
+        result.ByCategory.Select(c => c.CategoryId).Should().Equal(2, 5, 4, 3, 1);
+        result.ByCategory.Select(c => c.Share).Should().Equal(75.0m, 25.0m, 80.0m, 10.0m, 10.0m);
+        result.ByCategory[0].Should().Be(new CategorySummary(2, "Maaş", "#112233", "cart", CategoryType.INCOME, 3000m, 1, 75.0m));
+    }
 }

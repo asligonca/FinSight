@@ -73,6 +73,26 @@ internal sealed class TransactionRepository(FinSightDbContext db) : ITransaction
         return (items, totalCount);
     }
 
+    public Task<List<CategoryTotal>> GetCategoryTotalsAsync(long userId, DateOnly start, DateOnly end, CancellationToken cancellationToken)
+        => (from t in Transactions.AsNoTracking()
+            join c in db.Set<CategoryEntity>().AsNoTracking() on t.CategoryId equals c.Id
+            where t.UserId == userId && c.UserId == userId && t.OccurredOn >= start && t.OccurredOn <= end
+            group t by new { c.Id, c.Name, c.Color, c.Icon, c.Type } into g
+            select new CategoryTotal(g.Key.Id, g.Key.Name, g.Key.Color, g.Key.Icon, g.Key.Type, g.Sum(x => x.Amount), g.Count()))
+            .ToListAsync(cancellationToken);
+
+    public async Task<PreviousMonthTotals> GetTotalsAsync(long userId, DateOnly start, DateOnly end, CancellationToken cancellationToken)
+    {
+        var rows = await (from t in Transactions.AsNoTracking()
+                          where t.UserId == userId && t.OccurredOn >= start && t.OccurredOn <= end
+                          group t by t.Type into g
+                          select new { Type = g.Key, Total = g.Sum(x => x.Amount) })
+            .ToListAsync(cancellationToken);
+        return new PreviousMonthTotals(
+            rows.Where(r => r.Type == CategoryType.INCOME).Sum(r => r.Total),
+            rows.Where(r => r.Type == CategoryType.EXPENSE).Sum(r => r.Total));
+    }
+
     public void Add(TransactionEntity transaction) => Transactions.Add(transaction);
 
     public void Remove(TransactionEntity transaction) => Transactions.Remove(transaction);

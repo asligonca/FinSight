@@ -12,5 +12,7 @@ public interface ITransactionService
 
     Task<TransactionResponse> UpdateAsync(long userId, long transactionId, TransactionUpdate update, CancellationToken cancellationToken = default);
 
+    Task<MonthlySummary> GetMonthlySummaryAsync(long userId, int year, int month, CancellationToken cancellationToken = default);
+
     Task DeleteAsync(long userId, long transactionId, CancellationToken cancellationToken = default);
 }
