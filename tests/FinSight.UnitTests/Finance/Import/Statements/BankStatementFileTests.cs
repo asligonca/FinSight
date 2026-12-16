@@ -68,10 +68,31 @@ public class BankStatementFileTests
     }
 
     [Fact]
-    public void Read_otherBank_isNotSupported()
+    public void Read_otherBank_usesTheGenericReader()
     {
-        FileError(StandardStatementPdf.Build((56, 700, "Baska Banka"), (56, 680, "13/11/2026"), (430, 680, "45.90")))
-            .Should().Be("This bank statement is not supported");
+        var file = ImportFileReader.Read(StandardStatementPdf.Build(
+            (56, 720, "Baska Banka Kredi Karti Hesap Ozeti"),
+            (56, 700, "Kart No 4282 20** **** 1234"),
+            (56, 680, "13.11.2026"), (130, 680, "MIGROS"), (430, 680, "1.260,55"),
+            (56, 660, "Toplam"), (430, 660, "1.260,55")));
+
+        file.Bank.Should().Be("GENERIC");
+        file.CardLastFour.Should().Be("1234");
+        file.Rows.Should().ContainSingle().Which.Cells.Should().Equal("2026-11-13", "-1260.55", "MIGROS");
+    }
+
+    [Fact]
+    public void Read_pdfWithoutText_saysSo()
+    {
+        FileError(StandardStatementPdf.Build()).Should().Be("The PDF has no readable text");
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A })]
+    [InlineData(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10 })]
+    public void Read_photo_isNotSupported(byte[] content)
+    {
+        FileError(content).Should().Be("Photos are not supported; upload a PDF or CSV");
     }
 
     [Fact]

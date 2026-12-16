@@ -195,7 +195,8 @@ public class TransactionImportApiTests(PostgresTemplateFixture fixture)
         "%PDF-"u8.CopyTo(tooLarge);
         (await FileErrorAsync(tooLarge)).Should().Be("PDF must be at most 5 MB");
         (await FileErrorAsync("%PDF-1.7 broken"u8.ToArray())).Should().Be("File could not be read as PDF");
-        (await FileErrorAsync(AxessPdf((56, 700, "Baska Banka"), (56, 680, "13/11/2026"), (430, 680, "45.90")))).Should().Be("This bank statement is not supported");
+        (await FileErrorAsync(AxessPdf())).Should().Be("The PDF has no readable text");
+        (await FileErrorAsync([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])).Should().Be("Photos are not supported; upload a PDF or CSV");
     }
 
     [Fact]

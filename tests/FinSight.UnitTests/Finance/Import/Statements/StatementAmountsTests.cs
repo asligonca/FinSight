@@ -10,6 +10,8 @@ public class StatementAmountsTests
     [InlineData("1.260,55", 1260.55)]
     [InlineData("12,345,678.90", 12345678.90)]
     [InlineData("0,99", 0.99)]
+    [InlineData("1260.55", 1260.55)]
+    [InlineData("1260,55", 1260.55)]
     public void TryParse_readsBankAmounts(string text, decimal expected)
     {
         StatementAmounts.TryParse(text, out var amount).Should().BeTrue();

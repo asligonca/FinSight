@@ -11,7 +11,13 @@ internal static partial class StatementAmounts
     [GeneratedRegex(@"^\d{1,3}(?:\.\d{3})*,\d{2}$", RegexOptions.CultureInvariant)]
     private static partial Regex DotThousands();
 
-    /// <summary>Reads 1,260.55 (Akbank) or 1.260,55 (Garanti) as 1260.55. Signs are left to the caller.</summary>
+    [GeneratedRegex(@"^\d+\.\d{2}$", RegexOptions.CultureInvariant)]
+    private static partial Regex PlainDot();
+
+    [GeneratedRegex(@"^\d+,\d{2}$", RegexOptions.CultureInvariant)]
+    private static partial Regex PlainComma();
+
+    /// <summary>Reads 1,260.55, 1.260,55, 1260.55 and 1260,55 as 1260.55. Signs are left to the caller.</summary>
     public static bool TryParse(string text, out decimal amount)
     {
         amount = 0;
@@ -23,6 +29,14 @@ internal static partial class StatementAmounts
         else if (DotThousands().IsMatch(text))
         {
             invariant = text.Replace(".", string.Empty, StringComparison.Ordinal).Replace(',', '.');
+        }
+        else if (PlainDot().IsMatch(text))
+        {
+            invariant = text;
+        }
+        else if (PlainComma().IsMatch(text))
+        {
+            invariant = text.Replace(',', '.');
         }
         else
         {

@@ -6,6 +6,7 @@ import { SESSION_EXPIRED, errorText, translateMessage } from '../errors.js'
 import { formatSignedMoney } from '../money.js'
 
 const STATEMENT_BANKS = 'Akbank Axess'
+const GENERIC_BANK = 'GENERIC'
 
 const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })
 const stampFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -289,7 +290,7 @@ export default function ImportDialog({ categories, cards = [], initialCardId = '
                 <span className="tag">Tür</span>
               </p>
               <p className="imp-help">Giderleri eksi (−) tutarla ya da Tür sütununda 'Gider' yazarak belirtebilirsin.</p>
-              <p className="imp-help">PDF ekstre: {STATEMENT_BANKS} kredi kartı ekstresini olduğu gibi yükleyebilirsin. Kart borcu ödemeleri atlanır, iadeler gelir olarak gelir.</p>
+              <p className="imp-help">PDF ekstre: bankanın verdiği PDF'i olduğu gibi yükleyebilirsin. {STATEMENT_BANKS} ekstreleri tam tanınır; diğer bankalarda tarih ve tutar içeren satırlar bulunur, ön izlemede kontrol et. Kart borcu ödemeleri ve toplam satırları atlanır.</p>
               <button type="button" className="btn btn-line btn-sm" onClick={downloadSample}><Icon name="download" size={15} />Örnek dosyayı indir</button>
             </div>
             <div className="imp-status" aria-live="polite">
@@ -305,10 +306,11 @@ export default function ImportDialog({ categories, cards = [], initialCardId = '
               <div>
                 <b className="imp-file-name">{fileName}</b>
                 <p className="imp-summary" aria-live="polite">{preview.totalRows} satır okundu · {preview.validRows} geçerli · {preview.alreadyImportedRows} daha önce aktarılmış</p>
-                {preview.bank && <p className="imp-summary">PDF ekstre: {preview.bank}</p>}
+                {preview.bank && <p className="imp-summary">PDF ekstre: {preview.bank === GENERIC_BANK ? 'banka tanınmadı, genel okuyucu kullanıldı' : preview.bank}</p>}
                 {cardId && <p className="imp-summary">Kart: {cards.find((c) => String(c.id) === cardId)?.name}{autoCard ? ' (ekstredeki kart numarasından seçildi)' : ''}</p>}
               </div>
             </div>
+            {preview.bank === GENERIC_BANK && <Alert kind="info">Bu bankayı tanımıyoruz, satırları tarih ve tutara bakarak bulduk. Toplam ya da ödeme gibi işlem olmayan bir satır gelirse işaretini kaldır; gelir/gider yönünü de kontrol et.</Alert>}
             <p className="imp-help imp-help-tight">Aktarmak istemediğin satırların işaretini kaldır, her satır için bir kategori seç.</p>
             {submitError && <Alert>{submitError.text || errorText(submitError)}</Alert>}
             <div className="imp-scroll">

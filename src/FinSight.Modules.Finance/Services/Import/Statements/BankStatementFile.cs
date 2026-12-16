@@ -8,10 +8,12 @@ internal static class BankStatementFile
     internal const string PdfUnreadable = "File could not be read as PDF";
     internal const string BankNotSupported = "This bank statement is not supported";
     internal const string NoTransactions = "No transactions were found in the statement";
+    internal const string NoText = "The PDF has no readable text";
 
     private static readonly ImportColumns Columns = new(Date: 0, Amount: 1, Description: 2, Category: null, Type: null);
 
-    internal static readonly IReadOnlyList<IBankStatementReader> Readers = [new AxessStatementReader()];
+    /// <summary>Bank-specific readers first; the generic one last, for every other bank.</summary>
+    internal static readonly IReadOnlyList<IBankStatementReader> Readers = [new AxessStatementReader(), new GenericStatementReader()];
 
     /// <returns>The rows, or the message that says why the file can't be imported.</returns>
     public static (ImportFile? File, string? Error) Read(byte[] content)
@@ -20,6 +22,10 @@ internal static class BankStatementFile
         if (statement is null)
         {
             return (null, PdfUnreadable);
+        }
+        if (!statement.Lines.Any())
+        {
+            return (null, NoText);
         }
         var reader = Readers.FirstOrDefault(r => r.CanRead(statement));
         if (reader is null)

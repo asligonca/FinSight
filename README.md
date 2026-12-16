@@ -46,7 +46,7 @@ Görüntüler örnek veri girilmiş bir hesapla alınmıştır.
 - Varsayılan kategoriler; renk ve ikonla özelleştirme, arşivleme
 - Aylık özet: gelir, gider, kalan, kategori payları ve önceki ayla karşılaştırma
 - Banka ya da Excel'den CSV içe aktarma: önizleme, kategori önerisi, tekrar eden satırları atlama ve tek tıkla geri alma
-- Kredi kartı ekstresini PDF olarak doğrudan içe aktarma (şimdilik Akbank Axess); kart borcu ödemeleri atlanır
+- Banka ekstresini PDF olarak doğrudan içe aktarma: Akbank Axess tam tanınır, diğer bankalar tarih ve tutar içeren satırlardan okunur; kart borcu ödemeleri ve toplamlar atlanır, ekstredeki kart numarasıyla kart otomatik seçilir
 
 **Bütçe ve analiz**
 

@@ -18,23 +18,9 @@ internal sealed partial class AxessStatementReader : IBankStatementReader
     [GeneratedRegex(@"^([\d.,]+)\s*(\(-\))?$", RegexOptions.CultureInvariant)]
     private static partial Regex AmountCell();
 
-    [GeneratedRegex(@"^\d{4}\s?[\d*]{2}\*{2}\s?\*{4}\s?(\d{4})$|^\*{4} \*{4} \*{4} (\d{4})", RegexOptions.CultureInvariant)]
-    private static partial Regex MaskedCardNumber();
-
     public string BankName => "Akbank Axess";
 
-    public string? CardLastFour(StatementText statement)
-    {
-        foreach (var cell in statement.Lines.SelectMany(l => l.Cells))
-        {
-            var match = MaskedCardNumber().Match(cell.Text);
-            if (match.Success)
-            {
-                return match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value;
-            }
-        }
-        return null;
-    }
+    public string? CardLastFour(StatementText statement) => StatementCards.FindLastFour(statement);
 
     public bool CanRead(StatementText statement)
         => statement.Lines.Any(l =>
