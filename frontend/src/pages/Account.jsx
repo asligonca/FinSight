@@ -44,8 +44,7 @@ function SessionCard({ expiresAt, ttlMs, onLogout }) {
 }
 
 const NEXT = [
-  ['wallet', 'Aylık bütçeler', 'Her kategori için harcama limiti.'],
-  ['chart', 'Finansal sağlık raporları', 'Aylık trendler ve dağılımlar.'],
+  ['shield', 'Finansal sağlık puanı', 'Ayını tek bir puanla özetleyen rapor.'],
 ]
 
 function CopyButton({ value, label }) {
