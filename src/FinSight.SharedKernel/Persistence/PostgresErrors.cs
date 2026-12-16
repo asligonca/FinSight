@@ -8,11 +8,16 @@ public static class PostgresErrors
 
     public const string ForeignKeyViolation = "23503";
 
+    public const string CheckViolation = "23514";
+
     public static bool IsUniqueViolation(Exception exception, string constraintName)
         => IsViolation(exception, UniqueViolation, constraintName);
 
     public static bool IsForeignKeyViolation(Exception exception, string constraintName)
         => IsViolation(exception, ForeignKeyViolation, constraintName);
+
+    public static bool IsCheckViolation(Exception exception, string constraintName)
+        => IsViolation(exception, CheckViolation, constraintName);
 
     private static bool IsViolation(Exception exception, string sqlState, string constraintName)
     {

@@ -61,4 +61,19 @@ public class PostgresErrorsTests
     {
         PostgresErrors.IsForeignKeyViolation(new DbUpdateException("x", new IOException("net")), "fk_transactions_category").Should().BeFalse();
     }
+
+    [Fact]
+    public void IsCheckViolation_matchesConstraintNameCaseInsensitivelyThroughTheChain()
+    {
+        var exception = new DbUpdateException("save failed", new InvalidOperationException("wrapper", Pg("23514", "TRG_TRANSACTIONS_CATEGORY_ACTIVE")));
+
+        PostgresErrors.IsCheckViolation(exception, "trg_transactions_category_active").Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsCheckViolation_otherSqlStateOrConstraint_isFalse()
+    {
+        PostgresErrors.IsCheckViolation(new DbUpdateException("x", Pg("23505", "trg_transactions_category_active")), "trg_transactions_category_active").Should().BeFalse();
+        PostgresErrors.IsCheckViolation(new DbUpdateException("x", Pg("23514", "chk_transactions_amount_finite")), "trg_transactions_category_active").Should().BeFalse();
+    }
 }

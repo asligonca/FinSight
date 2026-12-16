@@ -18,6 +18,7 @@ internal sealed class TransactionImportService(
 {
     internal const string FingerprintUniqueConstraint = "uk_transactions_user_import_fingerprint";
     internal const string CategoryForeignKey = "fk_transactions_category";
+    internal const string CategoryActiveTrigger = "trg_transactions_category_active";
     internal const string DefaultFileName = "import.csv";
     internal const string RowsInvalid = "Must contain between 1 and 1000 rows";
     internal const string CategoryNotFound = "Category not found";
@@ -170,6 +171,10 @@ internal sealed class TransactionImportService(
         catch (DbUpdateException e) when (PostgresErrors.IsForeignKeyViolation(e, CategoryForeignKey))
         {
             throw TransactionValidationException.For("rows", CategoryNotFound);
+        }
+        catch (DbUpdateException e) when (PostgresErrors.IsCheckViolation(e, CategoryActiveTrigger))
+        {
+            throw TransactionValidationException.For("rows", CategoryArchived);
         }
     }
 

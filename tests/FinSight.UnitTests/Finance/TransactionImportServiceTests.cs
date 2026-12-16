@@ -349,6 +349,16 @@ public class TransactionImportServiceTests
     }
 
     [Fact]
+    public async Task Import_archivedCategoryRace_becomesValidationError()
+    {
+        _imports.SaveChangesAsync(Arg.Any<CancellationToken>()).Throws(Violation("23514", "trg_transactions_category_active"));
+
+        var act = () => _service.ImportAsync(1, Import(Row()));
+
+        ErrorsOf((await act.Should().ThrowAsync<TransactionValidationException>()).Which)["rows"].Should().Equal("Category is archived");
+    }
+
+    [Fact]
     public async Task List_returnsTheRepositoryRows()
     {
         var rows = new List<ImportSummary> { new(2, "b.csv", 3, TestClock.Start), new(1, "a.csv", 1, TestClock.Start) };

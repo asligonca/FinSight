@@ -119,6 +119,28 @@ public class TransactionServiceTests
     }
 
     [Fact]
+    public async Task Create_archivedCategoryRace_mapsToCategoryArchived()
+    {
+        GivenCategory(Category());
+        _transactions.SaveChangesAsync(Arg.Any<CancellationToken>()).Throws(Violation("23514", "trg_transactions_category_active"));
+
+        var act = () => _service.CreateAsync(1, New());
+
+        await act.Should().ThrowAsync<CategoryArchivedException>();
+    }
+
+    [Fact]
+    public async Task Create_otherCheckViolation_isNotMapped()
+    {
+        GivenCategory(Category());
+        _transactions.SaveChangesAsync(Arg.Any<CancellationToken>()).Throws(Violation("23514", "trg_transactions_origin_immutable"));
+
+        var act = () => _service.CreateAsync(1, New());
+
+        await act.Should().ThrowAsync<DbUpdateException>();
+    }
+
+    [Fact]
     public async Task Create_otherDatabaseError_isNotMapped()
     {
         GivenCategory(Category());
@@ -245,6 +267,18 @@ public class TransactionServiceTests
         var act = () => _service.UpdateAsync(1, 5, new TransactionUpdate(null, null, null, new TransactionUpdate.Change<long>(8), null));
 
         ErrorsOf((await act.Should().ThrowAsync<TransactionValidationException>()).Which)["categoryId"].Should().Equal("Category not found");
+    }
+
+    [Fact]
+    public async Task Update_archivedCategoryRace_mapsToCategoryArchived()
+    {
+        GivenTransaction(5, Entity());
+        GivenCategory(Category(id: 8), 8);
+        _transactions.SaveChangesAsync(Arg.Any<CancellationToken>()).Throws(Violation("23514", "trg_transactions_category_active"));
+
+        var act = () => _service.UpdateAsync(1, 5, new TransactionUpdate(null, null, null, new TransactionUpdate.Change<long>(8), null));
+
+        await act.Should().ThrowAsync<CategoryArchivedException>();
     }
 
     [Fact]
