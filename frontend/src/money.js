@@ -40,3 +40,13 @@ export function toAmountInput(value) {
   if (!Number.isFinite(n)) return ''
   return n.toFixed(2).replace('.', ',')
 }
+
+const percentFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 })
+const compactFormat = new Intl.NumberFormat('tr-TR', { notation: 'compact', maximumFractionDigits: 1 })
+
+export function formatPercent(value) {
+  if (value === null || value === undefined) return '—'
+  return `${value < 0 ? '−' : ''}%${percentFormat.format(Math.abs(value))}`
+}
+
+export const formatCompact = (value) => `₺${compactFormat.format(value)}`

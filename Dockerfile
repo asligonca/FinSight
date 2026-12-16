@@ -6,6 +6,8 @@ COPY src/FinSight.SharedKernel/FinSight.SharedKernel.csproj src/FinSight.SharedK
 COPY src/FinSight.Modules.User/FinSight.Modules.User.csproj src/FinSight.Modules.User/
 COPY src/FinSight.Modules.Auth/FinSight.Modules.Auth.csproj src/FinSight.Modules.Auth/
 COPY src/FinSight.Modules.Finance/FinSight.Modules.Finance.csproj src/FinSight.Modules.Finance/
+COPY src/FinSight.Modules.Budget/FinSight.Modules.Budget.csproj src/FinSight.Modules.Budget/
+COPY src/FinSight.Modules.Analytics/FinSight.Modules.Analytics.csproj src/FinSight.Modules.Analytics/
 COPY src/FinSight.Api/FinSight.Api.csproj src/FinSight.Api/
 RUN dotnet restore src/FinSight.Api/FinSight.Api.csproj
 COPY src/ src/

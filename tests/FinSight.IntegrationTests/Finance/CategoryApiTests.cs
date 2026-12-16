@@ -164,16 +164,19 @@ public class CategoryApiTests(PostgresTemplateFixture fixture)
         (await JsonOf(fetched)).GetProperty("id").GetInt64().Should().Be(id);
     }
 
-    [Fact]
-    public async Task Create_duplicateName_isCaseInsensitive_returns409NameTaken()
+    [Theory]
+    [InlineData("Market", "  MARKET ")]
+    [InlineData("İstanbul", "istanbul")]
+    [InlineData("MIGROS", "Migros")]
+    public async Task Create_duplicateName_isCaseInsensitive_returns409NameTaken(string existing, string incoming)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var userId = await UserTestSupport.InsertUserAsync(db, "a@example.com");
-        await InsertCategoryAsync(db, userId, "Market");
+        await InsertCategoryAsync(db, userId, existing);
         await using var factory = Factory(db);
 
         var response = await factory.CreateClient().SendAsync(Request(factory, HttpMethod.Post, "/api/categories", userId,
-            "{\"name\":\"  MARKET \",\"type\":\"EXPENSE\",\"color\":\"#112233\",\"icon\":\"cart\"}"));
+            JsonSerializer.Serialize(new { name = incoming, type = "EXPENSE", color = "#112233", icon = "cart" })));
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await response.Content.ReadAsStringAsync()).Should().Be(

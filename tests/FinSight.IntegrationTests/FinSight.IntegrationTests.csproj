@@ -20,6 +20,8 @@
     <ProjectReference Include="..\..\src\FinSight.Modules.User\FinSight.Modules.User.csproj" />
     <ProjectReference Include="..\..\src\FinSight.Modules.Auth\FinSight.Modules.Auth.csproj" />
     <ProjectReference Include="..\..\src\FinSight.Modules.Finance\FinSight.Modules.Finance.csproj" />
+    <ProjectReference Include="..\..\src\FinSight.Modules.Budget\FinSight.Modules.Budget.csproj" />
+    <ProjectReference Include="..\..\src\FinSight.Modules.Analytics\FinSight.Modules.Analytics.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

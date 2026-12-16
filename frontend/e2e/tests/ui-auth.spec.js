@@ -6,11 +6,6 @@ test.beforeEach(async () => {
   await clearMail()
 })
 
-test("ana sayfa API'nin çalıştığını gösterir", async ({ page }) => {
-  await page.goto('/')
-  await expect(page.getByText('API çalışıyor')).toBeVisible()
-})
-
 test('kayıt → gerçek maildeki bağlantıyla doğrulama → giriş → hesap → çıkış', async ({ page }) => {
   const email = uniqueEmail('journey')
 
@@ -131,7 +126,9 @@ test('ana sayfa: hero, bölümler ve menü bağlantıları', async ({ page }) =>
     await expect(page).toHaveURL(new RegExp(`#${id}$`))
     await expect(page.locator(`#${id}`)).toBeInViewport()
   }
-  await expect(page.getByText('FinSight, öğrenme odaklı bir portföy projesidir.')).toBeVisible()
+  await expect(page.getByRole('contentinfo').getByText('© 2026 FinSight')).toBeVisible()
+  await expect(page.getByText('API çalışıyor')).toHaveCount(0)
+  await expect(page.getByText('kaynak kod')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Hesabını aç' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'İşlemlerime git' })).toHaveCount(0)
   await page.getByRole('main').getByRole('link', { name: 'Ücretsiz hesap aç' }).first().click()
@@ -154,6 +151,11 @@ test('giriş yapmış kullanıcı ana sayfada kayıt ve giriş çağrıları yer
   await expect(page.getByRole('heading', { name: 'Hesabını aç' })).toHaveCount(0)
   await expect(page.getByText('Şimdi kaydolursan')).toHaveCount(0)
   await expect(page.getByRole('main').getByRole('link', { name: 'Hesabım' })).toBeVisible()
+
+  const nav = page.getByRole('navigation', { name: 'Ana menü' })
+  await expect(nav.getByRole('link')).toHaveText(['İşlemler', 'Bütçeler', 'Analiz'])
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Özellikler' })).toHaveCount(0)
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Bütçeler' })).toBeVisible()
 
   await page.getByRole('main').getByRole('link', { name: 'İşlemlerime git' }).first().click()
   await expect(page).toHaveURL(/\/transactions$/)

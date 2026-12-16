@@ -17,6 +17,9 @@ const byCode = {
   CATEGORY_NOT_FOUND: 'Kategori bulunamadı',
   TRANSACTION_NOT_FOUND: 'İşlem bulunamadı',
   IMPORT_NOT_FOUND: 'İçe aktarma bulunamadı',
+  BUDGET_NOT_FOUND: 'Bütçe bulunamadı',
+  BUDGET_ALREADY_EXISTS: 'Bu kategorinin bu ay için zaten bir bütçesi var',
+  BUDGET_CATEGORY_NOT_EXPENSE: 'Bütçe yalnızca gider kategorilerine açılabilir',
 }
 
 const byMessage = {
@@ -84,6 +87,11 @@ const byMessage = {
   'Category is archived': byCode.CATEGORY_ARCHIVED,
   'Transaction not found': byCode.TRANSACTION_NOT_FOUND,
   'Import not found': byCode.IMPORT_NOT_FOUND,
+  'Budget not found': byCode.BUDGET_NOT_FOUND,
+  'A budget for this category and month already exists': byCode.BUDGET_ALREADY_EXISTS,
+  'Budgets can only be set for expense categories': byCode.BUDGET_CATEGORY_NOT_EXPENSE,
+  'Months must be different': 'İki farklı ay seçmelisin',
+  'Months must be between 1 and 24': 'Dönem 1 ile 24 ay arasında olmalı',
   'File is required': 'Dosya seçmelisin',
   'File must be at most 1 MB': 'Dosya en fazla 1 MB olabilir',
   'File could not be read as CSV': 'Dosya CSV olarak okunamadı',

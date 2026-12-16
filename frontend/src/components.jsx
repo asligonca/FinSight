@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { api } from './api.js'
 import { useAuth } from './auth.jsx'
+import { monthLabel } from './dates.js'
+import { formatMoney } from './money.js'
 
 const ICONS = {
   check: 'M5 12.5l4.5 4.5L19 7.5',
@@ -115,6 +116,12 @@ export function Logo() {
   )
 }
 
+export const APP_LINKS = [
+  ['İşlemler', '/transactions'],
+  ['Bütçeler', '/budgets'],
+  ['Analiz', '/analytics'],
+]
+
 export const SECTIONS = [
   ['Özellikler', 'ozellikler'],
   ['Nasıl çalışır', 'nasil-calisir'],
@@ -151,6 +158,8 @@ function UserMenu({ profile }) {
           <div className="menu-head"><strong>{full}</strong><span>{profile?.email}</span></div>
           <Link to="/transactions" role="menuitem"><Icon name="list" />İşlemler</Link>
           <Link to="/categories" role="menuitem"><Icon name="tag" />Kategoriler</Link>
+          <Link to="/budgets" role="menuitem"><Icon name="wallet" />Bütçeler</Link>
+          <Link to="/analytics" role="menuitem"><Icon name="chart" />Analiz</Link>
           <Link to="/account" role="menuitem"><Icon name="user" />Hesabım</Link>
           <button type="button" role="menuitem" className="menu-danger" onClick={() => logout()}><Icon name="logout" />Çıkış yap</button>
         </div>
@@ -170,8 +179,9 @@ export function Header() {
       <div className="wrap header-row">
         <Logo />
         <nav className="nav-links" aria-label="Ana menü">
-          {token && <Link to="/transactions">İşlemler</Link>}
-          {SECTIONS.map(([label, id]) => <Link key={id} to={`/#${id}`}>{label}</Link>)}
+          {token
+            ? APP_LINKS.map(([label, to]) => <Link key={to} to={to}>{label}</Link>)
+            : SECTIONS.map(([label, id]) => <Link key={id} to={`/#${id}`}>{label}</Link>)}
         </nav>
         <div className="header-right">
           {token ? (
@@ -189,16 +199,16 @@ export function Header() {
       </div>
       {open && (
         <nav id="mobile-menu" className="mobile-menu wrap" aria-label="Mobil menü">
-          {token && <Link to="/transactions">İşlemler</Link>}
-          {SECTIONS.map(([label, id]) => <Link key={id} to={`/#${id}`}>{label}</Link>)}
           {token ? (
             <>
+              {APP_LINKS.map(([label, to]) => <Link key={to} to={to}>{label}</Link>)}
               <Link to="/categories">Kategoriler</Link>
               <Link to="/account">Hesabım</Link>
               <button type="button" onClick={() => logout()}>Çıkış yap</button>
             </>
           ) : (
             <>
+              {SECTIONS.map(([label, id]) => <Link key={id} to={`/#${id}`}>{label}</Link>)}
               <Link to="/login">Giriş yap</Link>
               <Link to="/register" className="btn btn-solid">Ücretsiz hesap aç</Link>
             </>
@@ -209,10 +219,8 @@ export function Header() {
   )
 }
 
-const REPO = 'https://github.com/asligonca/FinSight'
-
-export function Footer({ status }) {
-  const label = { checking: 'API kontrol ediliyor…', up: 'API çalışıyor', down: "API'ye ulaşılamıyor" }[status]
+export function Footer() {
+  const { token } = useAuth()
   return (
     <footer className="footer">
       <div className="wrap">
@@ -220,24 +228,26 @@ export function Footer({ status }) {
           <div>
             <Logo />
             <p className="footer-slogan">Gelirini, giderini ve bütçeni tek yerden yönet.</p>
-            <p className={`pill status-${status}`}><span className="dot" aria-hidden="true" />{label}</p>
           </div>
           <nav aria-label="Ürün">
             <p className="footer-h">Ürün</p>
-            <ul>{SECTIONS.map(([l, id]) => <li key={id}><Link to={`/#${id}`}>{l}</Link></li>)}</ul>
+            <ul>
+              {token
+                ? [...APP_LINKS, ['Kategoriler', '/categories']].map(([l, to]) => <li key={to}><Link to={to}>{l}</Link></li>)
+                : SECTIONS.map(([l, id]) => <li key={id}><Link to={`/#${id}`}>{l}</Link></li>)}
+            </ul>
           </nav>
           <nav aria-label="Hesap">
             <p className="footer-h">Hesap</p>
-            <ul><li><Link to="/account">Hesabım</Link></li></ul>
-          </nav>
-          <nav aria-label="Proje">
-            <p className="footer-h">Proje</p>
-            <ul><li><a href={REPO} target="_blank" rel="noreferrer">GitHub'da kaynak kod</a></li></ul>
+            <ul>
+              {token
+                ? <li><Link to="/account">Hesabım</Link></li>
+                : <><li><Link to="/login">Giriş yap</Link></li><li><Link to="/register">Hesap aç</Link></li></>}
+            </ul>
           </nav>
         </div>
         <div className="footer-legal">
-          <p>FinSight, öğrenme odaklı bir portföy projesidir. Banka, ödeme kuruluşu ya da yatırım danışmanı değildir ve paranı tutmaz. Bu sitedeki örnek tutarlar temsilidir.</p>
-          <p>© 2026 FinSight. Öğrenme odaklı bir portföy projesi.</p>
+          <p>© 2026 FinSight</p>
         </div>
       </div>
     </footer>
@@ -245,18 +255,12 @@ export function Footer({ status }) {
 }
 
 export function Layout({ children, home = false }) {
-  const [apiState, setApiState] = useState('checking')
-  useEffect(() => {
-    let live = true
-    api.health().then(() => live && setApiState('up')).catch(() => live && setApiState('down'))
-    return () => { live = false }
-  }, [])
   return (
     <>
       <a className="skip-link" href="#main">İçeriğe geç</a>
       <Header />
       <main id="main" className={home ? 'is-home' : undefined}>{children}</main>
-      <Footer status={apiState} />
+      <Footer />
     </>
   )
 }
@@ -358,6 +362,28 @@ export function Dialog({ id, title, onClose, busy = false, focus = 'input, butto
         </div>
         {children}
       </div>
+    </div>
+  )
+}
+
+export function Stat({ label, value, tone }) {
+  const negative = value !== null && Number(value) < 0
+  let text = '—'
+  if (value !== null) text = negative ? `−${formatMoney(Math.abs(Number(value)))}` : formatMoney(value)
+  return (
+    <div className="card stat">
+      <span className="stat-label">{label}</span>
+      <strong className={negative ? 'neg' : tone}>{text}</strong>
+    </div>
+  )
+}
+
+export function MonthNav({ month, onGo }) {
+  return (
+    <div className="month-nav">
+      <button type="button" className="icon-btn month-btn" aria-label="Önceki ay" onClick={() => onGo(-1)}><Icon name="chevron" size={18} className="rot-l" /></button>
+      <span className="month-label" aria-live="polite">{monthLabel(month)}</span>
+      <button type="button" className="icon-btn month-btn" aria-label="Sonraki ay" onClick={() => onGo(1)}><Icon name="chevron" size={18} className="rot-r" /></button>
     </div>
   )
 }
