@@ -1,9 +1,11 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../auth.jsx'
 import { Icon, Layout, LogoMark } from '../components.jsx'
 import '../landing.css'
 
 const CTA = 'Ücretsiz hesap aç'
+const OPEN_APP = 'İşlemlerime git'
 
 function useReveal() {
   useEffect(() => {
@@ -174,22 +176,30 @@ const FEATURES = [
   ['shield', 'Finansal sağlık raporu', 'Birikim oranını, sabit giderlerini ve artan harcamalarını her ay tek bir puanla özetler.', <HealthMock key="h" />],
 ]
 
+const SIGN_UP_STEP = ['Hesabını aç', 'E-postan ve güçlü bir parolayla ya da Google hesabınla bir dakikada kaydol.', 'user']
+const SIGNED_IN_STEP = ['Hesabın hazır', 'Giriş yaptın, hesabın kullanıma hazır.', 'user']
+
 const STEPS = [
-  ['Hesabını aç', 'E-postan ve güçlü bir parolayla ya da Google hesabınla bir dakikada kaydol.', 'user'],
   ['Gelir ve giderlerini ekle', 'Maaşını, faturalarını, market alışverişini kaydet; kategorisini sen seç.', 'list'],
   ['Bütçeni ve tahminini gör', 'Aylık bütçeni kur, sınırları takip et, gelecek ayı bugünden planla.', 'chart'],
 ]
 
+const SIGN_UP_NOTE = ' Şimdi kaydolursan yeni özellikler hesabına doğrudan gelir.'
+
 const FAQ = [
   ['FinSight ücretli mi?', 'Hayır. Hesap açmak ve kullanmak ücretsiz.'],
   ['Bankamı bağlamam gerekiyor mu?', 'Hayır. FinSight banka bilgisi istemez; gelir ve giderlerini kendin eklersin. Bu sayede banka şifren hiçbir yerde saklanmaz.'],
-  ['Hangi özellikler şu an kullanılabilir?', 'Hesap açma, e-posta doğrulama, Google ile giriş ve hesap yönetiminin yanında gelir-gider kaydı, kategoriler, aylık özet, bütçeler, gelecek ay tahmini ve analiz de hazır. Finansal sağlık puanı sırada. Şimdi kaydolursan yeni özellikler hesabına doğrudan gelir.'],
+  ['Hangi özellikler şu an kullanılabilir?', 'Hesap açma, e-posta doğrulama, Google ile giriş ve hesap yönetiminin yanında gelir-gider kaydı, kategoriler, aylık özet, bütçeler, gelecek ay tahmini ve analiz de hazır. Finansal sağlık puanı sırada.'],
   ['Verilerim kimle paylaşılıyor?', 'Hiç kimseyle. Verilerin yalnızca senin hesabında durur; reklam ya da üçüncü taraflarla paylaşım yok.'],
   ['Hesabımı silebilir miyim?', 'Evet. Hesap sayfandan silme isteği verirsin; 30 gün içinde fikrini değiştirirsen geri alabilirsin, sonra hesabın kalıcı olarak silinir.'],
 ]
 
 export default function Home() {
   useReveal()
+  const { token } = useAuth()
+  const signedIn = Boolean(token)
+  const steps = [signedIn ? SIGNED_IN_STEP : SIGN_UP_STEP, ...STEPS]
+  const faq = FAQ.map(([q, a], i) => (i === 2 && !signedIn ? [q, a + SIGN_UP_NOTE] : [q, a]))
   return (
     <Layout home>
       <section className="lp-hero" aria-labelledby="hero-h">
@@ -199,7 +209,9 @@ export default function Home() {
           <h1 id="hero-h">Paranın nereye gittiğini gör, gelecek ayı bugünden planla</h1>
           <p className="lp-lead">FinSight gelirini ve giderlerini kategorilere ayırır, aylık bütçeni takip eder ve geçmiş harcamalarından gelecek ayın tahminini çıkarır.</p>
           <div className="lp-actions">
-            <Link to="/register" className="btn btn-solid btn-xl">{CTA}<Icon name="arrowRight" size={18} /></Link>
+            {signedIn
+              ? <Link to="/transactions" className="btn btn-solid btn-xl">{OPEN_APP}<Icon name="arrowRight" size={18} /></Link>
+              : <Link to="/register" className="btn btn-solid btn-xl">{CTA}<Icon name="arrowRight" size={18} /></Link>}
             <a href="#nasil-calisir" className="btn btn-line btn-xl">Nasıl çalışır?</a>
           </div>
           <ul className="lp-ticks">
@@ -243,7 +255,7 @@ export default function Home() {
             <p className="lp-sub">Kurulum yok, kart bilgisi yok. Hesabını aç ve ilk ayını planlamaya başla.</p>
           </header>
           <ol className="lp-steps" data-reveal>
-            {STEPS.map(([title, text, icon], i) => (
+            {steps.map(([title, text, icon], i) => (
               <li key={title}>
                 <span className="lp-step-num">{String(i + 1).padStart(2, '0')}</span>
                 <span className="lp-step-ico"><Icon name={icon} size={22} /></span>
@@ -263,7 +275,7 @@ export default function Home() {
             <p className="lp-sub">Aradığın cevap burada yoksa GitHub üzerinden bize yazabilirsin.</p>
           </header>
           <div className="lp-faq" data-reveal>
-            {FAQ.map(([q, a], i) => (
+            {faq.map(([q, a], i) => (
               <details key={q} open={i === 0}>
                 <summary>{q}<Icon name="plus" size={18} /></summary>
                 <p>{a}</p>
@@ -277,11 +289,23 @@ export default function Home() {
         <div className="wrap">
           <div className="lp-closing-card" data-reveal>
             <h2 id="c-h">Bu ay paranın kontrolünü eline al</h2>
-            <p>Ücretsiz hesabını aç, FinSight büyüdükçe tüm yeni özellikler seninle olsun.</p>
-            <div className="lp-actions">
-              <Link to="/register" className="btn btn-xl lp-btn-white">{CTA}<Icon name="arrowRight" size={18} /></Link>
-              <Link to="/login" className="btn btn-xl lp-btn-ghost">Giriş yap</Link>
-            </div>
+            {signedIn ? (
+              <>
+                <p>Bu ayın gelir ve giderlerini kaydet, FinSight büyüdükçe yeni özellikler hesabına doğrudan gelsin.</p>
+                <div className="lp-actions">
+                  <Link to="/transactions" className="btn btn-xl lp-btn-white">{OPEN_APP}<Icon name="arrowRight" size={18} /></Link>
+                  <Link to="/account" className="btn btn-xl lp-btn-ghost">Hesabım</Link>
+                </div>
+              </>
+            ) : (
+              <>
+                <p>Ücretsiz hesabını aç, FinSight büyüdükçe tüm yeni özellikler seninle olsun.</p>
+                <div className="lp-actions">
+                  <Link to="/register" className="btn btn-xl lp-btn-white">{CTA}<Icon name="arrowRight" size={18} /></Link>
+                  <Link to="/login" className="btn btn-xl lp-btn-ghost">Giriş yap</Link>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </section>

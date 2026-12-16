@@ -101,7 +101,7 @@ Docker kullanmıyorsan yerel PostgreSQL'de `finsight` adlı bir veritabanı olu�
 dotnet run --project src/FinSight.Api
 ```
 
-İlk açılışta `src/FinSight.Api/Database/Migrations` altındaki SQL dosyaları sırayla uygulanır ve `schema_migrations` tablosuna yazılır. Finans modülüyle `0006_create_categories.sql`, `0007_create_transactions.sql` ve CSV içe aktarma için `0008_add_transaction_imports.sql` eklendi; mevcut bir yerel veritabanında da açılışta kendiliğinden uygulanır, elle bir şey yapman gerekmez. Çalıştığını kontrol et:
+İlk açılışta SQL dosyaları 0010_create_budgets.sql dahil sırayla uygulanır ve sonuçlar `schema_migrations` tablosuna yazılır. Mevcut Finance veritabanlarında önce [0008 geçiş kontrollerini](docs/database/architecture.md) çalıştırın. Başlangıcı doğrulamak için aşağıdaki komutu kullanın.
 
 ```bash
 curl http://localhost:8080/api/health
@@ -164,4 +164,4 @@ Bu testler `finsight_e2e` adlı ayrı bir veritabanı kullanır; bağlantı `E2E
 | Giriş sonrası oturum hemen düşüyor | HTTP üzerinde çalışıyorsan `REFRESH_COOKIE_SECURE=false` yap |
 | Doğrulama e-postası gelmiyor | Mailpit'i (http://localhost:8025) kontrol et; gerçek SMTP için `MAIL_*` ayarlarını doldur |
 | Google düğmesi "kullanılamıyor" diyor | API'de `GOOGLE_CLIENT_ID`, arayüzde `VITE_GOOGLE_CLIENT_ID` tanımlı olmalı |
-| `relation "users" already exists` ya da migration checksum hatası | Yerel veritabanı eski bir şema geçmişiyle oluşturulmuş. Sıfırla: `docker compose down -v && docker compose up -d postgres mailpit` |
+| `relation "users" already exists` ya da migration checksum hatası | Geçişi durdurun. Bağlantı hedefi ile `schema_migrations` geçmişini kontrol edin. Verileri ve geçmişi koruyarak [şema sürümlerini karşılaştırın](docs/database/architecture.md). |
