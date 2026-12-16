@@ -155,7 +155,7 @@ public class ApiTests(PostgresTemplateFixture fixture)
         var response = await factory.CreateClient().GetAsync("/api/health");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await db.ScalarAsync<long>("SELECT count(*) FROM schema_migrations WHERE success")).Should().Be(8);
+        (await db.ScalarAsync<long>("SELECT count(*) FROM schema_migrations WHERE success")).Should().Be(5);
         (await db.ScalarAsync<string>("SELECT to_regclass('refresh_tokens')::text")).Should().Be("refresh_tokens");
     }
 

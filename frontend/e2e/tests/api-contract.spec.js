@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { apiUrl } from '../support/env.mjs'
 import { clearMail, verificationLink, waitForMail } from '../support/mail.mjs'
-import { PASSWORD, categoriesViaApi, createCategoryViaApi, createTransactionViaApi, dayIso, registerViaApi, setupUser, uniqueEmail } from './helpers.mjs'
+import { PASSWORD, registerViaApi, uniqueEmail } from './helpers.mjs'
 
 test.use({ baseURL: apiUrl })
 
@@ -187,56 +187,4 @@ test('Google sign-in without a configured client id answers 503', async ({ reque
   const res = await request.post('/api/auth/google', { data: { idToken: 'anything' } })
   expect(res.status()).toBe(503)
   expect(await res.json()).toMatchObject({ code: 'GOOGLE_SIGN_IN_UNAVAILABLE' })
-})
-
-test('finance endpoints answer 401 without a token', async ({ request }) => {
-  for (const [method, path] of [
-    ['get', '/api/categories'],
-    ['post', '/api/categories'],
-    ['get', '/api/transactions'],
-    ['post', '/api/transactions'],
-    ['get', '/api/transactions/summary'],
-    ['delete', '/api/transactions/1'],
-  ]) {
-    const res = await request[method](path)
-    expect(res.status(), `${method} ${path}`).toBe(401)
-  }
-})
-
-test("another user's transaction and category answer 404", async ({ request }) => {
-  const owner = await setupUser(request, 'owner')
-  const intruder = await setupUser(request, 'intruder')
-  const [market] = await categoriesViaApi(request, owner.auth)
-  const tx = await createTransactionViaApi(request, owner.auth, { type: market.type, amount: '10.00', occurredOn: dayIso(0, 1), categoryId: market.id })
-
-  const readTx = await request.get(`/api/transactions/${tx.id}`, { headers: intruder.auth })
-  expect(readTx.status()).toBe(404)
-  expect(await readTx.json()).toMatchObject({ code: 'TRANSACTION_NOT_FOUND' })
-  expect((await request.patch(`/api/transactions/${tx.id}`, { headers: intruder.auth, data: { description: 'x' } })).status()).toBe(404)
-  expect((await request.delete(`/api/transactions/${tx.id}`, { headers: intruder.auth })).status()).toBe(404)
-
-  const readCat = await request.get(`/api/categories/${market.id}`, { headers: intruder.auth })
-  expect(readCat.status()).toBe(404)
-  expect(await readCat.json()).toMatchObject({ code: 'CATEGORY_NOT_FOUND' })
-  expect((await request.patch(`/api/categories/${market.id}`, { headers: intruder.auth, data: { name: 'Hack' } })).status()).toBe(404)
-  expect((await request.post(`/api/categories/${market.id}/archive`, { headers: intruder.auth })).status()).toBe(404)
-  expect((await request.delete(`/api/categories/${market.id}`, { headers: intruder.auth })).status()).toBe(404)
-
-  const stillThere = await request.get(`/api/transactions/${tx.id}`, { headers: owner.auth })
-  expect(stillThere.status()).toBe(200)
-})
-
-test('finance validation errors carry an errors map', async ({ request }) => {
-  const { auth } = await setupUser(request, 'validation')
-  const bad = await request.post('/api/transactions', { headers: auth, data: { type: 'EXPENSE', amount: '-5', occurredOn: dayIso(0, 1), categoryId: 1 } })
-  expect(bad.status()).toBe(400)
-  const body = await bad.json()
-  expect(body).toMatchObject({ status: 400, title: 'Validation failed' })
-  expect(body.errors).toHaveProperty('amount')
-
-  const dup = await createCategoryViaApi(request, auth, { name: 'Tekil', type: 'EXPENSE' })
-  expect(dup.name).toBe('Tekil')
-  const again = await request.post('/api/categories', { headers: auth, data: { name: 'tekil', type: 'EXPENSE', color: '#8E24AA', icon: 'book' } })
-  expect(again.status()).toBe(409)
-  expect(await again.json()).toMatchObject({ code: 'CATEGORY_NAME_TAKEN' })
 })

@@ -19,7 +19,6 @@
     <ProjectReference Include="..\..\src\FinSight.Api\FinSight.Api.csproj" />
     <ProjectReference Include="..\..\src\FinSight.Modules.User\FinSight.Modules.User.csproj" />
     <ProjectReference Include="..\..\src\FinSight.Modules.Auth\FinSight.Modules.Auth.csproj" />
-    <ProjectReference Include="..\..\src\FinSight.Modules.Finance\FinSight.Modules.Finance.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

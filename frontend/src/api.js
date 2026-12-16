@@ -12,13 +12,12 @@ export class ApiError extends Error {
 async function request(path, { method = 'GET', body, token, csrf } = {}) {
   const headers = {}
   if (csrf) headers['X-Requested-With'] = 'fetch'
-  const form = body instanceof FormData
-  if (body && !form) headers['Content-Type'] = 'application/json'
+  if (body) headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = `Bearer ${token}`
 
   let res
   try {
-    res = await fetch(path, { method, headers, body: form ? body : body ? JSON.stringify(body) : undefined })
+    res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined })
   } catch {
     throw new ApiError(0, null)
   }
@@ -32,16 +31,6 @@ async function request(path, { method = 'GET', body, token, csrf } = {}) {
   return data
 }
 
-function query(params) {
-  const sp = new URLSearchParams()
-  for (const [k, v] of Object.entries(params || {})) {
-    if (v === undefined || v === null || v === '') continue
-    sp.set(k, String(v))
-  }
-  const text = sp.toString()
-  return text ? `?${text}` : ''
-}
-
 export const api = {
   health: () => request('/api/health'),
   register: (payload) => request('/api/auth/register', { method: 'POST', body: payload }),
@@ -52,24 +41,4 @@ export const api = {
   refresh: () => request('/api/auth/refresh', { method: 'POST', csrf: true }),
   logout: () => request('/api/auth/logout', { method: 'POST', csrf: true }),
   resendVerification: (token) => request('/api/auth/resend-verification', { method: 'POST', token }),
-  categories: (token, { type, includeArchived } = {}) => request(`/api/categories${query({ type, includeArchived: includeArchived ? 'true' : undefined })}`, { token }),
-  createCategory: (token, body) => request('/api/categories', { method: 'POST', token, body }),
-  updateCategory: (token, id, patch) => request(`/api/categories/${id}`, { method: 'PATCH', token, body: patch }),
-  archiveCategory: (token, id) => request(`/api/categories/${id}/archive`, { method: 'POST', token }),
-  unarchiveCategory: (token, id) => request(`/api/categories/${id}/unarchive`, { method: 'POST', token }),
-  deleteCategory: (token, id) => request(`/api/categories/${id}`, { method: 'DELETE', token }),
-  transactions: (token, { from, to, type, categoryId, q, page, pageSize } = {}) => request(`/api/transactions${query({ from, to, type, categoryId, q, page, pageSize })}`, { token }),
-  transaction: (token, id) => request(`/api/transactions/${id}`, { token }),
-  createTransaction: (token, body) => request('/api/transactions', { method: 'POST', token, body }),
-  updateTransaction: (token, id, patch) => request(`/api/transactions/${id}`, { method: 'PATCH', token, body: patch }),
-  deleteTransaction: (token, id) => request(`/api/transactions/${id}`, { method: 'DELETE', token }),
-  previewImport: (token, file) => {
-    const body = new FormData()
-    body.append('file', file)
-    return request('/api/transactions/imports/preview', { method: 'POST', token, body })
-  },
-  confirmImport: (token, body) => request('/api/transactions/imports', { method: 'POST', token, body }),
-  imports: (token) => request('/api/transactions/imports', { token }),
-  deleteImport: (token, id) => request(`/api/transactions/imports/${id}`, { method: 'DELETE', token }),
-  monthlySummary: (token, month) => request(`/api/transactions/summary${query({ month })}`, { token }),
 }
