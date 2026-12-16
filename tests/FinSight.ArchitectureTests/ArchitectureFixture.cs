@@ -10,15 +10,20 @@ public static class ArchitectureFixture
     public static readonly System.Reflection.Assembly UserModule = typeof(FinSight.Modules.User.ModuleRegistration).Assembly;
     public static readonly System.Reflection.Assembly AuthModule = typeof(FinSight.Modules.Auth.ModuleRegistration).Assembly;
     public static readonly System.Reflection.Assembly FinanceModule = typeof(FinSight.Modules.Finance.ModuleRegistration).Assembly;
+    public static readonly System.Reflection.Assembly BudgetModule = typeof(FinSight.Modules.Budget.ModuleRegistration).Assembly;
+    public static readonly System.Reflection.Assembly AnalyticsModule = typeof(FinSight.Modules.Analytics.ModuleRegistration).Assembly;
     public static readonly System.Reflection.Assembly Api = typeof(FinSight.Api.Startup.StartupDatabase).Assembly;
 
     public static readonly Architecture Loaded = new ArchLoader()
-        .LoadAssemblies(SharedKernel, UserModule, AuthModule, FinanceModule, Api)
+        .LoadAssemblies(SharedKernel, UserModule, AuthModule, FinanceModule, BudgetModule, AnalyticsModule, Api)
         .Build();
 
     public const string UserNs = @"^FinSight\.Modules\.User(\..*)?$";
     public const string AuthNs = @"^FinSight\.Modules\.Auth(\..*)?$";
     public const string FinanceNs = @"^FinSight\.Modules\.Finance(\..*)?$";
+    public const string BudgetNs = @"^FinSight\.Modules\.Budget(\..*)?$";
+    public const string AnalyticsNs = @"^FinSight\.Modules\.Analytics(\..*)?$";
+    public const string FinanceAllowedForOthersNs = @"^FinSight\.Modules\.Finance\.(Dtos|Services|Exceptions)(\..*)?$";
     public const string UserAllowedForAuthNs = @"^FinSight\.Modules\.User\.(Dtos|Services|Exceptions)(\..*)?$";
     public const string EntitiesNs = @"^FinSight\.Modules\.[A-Za-z]+\.Entities(\..*)?$";
     public const string DtosNs = @"^FinSight\.Modules\.[A-Za-z]+\.Dtos(\..*)?$";

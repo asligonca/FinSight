@@ -2,27 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
-import { Alert, CategoryBadge, Field, Icon, Layout, SelectField, Segmented } from '../components.jsx'
+import { Alert, CategoryBadge, Field, Icon, Layout, SelectField, Segmented, Stat } from '../components.jsx'
 import { currentMonth, dayLabel, monthLabel, monthRange, shiftMonth } from '../dates.js'
 import { SESSION_EXPIRED, errorText } from '../errors.js'
-import { formatMoney, formatSignedMoney } from '../money.js'
+import { formatSignedMoney } from '../money.js'
 import ImportDialog from './ImportDialog.jsx'
 import TransactionForm from './TransactionForm.jsx'
 
 const PAGE_SIZE = 50
 const TYPE_FILTERS = [['', 'Tümü'], ['INCOME', 'Gelir'], ['EXPENSE', 'Gider']]
-
-function Stat({ label, value, tone }) {
-  const negative = value !== null && Number(value) < 0
-  let text = '—'
-  if (value !== null) text = negative ? `−${formatMoney(Math.abs(Number(value)))}` : formatMoney(value)
-  return (
-    <div className="card stat">
-      <span className="stat-label">{label}</span>
-      <strong className={negative ? 'neg' : tone}>{text}</strong>
-    </div>
-  )
-}
 
 function Skeleton() {
   return (

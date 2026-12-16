@@ -7,6 +7,8 @@
     <ProjectReference Include="..\FinSight.Modules.User\FinSight.Modules.User.csproj" />
     <ProjectReference Include="..\FinSight.Modules.Auth\FinSight.Modules.Auth.csproj" />
     <ProjectReference Include="..\FinSight.Modules.Finance\FinSight.Modules.Finance.csproj" />
+    <ProjectReference Include="..\FinSight.Modules.Budget\FinSight.Modules.Budget.csproj" />
+    <ProjectReference Include="..\FinSight.Modules.Analytics\FinSight.Modules.Analytics.csproj" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Database\Migrations\*.sql" LogicalName="Database/Migrations/%(Filename)%(Extension)" />

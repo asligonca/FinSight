@@ -2,7 +2,7 @@
 
 Gelir ve giderleri takip etmek, harcamaları analiz etmek ve gelecek ayın bütçesini tahmin etmek için tasarlanan kişisel finans web uygulaması.
 
-> **Durum:** Kimlik doğrulama, kullanıcı ve finans (işlem + kategori) modülleri hazır. Bütçe ve analiz henüz yok.
+> **Durum:** Kimlik doğrulama, kullanıcı, finans (işlem + kategori), bütçe ve analiz modülleri hazır.
 
 ## Özellikler
 
@@ -18,12 +18,13 @@ Gelir ve giderleri takip etmek, harcamaları analiz etmek ve gelecek ayın büt�
 - Kategoriler: varsayılan set, renk ve ikonla özelleştirme, arşivleme
 - Aylık özet: gelir, gider, kalan, kategori payları ve önceki ay karşılaştırması
 - Bankadan ya da Excel'den CSV ile içe aktarma: önizleme, kategori önerisi, tekrarları atlama, geri alma
+- Aylık kategori bütçeleri: limit takibi, uyarılar, önceki aydan kopyalama ve geçmiş harcamalara dayalı tahmin
+- Analiz: aylara göre gelir/gider grafiği, kategori dağılımı, birikim oranı ve öne çıkan değişimler
 - Tamamen Türkçe React arayüzü
 
 **Planlanan**
 
-- Aylık bütçe oluşturma ve geçmiş verilere dayalı tahmin
-- Grafiklerle analiz ve raporlama
+- Finansal sağlık puanı
 
 ## Mimari
 
@@ -43,8 +44,8 @@ Modül
 | Auth | Hazır | Kimlik doğrulama, JWT, refresh token, Google ile giriş, e-posta doğrulama |
 | User | Hazır | Profil ve hesap yönetimi |
 | Finance | Hazır | Gelir ve gider işlemleri, kategori yönetimi, aylık özet |
-| Budget | Planlanıyor | Bütçe yönetimi ve tahmini |
-| Analytics | Planlanıyor | Finansal analiz ve raporlama |
+| Budget | Hazır | Bütçe yönetimi ve tahmini |
+| Analytics | Hazır | Finansal analiz ve raporlama |
 
 ## Teknolojiler
 
@@ -65,7 +66,9 @@ FinSight/
 │   ├── FinSight.SharedKernel/      # Ortak altyapı: ayarlar, kalıcılık, hata biçimi, doğrulama
 │   ├── FinSight.Modules.Auth/
 │   ├── FinSight.Modules.User/
-│   └── FinSight.Modules.Finance/   # Kategoriler, işlemler, aylık özet
+│   ├── FinSight.Modules.Finance/   # Kategoriler, işlemler, aylık özet
+│   ├── FinSight.Modules.Budget/    # Bütçeler ve tahmin
+│   └── FinSight.Modules.Analytics/ # Dönem analizi (kendi tablosu yok)
 ├── tests/
 │   ├── FinSight.UnitTests/
 │   ├── FinSight.IntegrationTests/
@@ -97,6 +100,27 @@ Bütün uçlar oturum ister ve yalnızca oturumdaki kullanıcının verisine eri
 | `GET /api/transactions/imports` · `DELETE /api/transactions/imports/{id}` | İçe aktarma geçmişi ve geri alma |
 
 İş kuralı hata kodları: `CATEGORY_NAME_TAKEN` (409), `CATEGORY_IN_USE` (409), `CATEGORY_TYPE_MISMATCH` (400), `CATEGORY_ARCHIVED` (400), `CATEGORY_NOT_FOUND` / `TRANSACTION_NOT_FOUND` / `IMPORT_NOT_FOUND` (404).
+
+## Bütçe ve analiz API'si
+
+Bu iki modül gelir-gider verisini yalnızca Finance modülünün servislerinden okur; Finance tablolarına kendi SQL'leri yoktur. Aylar `YYYY-MM`.
+
+| Uç | Açıklama |
+|---|---|
+| `GET /api/budgets?month=` | Ayın bütçeleri, harcanan/kalan tutarlar ve bütçesiz harcamalar |
+| `GET /api/budgets/{id}` | Tek bütçe |
+| `POST /api/budgets` | `{ month, categoryId, amount }` → `201` |
+| `PATCH /api/budgets/{id}` | `{ amount }` |
+| `DELETE /api/budgets/{id}` | `204` |
+| `POST /api/budgets/copy` | `{ from, to }` → `{ copied, skipped }`; var olan bütçeleri ve arşivdeki kategorileri atlar |
+| `GET /api/budgets/forecast?month=` | Kategori bazında gider tahmini ve önerilen bütçe |
+| `GET /api/analytics/overview?to=&months=` | `to` ayında biten 1-24 aylık (varsayılan 6) analiz |
+
+- **Bütçe durumu:** `OK` (%80'in altı), `WARNING` (%80-100), `EXCEEDED` (limit aşıldı).
+- **Tahmin:** Önceki 6 tamamlanmış aydan işlem girilmiş olanların ağırlıklı ortalaması. En eski ayın ağırlığı 1, sonraki her ayınki 1 fazladır. İçinde bulunulan ay yarım olduğu için hesaba katılmaz. Önerilen bütçe, tahminin 10 TL'ye yukarı yuvarlanmış halidir.
+- **Artış uyarısı:** Kategorinin son aydaki harcaması, dönemdeki önceki ayların ortalamasından en az %25 ve 100 TL fazlaysa çıkar; en az iki önceki ay gerekir.
+
+İş kuralı hata kodları: `BUDGET_NOT_FOUND` (404), `BUDGET_ALREADY_EXISTS` (409), `BUDGET_CATEGORY_NOT_EXPENSE` (400), `CATEGORY_ARCHIVED` (400).
 
 ## Kurulum
 

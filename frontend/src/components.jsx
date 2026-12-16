@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { api } from './api.js'
 import { useAuth } from './auth.jsx'
+import { monthLabel } from './dates.js'
+import { formatMoney } from './money.js'
 
 const ICONS = {
   check: 'M5 12.5l4.5 4.5L19 7.5',
@@ -148,6 +150,8 @@ function UserMenu({ profile }) {
           <div className="menu-head"><strong>{full}</strong><span>{profile?.email}</span></div>
           <Link to="/transactions" role="menuitem"><Icon name="list" />İşlemler</Link>
           <Link to="/categories" role="menuitem"><Icon name="tag" />Kategoriler</Link>
+          <Link to="/budgets" role="menuitem"><Icon name="wallet" />Bütçeler</Link>
+          <Link to="/analytics" role="menuitem"><Icon name="chart" />Analiz</Link>
           <Link to="/account" role="menuitem"><Icon name="user" />Hesabım</Link>
           <button type="button" role="menuitem" className="menu-danger" onClick={() => logout()}><Icon name="logout" />Çıkış yap</button>
         </div>
@@ -168,7 +172,7 @@ export function Header() {
         <Logo />
         <nav className="nav-links" aria-label="Ana menü">
           {SECTIONS.map(([label, id]) => <Link key={id} to={`/#${id}`}>{label}</Link>)}
-          {token && <Link to="/transactions">İşlemler</Link>}
+          {token && <><Link to="/transactions">İşlemler</Link><Link to="/budgets">Bütçeler</Link><Link to="/analytics">Analiz</Link></>}
         </nav>
         <div className="header-right">
           {token ? (
@@ -191,6 +195,8 @@ export function Header() {
             <>
               <Link to="/transactions">İşlemler</Link>
               <Link to="/categories">Kategoriler</Link>
+              <Link to="/budgets">Bütçeler</Link>
+              <Link to="/analytics">Analiz</Link>
               <Link to="/account">Hesabım</Link>
               <button type="button" onClick={() => logout()}>Çıkış yap</button>
             </>
@@ -355,6 +361,28 @@ export function Dialog({ id, title, onClose, busy = false, focus = 'input, butto
         </div>
         {children}
       </div>
+    </div>
+  )
+}
+
+export function Stat({ label, value, tone }) {
+  const negative = value !== null && Number(value) < 0
+  let text = '—'
+  if (value !== null) text = negative ? `−${formatMoney(Math.abs(Number(value)))}` : formatMoney(value)
+  return (
+    <div className="card stat">
+      <span className="stat-label">{label}</span>
+      <strong className={negative ? 'neg' : tone}>{text}</strong>
+    </div>
+  )
+}
+
+export function MonthNav({ month, onGo }) {
+  return (
+    <div className="month-nav">
+      <button type="button" className="icon-btn month-btn" aria-label="Önceki ay" onClick={() => onGo(-1)}><Icon name="chevron" size={18} className="rot-l" /></button>
+      <span className="month-label" aria-live="polite">{monthLabel(month)}</span>
+      <button type="button" className="icon-btn month-btn" aria-label="Sonraki ay" onClick={() => onGo(1)}><Icon name="chevron" size={18} className="rot-r" /></button>
     </div>
   )
 }
