@@ -4,6 +4,8 @@ namespace FinSight.Modules.Finance.Entities;
 
 internal sealed class Transaction
 {
+    public const int FingerprintMax = 64;
+
     private Transaction()
     {
     }
@@ -31,12 +33,37 @@ internal sealed class Transaction
 
     public string? Description { get; private set; }
 
+    public TransactionSource Source { get; private set; } = TransactionSource.MANUAL;
+
+    public long? ImportId { get; private set; }
+
+    public string? ImportFingerprint { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
     public static Transaction Create(long userId, long categoryId, CategoryType type, decimal amount, DateOnly occurredOn, string? description)
         => new(userId, categoryId, type, amount, occurredOn, description);
+
+    public static Transaction CreateImported(long userId, long categoryId, CategoryType type, decimal amount, DateOnly occurredOn, string? description, long importId, string fingerprint)
+    {
+        if (importId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(importId), "içe aktarma id pozitif olmalı");
+        }
+        ArgumentException.ThrowIfNullOrEmpty(fingerprint);
+        if (fingerprint.Length > FingerprintMax)
+        {
+            throw new ArgumentException("parmak izi en fazla " + FingerprintMax + " karakter olabilir", nameof(fingerprint));
+        }
+        return new Transaction(userId, categoryId, type, amount, occurredOn, description)
+        {
+            Source = TransactionSource.IMPORT,
+            ImportId = importId,
+            ImportFingerprint = fingerprint,
+        };
+    }
 
     public void MoveTo(long categoryId, CategoryType type)
     {

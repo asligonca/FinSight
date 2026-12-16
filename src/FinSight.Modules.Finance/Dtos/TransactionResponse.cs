@@ -11,5 +11,6 @@ public sealed record TransactionResponse(
     string CategoryIcon,
     bool CategoryArchived,
     string? Description,
+    TransactionSource Source,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);

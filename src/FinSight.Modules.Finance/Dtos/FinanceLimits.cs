@@ -17,4 +17,12 @@ public static class FinanceLimits
     public const int DefaultPageSize = 20;
 
     public const int MaxPageSize = 100;
+
+    public const int ImportMaxRows = 1000;
+
+    public const int ImportMaxFileBytes = 1024 * 1024;
+
+    public const int ImportMaxRequestBytes = 2 * 1024 * 1024;
+
+    public const int ImportFileNameMax = 255;
 }

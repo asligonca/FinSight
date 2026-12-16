@@ -20,6 +20,8 @@ public static class ModuleRegistration
         services.TryAddScoped<ICategoryService, CategoryService>();
         services.TryAddScoped<ITransactionRepository, TransactionRepository>();
         services.TryAddScoped<ITransactionService, TransactionService>();
+        services.TryAddScoped<ITransactionImportRepository, TransactionImportRepository>();
+        services.TryAddScoped<ITransactionImportService, TransactionImportService>();
 
         return services.AddFinanceWebServices();
     }
@@ -29,6 +31,7 @@ public static class ModuleRegistration
         services.AddControllers().AddApplicationPart(typeof(ModuleRegistration).Assembly);
         services.TryAddSingleton<CategoryRequestParser>();
         services.TryAddSingleton<TransactionRequestParser>();
+        services.TryAddSingleton<ImportRequestParser>();
 
         services.AddExceptionProblem<CategoryNotFoundException>(_ =>
             new ProblemResponse(404, "Not Found", "Category not found").WithProperty("code", "CATEGORY_NOT_FOUND"));
@@ -39,6 +42,8 @@ public static class ModuleRegistration
         services.AddExceptionProblem<CategoryValidationException>(e => ValidationProblem.Create(e.Errors));
         services.AddExceptionProblem<TransactionNotFoundException>(_ =>
             new ProblemResponse(404, "Not Found", "Transaction not found").WithProperty("code", "TRANSACTION_NOT_FOUND"));
+        services.AddExceptionProblem<ImportNotFoundException>(_ =>
+            new ProblemResponse(404, "Not Found", "Import not found").WithProperty("code", "IMPORT_NOT_FOUND"));
         services.AddExceptionProblem<CategoryTypeMismatchException>(_ =>
             new ProblemResponse(400, "Category Type Mismatch", "Transaction type must match the category type").WithProperty("code", "CATEGORY_TYPE_MISMATCH"));
         services.AddExceptionProblem<CategoryArchivedException>(_ =>

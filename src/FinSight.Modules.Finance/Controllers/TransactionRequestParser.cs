@@ -234,7 +234,7 @@ public sealed partial class TransactionRequestParser(TimeProvider timeProvider)
 
     private DateOnly Today() => DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
 
-    private static long? ParseCategoryId(JsonElement value, Dictionary<string, List<string>> errors)
+    internal static long? ParseCategoryId(JsonElement value, Dictionary<string, List<string>> errors)
     {
         if (value.ValueKind == JsonValueKind.Null)
         {
@@ -254,7 +254,7 @@ public sealed partial class TransactionRequestParser(TimeProvider timeProvider)
         return id;
     }
 
-    private static decimal? ParseAmount(JsonElement value, Dictionary<string, List<string>> errors)
+    internal static decimal? ParseAmount(JsonElement value, Dictionary<string, List<string>> errors)
     {
         decimal amount;
         switch (value.ValueKind)
@@ -298,7 +298,7 @@ public sealed partial class TransactionRequestParser(TimeProvider timeProvider)
         return decimal.Round(amount, 2);
     }
 
-    private DateOnly? ParseOccurredOn(JsonElement value, Dictionary<string, List<string>> errors)
+    internal DateOnly? ParseOccurredOn(JsonElement value, Dictionary<string, List<string>> errors)
     {
         if (value.ValueKind == JsonValueKind.Null)
         {
@@ -323,7 +323,7 @@ public sealed partial class TransactionRequestParser(TimeProvider timeProvider)
         return date;
     }
 
-    private static (bool Valid, string? Value) ParseDescription(JsonElement value, Dictionary<string, List<string>> errors)
+    internal static (bool Valid, string? Value) ParseDescription(JsonElement value, Dictionary<string, List<string>> errors)
     {
         if (!JsonBody.TryReadText(value, "description", errors, out var text))
         {

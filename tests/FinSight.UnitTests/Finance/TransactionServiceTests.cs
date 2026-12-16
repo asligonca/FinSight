@@ -260,7 +260,7 @@ public class TransactionServiceTests
     [Fact]
     public async Task Get_existingTransaction_returnsIt()
     {
-        var response = new TransactionResponse(5, CategoryType.EXPENSE, 10m, Day, 7, "Market", "#F57C00", "cart", false, null, TestClock.Start, TestClock.Start);
+        var response = new TransactionResponse(5, CategoryType.EXPENSE, 10m, Day, 7, "Market", "#F57C00", "cart", false, null, TransactionSource.MANUAL, TestClock.Start, TestClock.Start);
         _transactions.FindDetailAsync(1, 5, Arg.Any<CancellationToken>()).Returns(response);
 
         (await _service.GetAsync(1, 5)).Should().Be(response);

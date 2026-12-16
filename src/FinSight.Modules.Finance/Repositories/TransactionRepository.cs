@@ -19,7 +19,7 @@ internal sealed class TransactionRepository(FinSightDbContext db) : ITransaction
         => (from t in Transactions.AsNoTracking()
            join c in db.Set<CategoryEntity>().AsNoTracking() on t.CategoryId equals c.Id
            where t.Id == id && t.UserId == userId && c.UserId == userId
-           select new TransactionResponse(t.Id, t.Type, t.Amount, t.OccurredOn, t.CategoryId, c.Name, c.Color, c.Icon, c.ArchivedAt != null, t.Description, t.CreatedAt, t.UpdatedAt))
+           select new TransactionResponse(t.Id, t.Type, t.Amount, t.OccurredOn, t.CategoryId, c.Name, c.Color, c.Icon, c.ArchivedAt != null, t.Description, t.Source, t.CreatedAt, t.UpdatedAt))
             .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<(List<TransactionResponse> Items, int TotalCount)> ListAsync(long userId, TransactionListQuery query, CancellationToken cancellationToken)
@@ -67,6 +67,7 @@ internal sealed class TransactionRepository(FinSightDbContext db) : ITransaction
                 r.Category.Icon,
                 r.Category.ArchivedAt != null,
                 r.Transaction.Description,
+                r.Transaction.Source,
                 r.Transaction.CreatedAt,
                 r.Transaction.UpdatedAt))
             .ToListAsync(cancellationToken);

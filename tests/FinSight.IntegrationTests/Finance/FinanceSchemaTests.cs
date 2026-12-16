@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using CategoryEntity = FinSight.Modules.Finance.Entities.Category;
 using TransactionEntity = FinSight.Modules.Finance.Entities.Transaction;
+using TransactionImportEntity = FinSight.Modules.Finance.Entities.TransactionImport;
 
 namespace FinSight.IntegrationTests.Finance;
 
@@ -39,15 +40,19 @@ public class FinanceSchemaTests(PostgresTemplateFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
 
-        (await db.StringsAsync("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('categories', 'transactions') ORDER BY 1"))
-            .Should().Equal("categories", "transactions");
+        (await db.StringsAsync("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('categories', 'transactions', 'transaction_imports') ORDER BY 1"))
+            .Should().Equal("categories", "transaction_imports", "transactions");
         (await db.StringsAsync("SELECT conname FROM pg_constraint WHERE conrelid = 'categories'::regclass ORDER BY conname")).Should().Equal(
             "chk_categories_color", "chk_categories_name_not_blank", "chk_categories_type", "fk_categories_user", "pk_categories", "uk_categories_id_user_type");
         (await db.StringsAsync("SELECT conname FROM pg_constraint WHERE conrelid = 'transactions'::regclass ORDER BY conname")).Should().Equal(
-            "chk_transactions_amount_positive", "chk_transactions_type", "fk_transactions_category", "fk_transactions_user", "pk_transactions");
-        (await db.StringsAsync("SELECT indexname FROM pg_indexes WHERE tablename IN ('categories', 'transactions') ORDER BY 1")).Should().Equal(
-            "idx_transactions_user_category", "idx_transactions_user_occurred_on", "pk_categories", "pk_transactions",
-            "uk_categories_id_user_type", "uk_categories_user_type_name");
+            "chk_transactions_amount_positive", "chk_transactions_import_origin", "chk_transactions_source", "chk_transactions_type",
+            "fk_transactions_category", "fk_transactions_import", "fk_transactions_user", "pk_transactions");
+        (await db.StringsAsync("SELECT conname FROM pg_constraint WHERE conrelid = 'transaction_imports'::regclass ORDER BY conname")).Should().Equal(
+            "chk_transaction_imports_row_count", "fk_transaction_imports_user", "pk_transaction_imports");
+        (await db.StringsAsync("SELECT indexname FROM pg_indexes WHERE tablename IN ('categories', 'transactions', 'transaction_imports') ORDER BY 1")).Should().Equal(
+            "idx_transaction_imports_user_id", "idx_transactions_import_id", "idx_transactions_user_category", "idx_transactions_user_occurred_on",
+            "pk_categories", "pk_transaction_imports", "pk_transactions",
+            "uk_categories_id_user_type", "uk_categories_user_type_name", "uk_transactions_user_import_fingerprint");
         (await db.ScalarAsync<string>("SELECT indexdef FROM pg_indexes WHERE indexname = 'uk_categories_user_type_name'"))
             .Should().Be("CREATE UNIQUE INDEX uk_categories_user_type_name ON public.categories USING btree (user_id, type, lower((name)::text)) WHERE (archived_at IS NULL)");
         (await db.ScalarAsync<string>("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'fk_transactions_category'"))
@@ -76,6 +81,7 @@ public class FinanceSchemaTests(PostgresTemplateFixture fixture)
 
         var category = model.FindEntityType(typeof(CategoryEntity))!;
         var transaction = model.FindEntityType(typeof(TransactionEntity))!;
+        var import = model.FindEntityType(typeof(TransactionImportEntity))!;
 
         category.GetTableName().Should().Be("categories");
         category.FindPrimaryKey()!.GetName().Should().Be("pk_categories");
@@ -87,11 +93,17 @@ public class FinanceSchemaTests(PostgresTemplateFixture fixture)
         transaction.GetTableName().Should().Be("transactions");
         transaction.FindPrimaryKey()!.GetName().Should().Be("pk_transactions");
         transaction.GetProperties().Select(p => p.GetColumnName()).Should().BeEquivalentTo(
-            ["id", "user_id", "category_id", "type", "amount", "occurred_on", "description", "created_at", "updated_at"]);
+            ["id", "user_id", "category_id", "type", "amount", "occurred_on", "description", "source", "import_id", "import_fingerprint", "created_at", "updated_at"]);
         transaction.GetIndexes().Select(i => i.GetDatabaseName()).Should().BeEquivalentTo(
-            ["idx_transactions_user_occurred_on", "idx_transactions_user_category"]);
+            ["idx_transactions_user_occurred_on", "idx_transactions_user_category", "uk_transactions_user_import_fingerprint", "idx_transactions_import_id"]);
         transaction.GetCheckConstraints().Select(c => c.Name).Should().BeEquivalentTo(
-            ["chk_transactions_type", "chk_transactions_amount_positive"]);
+            ["chk_transactions_type", "chk_transactions_amount_positive", "chk_transactions_source", "chk_transactions_import_origin"]);
+        import.GetTableName().Should().Be("transaction_imports");
+        import.FindPrimaryKey()!.GetName().Should().Be("pk_transaction_imports");
+        import.GetProperties().Select(p => p.GetColumnName()).Should().BeEquivalentTo(
+            ["id", "user_id", "file_name", "row_count", "created_at", "updated_at"]);
+        import.GetIndexes().Select(i => i.GetDatabaseName()).Should().BeEquivalentTo(["idx_transaction_imports_user_id"]);
+        import.GetCheckConstraints().Select(c => c.Name).Should().BeEquivalentTo(["chk_transaction_imports_row_count"]);
     }
 
     [Theory]
@@ -264,6 +276,139 @@ public class FinanceSchemaTests(PostgresTemplateFixture fixture)
         var constraint = await ConstraintOfAsync(() => db.ExecuteAsync("UPDATE transactions SET category_id = @c", ("c", income)));
 
         constraint.Should().Be("fk_transactions_category");
+    }
+
+    private static Task<long> InsertImportAsync(TestDatabase db, long userId, int rowCount = 1)
+        => db.ScalarAsync<long>(
+            "INSERT INTO transaction_imports (user_id, file_name, row_count) VALUES (@u, 'ekstre.csv', @r) RETURNING id",
+            ("u", userId), ("r", rowCount));
+
+    private static Task InsertImportedTransactionAsync(TestDatabase db, long userId, long categoryId, long importId, string fingerprint)
+        => db.ExecuteAsync(
+            "INSERT INTO transactions (user_id, category_id, type, amount, occurred_on, source, import_id, import_fingerprint) VALUES (@u, @c, 'EXPENSE', 10, DATE '2026-05-17', 'IMPORT', @i, @f)",
+            ("u", userId), ("c", categoryId), ("i", importId), ("f", fingerprint));
+
+    [Fact]
+    public async Task InsertTransaction_withoutSource_defaultsToManual()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var userId = await UserTestSupport.InsertUserAsync(db, "a@example.com");
+        var categoryId = await InsertCategoryAsync(db, userId);
+
+        await InsertTransactionAsync(db, userId, categoryId);
+
+        (await db.ScalarAsync<string>("SELECT source FROM transactions")).Should().Be("MANUAL");
+    }
+
+    [Fact]
+    public async Task InsertImport_nonPositiveRowCount_violatesRowCountCheck()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var userId = await UserTestSupport.InsertUserAsync(db, "a@example.com");
+
+        var constraint = await ConstraintOfAsync(() => InsertImportAsync(db, userId, 0));
+
+        constraint.Should().Be("chk_transaction_imports_row_count");
+    }
+
+    [Fact]
+    public async Task InsertTransaction_unknownSource_violatesSourceCheck()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var userId = await UserTestSupport.InsertUserAsync(db, "a@example.com");
+        var categoryId = await InsertCategoryAsync(db, userId);
+
+        var constraint = await ConstraintOfAsync(() => db.ExecuteAsync(
+            "INSERT INTO transactions (user_id, category_id, type, amount, occurred_on, source) VALUES (@u, @c, 'EXPENSE', 10, DATE '2026-05-17', 'BOT')",
+            ("u", userId), ("c", categoryId)));
+
+        constraint.Should().BeOneOf("chk_transactions_source", "chk_transactions_import_origin");
+    }
+
+    [Fact]
+    public async Task InsertTransaction_importSourceWithoutImport_violatesOriginCheck()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var userId = await UserTestSupport.InsertUserAsync(db, "a@example.com");
+        var categoryId = await InsertCategoryAsync(db, userId);
+
+        var constraint = await ConstraintOfAsync(() => db.ExecuteAsync(
+            "INSERT INTO transactions (user_id, category_id, type, amount, occurred_on, source) VALUES (@u, @c, 'EXPENSE', 10, DATE '2026-05-17', 'IMPORT')",
+            ("u", userId), ("c", categoryId)));
+
+        constraint.Should().Be("chk_transactions_import_origin");
+    }
+
+    [Fact]
+    public async Task InsertTransaction_manualSourceWithFingerprint_violatesOriginCheck()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var userId = await UserTestSupport.InsertUserAsync(db, "a@example.com");
+        var categoryId = await InsertCategoryAsync(db, userId);
+
+        var constraint = await ConstraintOfAsync(() => db.ExecuteAsync(
+            "INSERT INTO transactions (user_id, category_id, type, amount, occurred_on, import_fingerprint) VALUES (@u, @c, 'EXPENSE', 10, DATE '2026-05-17', 'abc')",
+            ("u", userId), ("c", categoryId)));
+
+        constraint.Should().Be("chk_transactions_import_origin");
+    }
+
+    [Fact]
+    public async Task InsertTransaction_sameFingerprintForSameUser_violatesUniqueIndex_butOtherUserIsAllowed()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var userId = await UserTestSupport.InsertUserAsync(db, "a@example.com");
+        var other = await UserTestSupport.InsertUserAsync(db, "b@example.com");
+        var categoryId = await InsertCategoryAsync(db, userId);
+        var otherCategory = await InsertCategoryAsync(db, other);
+        var importId = await InsertImportAsync(db, userId, 2);
+        var otherImport = await InsertImportAsync(db, other);
+        await InsertImportedTransactionAsync(db, userId, categoryId, importId, "fp-1");
+
+        var duplicate = await ConstraintOfAsync(() => InsertImportedTransactionAsync(db, userId, categoryId, importId, "fp-1"));
+        await InsertImportedTransactionAsync(db, other, otherCategory, otherImport, "fp-1");
+
+        duplicate.Should().Be("uk_transactions_user_import_fingerprint");
+    }
+
+    [Fact]
+    public async Task DeleteImport_cascadesOnlyItsOwnTransactions()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var userId = await UserTestSupport.InsertUserAsync(db, "a@example.com");
+        var categoryId = await InsertCategoryAsync(db, userId);
+        var importId = await InsertImportAsync(db, userId, 2);
+        var keepImport = await InsertImportAsync(db, userId);
+        await InsertImportedTransactionAsync(db, userId, categoryId, importId, "fp-1");
+        await InsertImportedTransactionAsync(db, userId, categoryId, importId, "fp-2");
+        await InsertImportedTransactionAsync(db, userId, categoryId, keepImport, "fp-3");
+        await InsertTransactionAsync(db, userId, categoryId);
+
+        await db.ExecuteAsync("DELETE FROM transaction_imports WHERE id = @i", ("i", importId));
+
+        (await db.ScalarAsync<long>("SELECT count(*) FROM transactions")).Should().Be(2);
+        (await db.ScalarAsync<long>("SELECT count(*) FROM transactions WHERE import_id = @i", ("i", keepImport))).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task DeleteUser_withImports_cascadesImportsAndTheirTransactions()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var userId = await UserTestSupport.InsertUserAsync(db, "a@example.com");
+        var keeper = await UserTestSupport.InsertUserAsync(db, "b@example.com");
+        var categoryId = await InsertCategoryAsync(db, userId);
+        var keeperCategory = await InsertCategoryAsync(db, keeper);
+        var importId = await InsertImportAsync(db, userId);
+        var keeperImport = await InsertImportAsync(db, keeper);
+        await InsertImportedTransactionAsync(db, userId, categoryId, importId, "fp-1");
+        await InsertImportedTransactionAsync(db, keeper, keeperCategory, keeperImport, "fp-1");
+
+        await db.ExecuteAsync("DELETE FROM users WHERE id = @id", ("id", userId));
+
+        (await db.ScalarAsync<long>("SELECT count(*) FROM transaction_imports WHERE user_id = @id", ("id", userId))).Should().Be(0);
+        (await db.ScalarAsync<long>("SELECT count(*) FROM transactions WHERE user_id = @id", ("id", userId))).Should().Be(0);
+        (await db.ScalarAsync<long>("SELECT count(*) FROM transaction_imports WHERE user_id = @id", ("id", keeper))).Should().Be(1);
+        (await db.ScalarAsync<long>("SELECT count(*) FROM transactions WHERE user_id = @id", ("id", keeper))).Should().Be(1);
     }
 
     [Fact]

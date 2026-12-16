@@ -150,5 +150,5 @@ internal sealed class TransactionService(ITransactionRepository transactions, IC
     }
 
     private static TransactionResponse ToResponse(TransactionEntity t, CategoryResponse c)
-        => new(t.Id, t.Type, t.Amount, t.OccurredOn, t.CategoryId, c.Name, c.Color, c.Icon, c.Archived, t.Description, t.CreatedAt, t.UpdatedAt);
+        => new(t.Id, t.Type, t.Amount, t.OccurredOn, t.CategoryId, c.Name, c.Color, c.Icon, c.Archived, t.Description, t.Source, t.CreatedAt, t.UpdatedAt);
 }
