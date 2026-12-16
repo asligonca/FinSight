@@ -5,7 +5,7 @@ import { useAuth } from '../auth.jsx'
 import { Alert, Icon, Layout } from '../components.jsx'
 import { BankCard, updatedLabel } from '../cards.jsx'
 import { SESSION_EXPIRED, errorText } from '../errors.js'
-import { formatMoney, formatPercent } from '../money.js'
+import { formatMoney, formatPercent, formatSignedMoney } from '../money.js'
 import CardForm from './CardForm.jsx'
 
 const HIGH_USAGE = 80
@@ -32,11 +32,26 @@ function Usage({ card }) {
         <span style={{ width: `${Math.min(100, Math.max(0, percent))}%` }} />
       </div>
       <dl className="card-amounts">
-        <div><dt>Kullanılabilir</dt><dd>{formatMoney(card.availableLimit)}</dd></div>
+        <div><dt>Kullanılabilir</dt><dd className={Number(card.currentAvailableLimit) < 0 ? 'neg' : undefined}>{formatMoney(card.currentAvailableLimit ?? card.availableLimit)}</dd></div>
         <div><dt>Toplam limit</dt><dd>{formatMoney(card.creditLimit)}</dd></div>
         <div><dt>Kullanılan</dt><dd>{formatMoney(card.usedAmount)}</dd></div>
       </dl>
     </div>
+  )
+}
+
+function Activity({ card }) {
+  const count = card.transactionsSinceUpdate || 0
+  const start = card.type === 'CREDIT' ? card.availableLimit : card.balance
+  const startLabel = card.type === 'CREDIT' ? 'kullanılabilir limit' : 'bakiye'
+  return (
+    <p className="card-manual">
+      <Icon name="info" size={14} />
+      <span>
+        {updatedLabel(card.amountsUpdatedAt)} tarihinde girilen {startLabel}: {formatMoney(start)}
+        {count > 0 ? ` · Sonrasında ${count} işlem yansıtıldı (${formatSignedMoney(card.changeSinceUpdate, Number(card.changeSinceUpdate) >= 0 ? 'INCOME' : 'EXPENSE')})` : ' · Sonrasında yansıtılacak işlem yok'}
+      </span>
+    </p>
   )
 }
 
@@ -48,10 +63,13 @@ function Tile({ card, onEdit }) {
         <Usage card={card} />
       ) : (
         <dl className="card-amounts card-balance">
-          <div><dt>Mevcut bakiye</dt><dd>{formatMoney(card.balance)}</dd></div>
+          <div><dt>Güncel bakiye</dt><dd className={Number(card.currentBalance) < 0 ? 'neg' : undefined}>{formatMoney(card.currentBalance ?? card.balance)}</dd></div>
         </dl>
       )}
-      <p className="card-manual"><Icon name="info" size={14} />Elle girildi · Son güncelleme {updatedLabel(card.amountsUpdatedAt)}</p>
+      <dl className="card-amounts card-month">
+        <div><dt>Bu ay harcanan</dt><dd>{formatMoney(card.spentThisMonth ?? 0)}</dd></div>
+      </dl>
+      <Activity card={card} />
       <div className="cat-actions card-actions">
         <Link to={`/transactions?cardId=${card.id}`} className="btn btn-line btn-sm" aria-label={`${card.name} işlemlerini gör`}><Icon name="list" size={15} />İşlemler</Link>
         <button type="button" className="btn btn-line btn-sm" aria-label={`${card.name} kartını düzenle`} onClick={(e) => onEdit(card, e.currentTarget)}><Icon name="pencil" size={15} />Düzenle</button>
@@ -127,7 +145,7 @@ export default function Cards() {
             <button type="button" ref={addBtn} className="btn btn-solid btn-sm" onClick={(e) => open(null, e.currentTarget)}><Icon name="plus" size={15} />Kart ekle</button>
           </div>
         </div>
-        <p className="muted cards-intro">Bakiye ve limitler elle girilir; FinSight bankana bağlanmaz ve bu tutarları kendiliğinden güncellemez.</p>
+        <p className="muted cards-intro">FinSight bankana bağlanmaz. Kartın bakiyesini ya da limitini bir kez elle girersin; sonra bu karta bağladığın harcamalar düşülür, gelir ve iadeler eklenir. Kartı işlem eklerken ya da CSV aktarırken seçebilirsin.</p>
         <div className="cat-status" aria-live="polite">{status && <Alert kind="ok">{status}</Alert>}</div>
         <div aria-busy={cards === null && !error}>{body}</div>
       </section>

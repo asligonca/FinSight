@@ -48,11 +48,17 @@ internal sealed partial class Card
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    public decimal? UsedAmount => Type == CardType.CREDIT && CreditLimit is { } limit && AvailableLimit is { } available ? limit - available : null;
+    public decimal? UsedAmount => Type == CardType.CREDIT ? Used(CreditLimit, AvailableLimit) : null;
 
-    public decimal? UsagePercent => UsedAmount is { } used && CreditLimit is { } limit && limit > 0
-        ? decimal.Round(used / limit * 100m, 1, MidpointRounding.AwayFromZero)
-        : null;
+    public decimal? UsagePercent => Type == CardType.CREDIT ? Usage(CreditLimit, AvailableLimit) : null;
+
+    internal static decimal? Used(decimal? creditLimit, decimal? availableLimit)
+        => creditLimit is { } limit && availableLimit is { } available ? limit - available : null;
+
+    internal static decimal? Usage(decimal? creditLimit, decimal? availableLimit)
+        => Used(creditLimit, availableLimit) is { } used && creditLimit is { } limit && limit > 0
+            ? decimal.Round(used / limit * 100m, 1, MidpointRounding.AwayFromZero)
+            : null;
 
     public static Card Create(long userId, NewCard card, DateTimeOffset now)
     {

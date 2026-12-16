@@ -7,7 +7,7 @@ import { SESSION_EXPIRED, errorText, translateMessage } from '../errors.js'
 import { parseAmount, toAmountInput } from '../money.js'
 
 const FIELDS = ['type', 'name', 'bankName', 'lastFour', 'color', 'balance', 'creditLimit', 'availableLimit']
-const MANUAL_HINT = 'Elle girilir, bankadan otomatik güncellenmez.'
+const MANUAL_HINT = 'Bugünkü değeri gir. Bundan sonra bu karta bağladığın işlemler kendiliğinden yansır.'
 
 const amountText = (value) => (value === null || value === undefined ? '' : toAmountInput(value))
 
@@ -18,9 +18,9 @@ const initial = (card) => card
       bankName: card.bankName,
       lastFour: card.lastFour || '',
       color: card.color.toUpperCase(),
-      balance: amountText(card.balance),
+      balance: amountText(card.currentBalance ?? card.balance),
       creditLimit: amountText(card.creditLimit),
-      availableLimit: amountText(card.availableLimit),
+      availableLimit: amountText(card.currentAvailableLimit ?? card.availableLimit),
     }
   : { type: 'CREDIT', name: '', bankName: '', lastFour: '', color: CARD_PALETTE[0], balance: '', creditLimit: '', availableLimit: '' }
 
@@ -100,11 +100,16 @@ export default function CardForm({ card, onClose, onSaved }) {
       if (body.bankName !== card.bankName) patch.bankName = body.bankName
       if (body.lastFour !== (card.lastFour || null)) patch.lastFour = body.lastFour
       if (body.color !== card.color.toUpperCase()) patch.color = body.color
-      for (const k of ['balance', 'creditLimit', 'availableLimit']) {
-        const before = card[k] === null || card[k] === undefined ? null : Number(card[k])
+      // Amounts are a starting point: when one of them changes, send all of them so the
+      // server takes the values shown in the form (current values, not the old start).
+      const shown = { ...card, balance: card.currentBalance ?? card.balance, availableLimit: card.currentAvailableLimit ?? card.availableLimit }
+      const amountKeys = ['balance', 'creditLimit', 'availableLimit']
+      const amountsChanged = patch.type || amountKeys.some((k) => {
+        const before = shown[k] === null || shown[k] === undefined ? null : Number(shown[k])
         const after = body[k] === null ? null : Number(body[k])
-        if (before !== after || (patch.type && body[k] !== null)) patch[k] = body[k]
-      }
+        return before !== after
+      })
+      if (amountsChanged) for (const k of amountKeys) if (body[k] !== null || patch.type) patch[k] = body[k]
       if (!Object.keys(patch).length) { onClose(); return }
       call = () => api.updateCard(token, card.id, patch)
     } else {
@@ -161,7 +166,7 @@ export default function CardForm({ card, onClose, onSaved }) {
           </label>
           {errors.color && <p className="err" id="card-color-err">{errors.color}</p>}
         </fieldset>
-        <div className="manual-note" role="note"><b>Elle girilen tutarlar.</b> FinSight bankana bağlanmaz. Bakiye ve limitleri değiştikçe buradan güncelle.</div>
+        <div className="manual-note" role="note"><b>Başlangıç tutarları.</b> FinSight bankana bağlanmaz. Bugünkü bakiyeni ya da limitini bir kez gir. Bu karta bağladığın yeni harcamalar düşülür, gelir ve iadeler eklenir. Tutmazsa buradan düzeltebilirsin.</div>
         {form.type === 'DEBIT' ? (
           <Field id="card-balance" label="Mevcut bakiye" inputMode="decimal" autoComplete="off" placeholder="0,00" hint={MANUAL_HINT} value={form.balance} onChange={set('balance')} error={errors.balance} />
         ) : (
