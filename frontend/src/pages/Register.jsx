@@ -5,7 +5,7 @@ import { AuthShell, GoogleSignIn, PasswordStrength } from '../auth-ui.jsx'
 import { Alert, Field, PasswordField } from '../components.jsx'
 import { errorText, translateMessage } from '../errors.js'
 
-const MIN = 15, MAX = 72
+const MIN = 8, MAX = 72
 
 export default function Register() {
   const nav = useNavigate()
@@ -21,7 +21,8 @@ export default function Register() {
     setErrors({}); setFormError('')
     const local = {}
     if (!form.firstName.trim()) local.firstName = ['First name is required']
-    if (form.password.length < MIN) local.password = ['Password must be between 15 and 72 characters']
+    if (form.password.length < MIN) local.password = ['Password must be between 8 and 72 characters']
+    else if (!/[0-9]/.test(form.password)) local.password = ['Password must contain at least one digit']
     if (Object.keys(local).length) return setErrors(local)
 
     setBusy(true)
@@ -50,9 +51,9 @@ export default function Register() {
         </div>
         <Field id="email" type="email" label="E-posta" autoComplete="email" maxLength={255} value={form.email} onChange={set('email')} error={first('email')} />
         <PasswordField id="password" label="Parola" autoComplete="new-password" maxLength={MAX}
-          hint="15 ile 72 karakter arası olmalı. İlgisiz kelimelerden oluşan kısa bir parola cümlesi iyi çalışır."
+          hint="En az 8 karakter olmalı ve en az bir rakam içermeli. Uzun parolalar daha güvenlidir."
           value={form.password} onChange={set('password')} error={first('password')}>
-          <PasswordStrength length={form.password.length} />
+          <PasswordStrength password={form.password} />
         </PasswordField>
         <button className="btn btn-solid btn-lg btn-block" disabled={busy}>{busy ? 'Hesap oluşturuluyor…' : 'Hesap oluştur'}</button>
       </form>

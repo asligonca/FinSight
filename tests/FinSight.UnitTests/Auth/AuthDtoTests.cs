@@ -28,7 +28,7 @@ public class AuthDtoTests
         errors["firstName"].Should().Equal("First name is required");
         errors["lastName"].Should().Equal("Last name must be between 1 and 100 characters");
         errors["email"].Should().Contain("Email must be at most 255 characters");
-        errors["password"].Should().Equal("Password must be between 15 and 72 characters");
+        errors["password"].Should().Equal("Password must be between 8 and 72 characters");
     }
 
     [Fact]
@@ -45,7 +45,14 @@ public class AuthDtoTests
 
         errors["password"].Should().Equal("Password must be at most 72 bytes");
 
-        Validate(new RegisterRequest("A", null, "a@example.com", new string('ş', 80)))["password"].Should().Equal("Password must be between 15 and 72 characters");
+        Validate(new RegisterRequest("A", null, "a@example.com", new string('ş', 80)))["password"].Should().Equal("Password must be between 8 and 72 characters");
+    }
+
+    [Fact]
+    public void RegisterAndChangePassword_withoutADigit_areRejected()
+    {
+        Validate(new RegisterRequest("A", null, "a@example.com", "rakamsiz-sifre"))["password"].Should().Equal("Password must contain at least one digit");
+        Validate(new ChangePasswordRequest("eski", null, "rakamsiz-sifre"))["newPassword"].Should().Equal("Password must contain at least one digit");
     }
 
     [Fact]
@@ -81,7 +88,7 @@ public class AuthDtoTests
         var errors = Validate(new ChangePasswordRequest(" ", null, "kisa"));
 
         errors.Keys.Should().Equal("newPassword", "reauthenticationProvided");
-        errors["newPassword"].Should().Equal("Password must be between 15 and 72 characters");
+        errors["newPassword"].Should().Equal("Password must be between 8 and 72 characters");
         errors["reauthenticationProvided"].Should().Equal("Current password or Google ID token is required");
         new ChangePasswordRequest("a", "b", "c").ToString()
             .Should().Be("ChangePasswordRequest[currentPassword=***, googleIdToken=***, newPassword=***]");

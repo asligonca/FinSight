@@ -53,12 +53,14 @@ export function SamplePanel() {
   )
 }
 
-export function PasswordStrength({ length }) {
-  const level = length < 15 ? 0 : length < 20 ? 1 : 2
-  const text = ['En az 15 karakter', 'Yeterli', 'Güçlü'][level]
+export function PasswordStrength({ password }) {
+  const length = password.length
+  const missing = length < 8 ? 'En az 8 karakter' : /[0-9]/.test(password) ? '' : 'En az bir rakam ekle'
+  const level = missing ? 0 : length < 15 ? 1 : 2
+  const text = missing || ['', 'Yeterli', 'Güçlü'][level]
   return (
     <div className="strength" data-level={level}>
-      <span className="bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (length / 20) * 100)}%` }} /></span>
+      <span className="bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (length / 15) * 100)}%` }} /></span>
       <span className="strength-text" aria-live="polite">{text}</span>
     </div>
   )

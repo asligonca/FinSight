@@ -42,7 +42,7 @@ test('validation errors carry an errors map', async ({ request }) => {
   expect(body).toMatchObject({ status: 400, title: 'Validation failed', detail: 'One or more fields are invalid.' })
   expect(body.errors.firstName).toEqual(['First name is required'])
   expect(body.errors.email).toEqual(['Email format is invalid'])
-  expect(body.errors.password).toEqual(['Password must be between 15 and 72 characters'])
+  expect(body.errors.password).toEqual(['Password must be between 8 and 72 characters'])
 })
 
 test('a password within 72 characters but over 72 UTF-8 bytes gets the bytes message', async ({ request }) => {

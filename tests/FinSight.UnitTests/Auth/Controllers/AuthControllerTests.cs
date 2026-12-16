@@ -168,7 +168,7 @@ public class AuthControllerTests
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await JsonAsync(response)).GetProperty("errors").GetProperty("newPassword")[0].GetString()
-            .Should().Be("Password must be between 15 and 72 characters");
+            .Should().Be("Password must be between 8 and 72 characters");
         _h.AuthService.ReceivedCalls().Should().BeEmpty();
     }
 
@@ -622,7 +622,7 @@ public class AuthControllerTests
         var errors = (await JsonAsync(response)).GetProperty("errors");
         errors.GetProperty("firstName")[0].GetString().Should().Be("First name is required");
         errors.GetProperty("email")[0].GetString().Should().Be("Email format is invalid");
-        errors.GetProperty("password")[0].GetString().Should().Be("Password must be between 15 and 72 characters");
+        errors.GetProperty("password")[0].GetString().Should().Be("Password must be between 8 and 72 characters");
         _h.AuthService.ReceivedCalls().Should().BeEmpty();
     }
 

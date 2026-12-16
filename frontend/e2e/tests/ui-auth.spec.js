@@ -100,8 +100,11 @@ test('kayıt, sunucu doğrulama hatalarını Türkçe gösterir; tekrar eden e-p
 test('kısa parola istek gönderilmeden yakalanır', async ({ page }) => {
   let registerCalls = 0
   page.on('request', (r) => { if (r.url().endsWith('/api/auth/register')) registerCalls++ })
-  await registerViaUi(page, { email: uniqueEmail('short'), password: 'too short' })
-  await expect(page.locator('#password-err')).toHaveText('Parola 15 ile 72 karakter arasında olmalı')
+  await registerViaUi(page, { email: uniqueEmail('short'), password: 'kisa1' })
+  await expect(page.locator('#password-err')).toHaveText('Parola 8 ile 72 karakter arasında olmalı')
+  await page.locator('#password').fill('rakamsiz parola')
+  await page.getByRole('button', { name: 'Hesap oluştur', exact: true }).click()
+  await expect(page.locator('#password-err')).toHaveText('Parolada en az bir rakam olmalı')
   expect(registerCalls).toBe(0)
 })
 
@@ -109,7 +112,7 @@ test('72 baytlık parola sınırı Türkçe gösterilir', async ({ page }) => {
   await page.goto('/register')
   await page.locator('#firstName').fill('Ada')
   await page.locator('#email').fill(uniqueEmail('bytes'))
-  await page.locator('#password').fill('ş'.repeat(40))
+  await page.locator('#password').fill('1' + 'ş'.repeat(40))
   await page.getByRole('button', { name: 'Hesap oluştur', exact: true }).click()
   await expect(page.getByText('Parola en fazla 72 bayt olabilir')).toBeVisible()
 })

@@ -5,29 +5,49 @@ namespace FinSight.UnitTests.Auth;
 
 public class PasswordRulesTests
 {
-    private sealed record Request([property: PasswordSize][property: PasswordBytes] string? Password);
+    private sealed record Request([property: PasswordSize][property: PasswordBytes][property: PasswordDigit] string? Password);
 
     private static Dictionary<string, List<string>> Validate(string? password) => ObjectValidator.Validate(new Request(password));
 
     [Fact]
     public void Constants_areExpected()
     {
-        PasswordRules.MinLength.Should().Be(15);
+        PasswordRules.MinLength.Should().Be(8);
         PasswordRules.MaxLength.Should().Be(72);
-        PasswordRules.SizeMessage.Should().Be("Password must be between 15 and 72 characters");
+        PasswordRules.SizeMessage.Should().Be("Password must be between 8 and 72 characters");
         PasswordRules.BytesMessage.Should().Be("Password must be at most 72 bytes");
+        PasswordRules.DigitMessage.Should().Be("Password must contain at least one digit");
     }
 
     [Theory]
-    [InlineData(14, false)]
-    [InlineData(15, true)]
+    [InlineData(7, false)]
+    [InlineData(8, true)]
     [InlineData(72, true)]
     [InlineData(73, false)]
     public void Length_boundaries_inUtf16CodeUnits(int length, bool valid)
     {
-        var errors = Validate(new string('a', length));
+        var errors = Validate("1" + new string('a', length - 1));
 
         (errors.Count == 0).Should().Be(valid);
+    }
+
+    [Theory]
+    [InlineData("parolam1", true)]
+    [InlineData("12345678", true)]
+    [InlineData("parolamm", false)]
+    [InlineData("PAROLAM!", false)]
+    [InlineData("parolam١", false)]
+    public void Digit_isRequired(string password, bool valid)
+    {
+        PasswordRules.IsValid(password).Should().Be(valid);
+        if (valid)
+        {
+            Validate(password).Should().BeEmpty();
+        }
+        else
+        {
+            Validate(password)["password"].Should().Equal(PasswordRules.DigitMessage);
+        }
     }
 
     [Fact]
@@ -39,22 +59,22 @@ public class PasswordRulesTests
     [Fact]
     public void Message_isTheSizeMessage()
     {
-        Validate("kisa")["password"].Should().Equal("Password must be between 15 and 72 characters");
+        Validate("kisa")["password"].Should().Equal("Password must be between 8 and 72 characters");
     }
 
     [Fact]
     public void MultiByteCharacters_exceedingTheBcryptByteLimit_areRejectedWithTheByteMessage()
     {
-        Validate(new string('ş', 36)).Should().BeEmpty();
+        Validate("12" + new string('ş', 35)).Should().BeEmpty();
         Validate(new string('ş', 37))["password"].Should().Equal("Password must be at most 72 bytes");
         Validate(new string('ş', 73))["password"].Should().Equal(PasswordRules.SizeMessage);
-        Validate(new string('ş', 14))["password"].Should().Equal(PasswordRules.SizeMessage);
+        Validate(new string('ş', 7))["password"].Should().Equal(PasswordRules.SizeMessage);
     }
 
     [Fact]
     public void Emoji_countAs4BytesAnd2CharsEach()
     {
-        Validate(string.Concat(Enumerable.Repeat("😀", 18))).Should().BeEmpty();
+        Validate(string.Concat(Enumerable.Repeat("😀", 17)) + "1").Should().BeEmpty();
         Validate(string.Concat(Enumerable.Repeat("😀", 19)))["password"].Should().Equal(PasswordRules.BytesMessage);
     }
 
