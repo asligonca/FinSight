@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
-import { Alert, Dialog, Icon } from '../components.jsx'
+import { Alert, Dialog, Icon, SelectField } from '../components.jsx'
 import { SESSION_EXPIRED, errorText, translateMessage } from '../errors.js'
 import { formatSignedMoney } from '../money.js'
 
@@ -75,9 +75,10 @@ function RecentImports({ items, error, confirm, busyId, onAsk, onCancel, onDelet
   )
 }
 
-export default function ImportDialog({ categories, onClose, onChanged, onImported }) {
+export default function ImportDialog({ categories, cards = [], onClose, onChanged, onImported }) {
   const { token, logout } = useAuth()
   const [step, setStep] = useState('choose')
+  const [cardId, setCardId] = useState('')
   const [fileName, setFileName] = useState('')
   const [fileError, setFileError] = useState(null)
   const [reading, setReading] = useState(false)
@@ -135,7 +136,7 @@ export default function ImportDialog({ categories, onClose, onChanged, onImporte
     setUndoError(null)
     setReading(true)
     try {
-      const result = await api.previewImport(token, file)
+      const result = await api.previewImport(token, file, cardId)
       setPreview(result)
       setRows(initialRows(result))
       setRowErrors({})
@@ -144,7 +145,7 @@ export default function ImportDialog({ categories, onClose, onChanged, onImporte
       setStep('preview')
     } catch (err) {
       if (guard(err)) return
-      const message = [].concat(err?.fieldErrors?.file ?? [])[0]
+      const message = [].concat(err?.fieldErrors?.file ?? err?.fieldErrors?.cardId ?? [])[0]
       setFileError(message ? translateMessage(message) : errorText(err))
     } finally {
       setReading(false)
@@ -179,7 +180,7 @@ export default function ImportDialog({ categories, onClose, onChanged, onImporte
     setSubmitError(null)
     setRowErrors({})
     try {
-      const result = await api.confirmImport(token, { fileName, rows: payload })
+      const result = await api.confirmImport(token, cardId ? { fileName, cardId: Number(cardId), rows: payload } : { fileName, rows: payload })
       onImported(result)
     } catch (err) {
       setBusy(false)
@@ -241,6 +242,14 @@ export default function ImportDialog({ categories, onClose, onChanged, onImporte
               <li><span>2</span>Dosyayı aşağıya bırak ya da seç</li>
               <li><span>3</span>Satırları kontrol et ve aktar</li>
             </ol>
+            {cards.length > 0 && (
+              <div className="imp-card">
+                <SelectField id="imp-card" label="Hangi kart?" hint="İsteğe bağlı. Seçersen bu dosyadaki tüm işlemler bu karta bağlanır. Aynı dosyayı daha önce kartsız aktardıysan, kart seçince tekrar aktarılmış sayılmayabilir." value={cardId} onChange={(e) => setCardId(e.target.value)} disabled={reading}>
+                  <option value="">Kart seçme</option>
+                  {cards.map((c) => <option key={c.id} value={c.id}>{c.name}{c.lastFour ? ` •••• ${c.lastFour}` : ''}</option>)}
+                </SelectField>
+              </div>
+            )}
             <div
               className={`imp-drop${dragging ? ' is-over' : ''}${fileError ? ' has-error' : ''}${reading ? ' is-busy' : ''}`}
               onDragOver={(e) => { e.preventDefault(); if (!dragging) setDragging(true) }}
@@ -279,6 +288,7 @@ export default function ImportDialog({ categories, onClose, onChanged, onImporte
               <div>
                 <b className="imp-file-name">{fileName}</b>
                 <p className="imp-summary" aria-live="polite">{preview.totalRows} satır okundu · {preview.validRows} geçerli · {preview.alreadyImportedRows} daha önce aktarılmış</p>
+                {cardId && <p className="imp-summary">Kart: {cards.find((c) => String(c.id) === cardId)?.name}</p>}
               </div>
             </div>
             <p className="imp-help imp-help-tight">Aktarmak istemediğin satırların işaretini kaldır, her satır için bir kategori seç.</p>

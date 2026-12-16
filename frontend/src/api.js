@@ -58,19 +58,23 @@ export const api = {
   archiveCategory: (token, id) => request(`/api/categories/${id}/archive`, { method: 'POST', token }),
   unarchiveCategory: (token, id) => request(`/api/categories/${id}/unarchive`, { method: 'POST', token }),
   deleteCategory: (token, id) => request(`/api/categories/${id}`, { method: 'DELETE', token }),
-  transactions: (token, { from, to, type, categoryId, q, page, pageSize } = {}) => request(`/api/transactions${query({ from, to, type, categoryId, q, page, pageSize })}`, { token }),
+  transactions: (token, { from, to, type, categoryId, cardId, q, page, pageSize } = {}) => request(`/api/transactions${query({ from, to, type, categoryId, cardId, q, page, pageSize })}`, { token }),
   transaction: (token, id) => request(`/api/transactions/${id}`, { token }),
   createTransaction: (token, body) => request('/api/transactions', { method: 'POST', token, body }),
   updateTransaction: (token, id, patch) => request(`/api/transactions/${id}`, { method: 'PATCH', token, body: patch }),
   deleteTransaction: (token, id) => request(`/api/transactions/${id}`, { method: 'DELETE', token }),
-  previewImport: (token, file) => {
+  previewImport: (token, file, cardId) => {
     const body = new FormData()
     body.append('file', file)
+    if (cardId) body.append('cardId', String(cardId))
     return request('/api/transactions/imports/preview', { method: 'POST', token, body })
   },
   confirmImport: (token, body) => request('/api/transactions/imports', { method: 'POST', token, body }),
   imports: (token) => request('/api/transactions/imports', { token }),
   deleteImport: (token, id) => request(`/api/transactions/imports/${id}`, { method: 'DELETE', token }),
+  cards: (token) => request('/api/cards', { token }),
+  createCard: (token, body) => request('/api/cards', { method: 'POST', token, body }),
+  updateCard: (token, id, patch) => request(`/api/cards/${id}`, { method: 'PATCH', token, body: patch }),
   budgets: (token, month) => request(`/api/budgets${query({ month })}`, { token }),
   budgetForecast: (token, month) => request(`/api/budgets/forecast${query({ month })}`, { token }),
   createBudget: (token, body) => request('/api/budgets', { method: 'POST', token, body }),

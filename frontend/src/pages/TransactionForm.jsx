@@ -8,13 +8,13 @@ import { SESSION_EXPIRED, errorText, translateMessage } from '../errors.js'
 import { parseAmount, toAmountInput } from '../money.js'
 
 const TYPES = [['EXPENSE', 'Gider'], ['INCOME', 'Gelir']]
-const FIELDS = ['type', 'amount', 'occurredOn', 'categoryId', 'description']
+const FIELDS = ['type', 'amount', 'occurredOn', 'categoryId', 'cardId', 'description']
 
 const initial = (tx, defaultDate) => tx
-  ? { type: tx.type, amount: toAmountInput(tx.amount), occurredOn: tx.occurredOn, categoryId: String(tx.categoryId), description: tx.description || '' }
-  : { type: 'EXPENSE', amount: '', occurredOn: defaultDate || todayIso(), categoryId: '', description: '' }
+  ? { type: tx.type, amount: toAmountInput(tx.amount), occurredOn: tx.occurredOn, categoryId: String(tx.categoryId), cardId: tx.cardId ? String(tx.cardId) : '', description: tx.description || '' }
+  : { type: 'EXPENSE', amount: '', occurredOn: defaultDate || todayIso(), categoryId: '', cardId: '', description: '' }
 
-export default function TransactionForm({ transaction, categories, defaultDate, onClose, onSaved }) {
+export default function TransactionForm({ transaction, categories, cards = [], defaultDate, onClose, onSaved }) {
   const { token, logout } = useAuth()
   const editing = Boolean(transaction)
   const [form, setForm] = useState(() => initial(transaction, defaultDate))
@@ -83,10 +83,13 @@ export default function TransactionForm({ transaction, categories, defaultDate, 
       if (form.occurredOn !== transaction.occurredOn) patch.occurredOn = form.occurredOn
       if (patch.type || Number(form.categoryId) !== transaction.categoryId) patch.categoryId = Number(form.categoryId)
       if (description !== (transaction.description || null)) patch.description = description
+      const card = form.cardId ? Number(form.cardId) : null
+      if (card !== (transaction.cardId ?? null)) patch.cardId = card
       if (!Object.keys(patch).length) { onClose(); return }
       call = () => api.updateTransaction(token, transaction.id, patch)
     } else {
       const body = { type: form.type, amount, occurredOn: form.occurredOn, categoryId: Number(form.categoryId), description }
+      if (form.cardId) body.cardId = Number(form.cardId)
       call = () => api.createTransaction(token, body)
     }
 
@@ -122,6 +125,13 @@ export default function TransactionForm({ transaction, categories, defaultDate, 
           {options.map((c) => <option key={c.id} value={c.id}>{c.name}{c.archived ? ' (arşivde)' : ''}</option>)}
         </SelectField>
         {noCategories && <p className="hint form-hint">Bu türde kategorin yok. <Link to="/categories">Kategori ekle</Link></p>}
+        {(cards.length > 0 || form.cardId) && (
+          <SelectField id="cardId" label="Kart" value={form.cardId} onChange={set('cardId')} error={errors.cardId}>
+            <option value="">Kart yok</option>
+            {cards.map((c) => <option key={c.id} value={c.id}>{c.name}{c.lastFour ? ` •••• ${c.lastFour}` : ''}</option>)}
+            {form.cardId && !cards.some((c) => String(c.id) === form.cardId) && <option value={form.cardId}>{transaction?.cardName || 'Kart'}</option>}
+          </SelectField>
+        )}
         <Field id="description" label="Açıklama" aside="İsteğe bağlı" maxLength={200} autoComplete="off" value={form.description} onChange={set('description')} error={errors.description} />
         {confirming ? (
           <div className="confirm" role="group" aria-labelledby="tx-confirm">

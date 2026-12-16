@@ -7,6 +7,7 @@ import Register from './pages/Register.jsx'
 import Account from './pages/Account.jsx'
 import Transactions from './pages/Transactions.jsx'
 import Categories from './pages/Categories.jsx'
+import Cards from './pages/Cards.jsx'
 import Budgets from './pages/Budgets.jsx'
 import Analytics from './pages/Analytics.jsx'
 import NotFound from './pages/NotFound.jsx'
@@ -44,6 +45,7 @@ export default function App() {
         <Route path="/account" element={<Protected><Account /></Protected>} />
         <Route path="/transactions" element={<Protected><Transactions /></Protected>} />
         <Route path="/categories" element={<Protected><Categories /></Protected>} />
+        <Route path="/cards" element={<Protected><Cards /></Protected>} />
         <Route path="/budgets" element={<Protected><Budgets /></Protected>} />
         <Route path="/analytics" element={<Protected><Analytics /></Protected>} />
         <Route path="*" element={<NotFound />} />

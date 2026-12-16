@@ -18,6 +18,8 @@ const byCode = {
   TRANSACTION_NOT_FOUND: 'İşlem bulunamadı',
   IMPORT_NOT_FOUND: 'İçe aktarma bulunamadı',
   BUDGET_NOT_FOUND: 'Bütçe bulunamadı',
+  CARD_NOT_FOUND: 'Kart bulunamadı',
+  CARD_NAME_TAKEN: 'Bu isimde bir kartın zaten var',
   BUDGET_ALREADY_EXISTS: 'Bu kategorinin bu ay için zaten bir bütçesi var',
   BUDGET_CATEGORY_NOT_EXPENSE: 'Bütçe yalnızca gider kategorilerine açılabilir',
 }
@@ -106,6 +108,24 @@ const byMessage = {
   'Line is required': 'Satır numarası zorunlu',
   'File name is required': 'Dosya adı zorunlu',
   'File name must be at most 255 characters': 'Dosya adı en fazla 255 karakter olabilir',
+  'Card not found': byCode.CARD_NOT_FOUND,
+  'A card with this name already exists': byCode.CARD_NAME_TAKEN,
+  'Type must be DEBIT or CREDIT': 'Kart türü banka kartı ya da kredi kartı olmalı',
+  'Bank name is required': 'Banka adı zorunlu',
+  'Bank name must be at most 50 characters': 'Banka adı en fazla 50 karakter olabilir',
+  'Last four must be exactly 4 digits': 'Son 4 hane tam 4 rakam olmalı',
+  'Must be a number': 'Sayı olmalı',
+  'Can have at most 2 decimal places': 'En fazla 2 ondalık basamak olabilir',
+  'Balance is required for a debit card': 'Banka kartı için bakiye zorunlu',
+  'Balance must be empty for a credit card': 'Kredi kartında bakiye girilmez',
+  'Balance must be 0 or greater': 'Bakiye 0 veya daha büyük olmalı',
+  'Credit limit is required for a credit card': 'Toplam limit zorunlu',
+  'Credit limit must be empty for a debit card': 'Banka kartında limit girilmez',
+  'Credit limit must be greater than 0': "Toplam limit 0'dan büyük olmalı",
+  'Available limit is required for a credit card': 'Kullanılabilir limit zorunlu',
+  'Available limit must be empty for a debit card': 'Banka kartında limit girilmez',
+  'Available limit must be 0 or greater': 'Kullanılabilir limit 0 veya daha büyük olmalı',
+  'Available limit cannot be greater than the credit limit': 'Kullanılabilir limit toplam limitten büyük olamaz',
 }
 
 const byStatus = { 0: UNREACHABLE, 401: SESSION_EXPIRED, 404: 'Kayıt bulunamadı', 413: 'Dosya çok büyük', 429: 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.', 503: 'Servis şu anda kullanılamıyor' }

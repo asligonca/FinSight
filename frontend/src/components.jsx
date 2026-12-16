@@ -24,6 +24,7 @@ const ICONS = {
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01',
   list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
   wallet: 'M3 7h18v12H3zM3 7l2-3h12v3M16 13h2',
+  card: 'M3 6h18v12H3zM3 10h18M7 15h4',
   chart: 'M5 20V10M10 20V5M15 20v-8M20 20v-5',
   menu: 'M4 7h16M4 12h16M4 17h16',
   close: 'M6 6l12 12M18 6L6 18',
@@ -158,6 +159,7 @@ function UserMenu({ profile }) {
           <div className="menu-head"><strong>{full}</strong><span>{profile?.email}</span></div>
           <Link to="/transactions" role="menuitem"><Icon name="list" />İşlemler</Link>
           <Link to="/categories" role="menuitem"><Icon name="tag" />Kategoriler</Link>
+          <Link to="/cards" role="menuitem"><Icon name="card" />Kartlarım</Link>
           <Link to="/budgets" role="menuitem"><Icon name="wallet" />Bütçeler</Link>
           <Link to="/analytics" role="menuitem"><Icon name="chart" />Analiz</Link>
           <Link to="/account" role="menuitem"><Icon name="user" />Hesabım</Link>
@@ -203,6 +205,7 @@ export function Header() {
             <>
               {APP_LINKS.map(([label, to]) => <Link key={to} to={to}>{label}</Link>)}
               <Link to="/categories">Kategoriler</Link>
+              <Link to="/cards">Kartlarım</Link>
               <Link to="/account">Hesabım</Link>
               <button type="button" onClick={() => logout()}>Çıkış yap</button>
             </>
