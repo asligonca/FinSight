@@ -50,6 +50,7 @@ public sealed partial class TransactionRequestParser(TimeProvider timeProvider)
         DateOnly? occurredOn = null;
         long? categoryId = null;
         string? description = null;
+        long? cardId = null;
         var seen = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var (field, value) in JsonBody.Fields(body))
@@ -72,6 +73,9 @@ public sealed partial class TransactionRequestParser(TimeProvider timeProvider)
                 case "description":
                     description = ParseDescription(value, errors).Value;
                     break;
+                case "cardId":
+                    cardId = CardRequestParser.ParseCardId(value, errors).Value;
+                    break;
                 default:
                     JsonBody.AddError(errors, field, JsonBody.UnknownField);
                     break;
@@ -83,7 +87,7 @@ public sealed partial class TransactionRequestParser(TimeProvider timeProvider)
         RequireWhenMissing(seen, "occurredOn", DateRequired, errors);
         RequireWhenMissing(seen, "categoryId", CategoryRequired, errors);
         ThrowIfAny(errors);
-        return new NewTransaction(type!.Value, amount!.Value, occurredOn!.Value, categoryId!.Value, description);
+        return new NewTransaction(type!.Value, amount!.Value, occurredOn!.Value, categoryId!.Value, description, cardId);
     }
 
     public TransactionUpdate ParseUpdate(JsonElement body)
@@ -94,6 +98,7 @@ public sealed partial class TransactionRequestParser(TimeProvider timeProvider)
         TransactionUpdate.Change<DateOnly>? occurredOn = null;
         TransactionUpdate.Change<long>? categoryId = null;
         TransactionUpdate.Change<string?>? description = null;
+        TransactionUpdate.Change<long?>? cardId = null;
         var fields = JsonBody.Fields(body);
 
         if (fields.Count == 0)
@@ -121,6 +126,10 @@ public sealed partial class TransactionRequestParser(TimeProvider timeProvider)
                     var text = ParseDescription(value, errors);
                     description = text.Valid ? new TransactionUpdate.Change<string?>(text.Value) : null;
                     break;
+                case "cardId":
+                    var card = CardRequestParser.ParseCardId(value, errors);
+                    cardId = card.Valid ? new TransactionUpdate.Change<long?>(card.Value) : null;
+                    break;
                 default:
                     JsonBody.AddError(errors, field, JsonBody.UnknownField);
                     break;
@@ -128,10 +137,10 @@ public sealed partial class TransactionRequestParser(TimeProvider timeProvider)
         }
 
         ThrowIfAny(errors);
-        return new TransactionUpdate(type, amount, occurredOn, categoryId, description);
+        return new TransactionUpdate(type, amount, occurredOn, categoryId, description, cardId);
     }
 
-    public TransactionListQuery ParseListQuery(string? from, string? to, string? type, string? categoryId, string? q, string? page, string? pageSize)
+    public TransactionListQuery ParseListQuery(string? from, string? to, string? type, string? categoryId, string? q, string? page, string? pageSize, string? cardId = null)
     {
         var errors = NewErrors();
         var fromDate = ParseQueryDate(from, "from", errors);
@@ -161,6 +170,16 @@ public sealed partial class TransactionRequestParser(TimeProvider timeProvider)
             if (parsedCategory is null)
             {
                 JsonBody.AddError(errors, "categoryId", MustBePositiveInteger);
+            }
+        }
+
+        long? parsedCard = null;
+        if (cardId is not null)
+        {
+            parsedCard = ParsePositiveLong(cardId);
+            if (parsedCard is null)
+            {
+                JsonBody.AddError(errors, "cardId", MustBePositiveInteger);
             }
         }
 
@@ -210,7 +229,7 @@ public sealed partial class TransactionRequestParser(TimeProvider timeProvider)
         }
 
         ThrowIfAny(errors);
-        return new TransactionListQuery(fromDate, toDate, parsedType, parsedCategory, search, (int)parsedPage, (int)parsedSize);
+        return new TransactionListQuery(fromDate, toDate, parsedType, parsedCategory, search, (int)parsedPage, (int)parsedSize, parsedCard);
     }
 
     public SummaryMonth ParseSummaryMonth(string? month)
@@ -351,7 +370,7 @@ public sealed partial class TransactionRequestParser(TimeProvider timeProvider)
         return date;
     }
 
-    private static long? ParsePositiveLong(string text)
+    internal static long? ParsePositiveLong(string text)
         => Digits().IsMatch(text) && long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value > 0 ? value : null;
 
     private static bool TryParseDate(string text, out DateOnly date)

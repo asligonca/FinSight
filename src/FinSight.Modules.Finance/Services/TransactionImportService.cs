@@ -13,6 +13,7 @@ namespace FinSight.Modules.Finance.Services;
 internal sealed class TransactionImportService(
     ITransactionImportRepository imports,
     ICategoryService categoryService,
+    ICardService cardService,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider) : ITransactionImportService
 {
@@ -24,9 +25,12 @@ internal sealed class TransactionImportService(
     internal const string CategoryNotFound = "Category not found";
     internal const string CategoryArchived = "Category is archived";
     internal const string CategoryTypeMismatch = "Transaction type must match the category type";
+    internal const string CardNotFound = "Card not found";
+    internal const string CardForeignKey = "fk_transactions_card";
 
-    public async Task<ImportPreview> PreviewAsync(long userId, string fileName, byte[] content, CancellationToken cancellationToken = default)
+    public async Task<ImportPreview> PreviewAsync(long userId, string fileName, byte[] content, CancellationToken cancellationToken = default, long? cardId = null)
     {
+        await RequireCardAsync(userId, cardId, cancellationToken);
         var file = ImportFileReader.Read(content);
         var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
         var parsed = file.Rows.Select(r => ImportRowParser.Parse(r, file.Columns, today)).ToList();
@@ -36,7 +40,7 @@ internal sealed class TransactionImportService(
             .ToList();
 
         var complete = parsed.Where(r => r.OccurredOn is not null && r.Type is not null && r.Amount is not null).ToList();
-        var fingerprints = ImportValues.Fingerprints(complete.Select(r => (r.OccurredOn!.Value, r.Type!.Value, r.Amount!.Value, r.Description)));
+        var fingerprints = ImportValues.Fingerprints(complete.Select(r => (r.OccurredOn!.Value, r.Type!.Value, r.Amount!.Value, r.Description)), cardId);
         var existing = await imports.FindExistingFingerprintsAsync(userId, fingerprints, cancellationToken);
         var fingerprintByLine = new Dictionary<int, string>();
         for (var i = 0; i < complete.Count; i++)
@@ -88,6 +92,7 @@ internal sealed class TransactionImportService(
         {
             throw TransactionValidationException.For("rows", RowsInvalid);
         }
+        await RequireCardAsync(userId, request.CardId, cancellationToken);
         await ValidateCategoriesAsync(userId, request.Rows, cancellationToken);
 
         try
@@ -114,7 +119,7 @@ internal sealed class TransactionImportService(
     private Task<ImportResult> InsertAsync(long userId, NewImport request, CancellationToken cancellationToken)
         => unitOfWork.ExecuteAsync(async ct =>
         {
-            var fingerprints = ImportValues.Fingerprints(request.Rows.Select(r => (r.OccurredOn, r.Type, r.Amount, r.Description)));
+            var fingerprints = ImportValues.Fingerprints(request.Rows.Select(r => (r.OccurredOn, r.Type, r.Amount, r.Description)), request.CardId);
             var existing = await imports.FindExistingFingerprintsAsync(userId, fingerprints, ct);
             var fresh = Enumerable.Range(0, request.Rows.Count).Where(i => !existing.Contains(fingerprints[i])).ToList();
             var skipped = request.Rows.Count - fresh.Count;
@@ -130,11 +135,19 @@ internal sealed class TransactionImportService(
             foreach (var i in fresh)
             {
                 var row = request.Rows[i];
-                imports.Add(TransactionEntity.CreateImported(userId, row.CategoryId, row.Type, row.Amount, row.OccurredOn, row.Description, import.Id, fingerprints[i]));
+                imports.Add(TransactionEntity.CreateImported(userId, row.CategoryId, row.Type, row.Amount, row.OccurredOn, row.Description, import.Id, fingerprints[i], request.CardId));
             }
             await SaveAsync(ct);
             return new ImportResult(import.Id, fresh.Count, skipped);
         }, cancellationToken);
+
+    private async Task RequireCardAsync(long userId, long? cardId, CancellationToken cancellationToken)
+    {
+        if (cardId is { } id && await cardService.FindAsync(userId, id, cancellationToken) is null)
+        {
+            throw TransactionValidationException.For("cardId", CardNotFound);
+        }
+    }
 
     private async Task ValidateCategoriesAsync(long userId, IReadOnlyList<NewImportRow> rows, CancellationToken cancellationToken)
     {
@@ -175,6 +188,10 @@ internal sealed class TransactionImportService(
         catch (DbUpdateException e) when (PostgresErrors.IsCheckViolation(e, CategoryActiveTrigger))
         {
             throw TransactionValidationException.For("rows", CategoryArchived);
+        }
+        catch (DbUpdateException e) when (PostgresErrors.IsForeignKeyViolation(e, CardForeignKey))
+        {
+            throw TransactionValidationException.For("cardId", CardNotFound);
         }
     }
 

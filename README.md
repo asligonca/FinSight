@@ -115,17 +115,22 @@ Bütün uçlar oturum ister ve yalnızca oturumdaki kullanıcının verisine eri
 | `PATCH /api/categories/{id}` | `{ name?, color?, icon? }` (tür değişmez) |
 | `POST /api/categories/{id}/archive` · `/unarchive` | `204` |
 | `DELETE /api/categories/{id}` | `204`; işlemi varsa `409 CATEGORY_IN_USE` |
-| `GET /api/transactions?from=&to=&type=&categoryId=&q=&page=&pageSize=` | `{ items, page, pageSize, totalCount }` |
+| `GET /api/transactions?from=&to=&type=&categoryId=&cardId=&q=&page=&pageSize=` | `{ items, page, pageSize, totalCount }` |
 | `GET /api/transactions/{id}` | Tek işlem |
-| `POST /api/transactions` | `{ type, amount, occurredOn, categoryId, description? }` → `201` |
-| `PATCH /api/transactions/{id}` | Sadece gönderilen alanlar değişir |
+| `POST /api/transactions` | `{ type, amount, occurredOn, categoryId, description?, cardId? }` → `201` |
+| `PATCH /api/transactions/{id}` | Sadece gönderilen alanlar değişir; `"cardId": null` kartı kaldırır |
 | `DELETE /api/transactions/{id}` | `204` |
 | `GET /api/transactions/summary?month=YYYY-MM` | Aylık özet |
-| `POST /api/transactions/imports/preview` | CSV dosyası (`multipart/form-data`, alan `file`) → önizleme, veritabanına yazmaz |
-| `POST /api/transactions/imports` | Önizlemede seçilen satırları aktarır; daha önce aktarılanları atlar |
+| `POST /api/transactions/imports/preview` | CSV dosyası (`multipart/form-data`, alan `file`, isteğe bağlı `cardId`) → önizleme, veritabanına yazmaz |
+| `POST /api/transactions/imports` | `{ fileName, rows, cardId? }`; önizlemede seçilen satırları aktarır, daha önce aktarılanları atlar |
+| `GET /api/cards` · `GET /api/cards/{id}` | Kartlarım: kullanıcının kartları; kredi kartında `usedAmount` ve `usagePercent` hesaplanır |
+| `POST /api/cards` | `{ type: DEBIT\|CREDIT, name, bankName, lastFour?, color, balance?, creditLimit?, availableLimit? }` → `201` |
+| `PATCH /api/cards/{id}` | Sadece gönderilen alanlar değişir; silme ucu yoktur |
 | `GET /api/transactions/imports` · `DELETE /api/transactions/imports/{id}` | İçe aktarma geçmişi ve geri alma |
 
-İş kuralı hata kodları: `CATEGORY_NAME_TAKEN` (409), `CATEGORY_IN_USE` (409), `CATEGORY_TYPE_MISMATCH` (400), `CATEGORY_ARCHIVED` (400), `CATEGORY_NOT_FOUND` / `TRANSACTION_NOT_FOUND` / `IMPORT_NOT_FOUND` (404).
+İş kuralı hata kodları: `CATEGORY_NAME_TAKEN` / `CARD_NAME_TAKEN` (409), `CATEGORY_IN_USE` (409), `CATEGORY_TYPE_MISMATCH` (400), `CATEGORY_ARCHIVED` (400), `CATEGORY_NOT_FOUND` / `TRANSACTION_NOT_FOUND` / `IMPORT_NOT_FOUND` / `CARD_NOT_FOUND` (404).
+
+Kart bakiyesi ve limitleri kullanıcı tarafından elle girilir, bankadan çekilmez. Tam kart numarası, CVV ve PIN saklanmaz; yalnızca isteğe bağlı son 4 hane tutulur. Kart seçilerek yapılan CSV aktarımında parmak izine kart kimliği eklenir, böylece iki farklı karttaki aynı satır mükerrer sayılmaz. Kartsız aktarımın parmak izi değişmemiştir.
 
 ## Bütçe ve analiz API'si
 

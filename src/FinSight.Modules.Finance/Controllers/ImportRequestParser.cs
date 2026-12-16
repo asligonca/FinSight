@@ -20,6 +20,7 @@ public sealed class ImportRequestParser(TransactionRequestParser transactionPars
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         string? fileName = null;
         var rows = new List<NewImportRow>();
+        long? cardId = null;
         var seen = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var (field, value) in JsonBody.Fields(body))
@@ -32,6 +33,9 @@ public sealed class ImportRequestParser(TransactionRequestParser transactionPars
                     break;
                 case "rows":
                     ParseRows(value, rows, errors);
+                    break;
+                case "cardId":
+                    cardId = CardRequestParser.ParseCardId(value, errors).Value;
                     break;
                 default:
                     JsonBody.AddError(errors, field, JsonBody.UnknownField);
@@ -51,7 +55,17 @@ public sealed class ImportRequestParser(TransactionRequestParser transactionPars
         {
             throw new TransactionValidationException(errors);
         }
-        return new NewImport(fileName!, rows);
+        return new NewImport(fileName!, rows, cardId);
+    }
+
+    public long? ParsePreviewCardId(string? cardId)
+    {
+        if (string.IsNullOrEmpty(cardId))
+        {
+            return null;
+        }
+        return TransactionRequestParser.ParsePositiveLong(cardId)
+            ?? throw TransactionValidationException.For("cardId", TransactionRequestParser.MustBePositiveInteger);
     }
 
     private static string? ParseFileName(JsonElement value, Dictionary<string, List<string>> errors)

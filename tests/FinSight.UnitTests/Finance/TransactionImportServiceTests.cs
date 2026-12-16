@@ -20,11 +20,12 @@ public class TransactionImportServiceTests
 
     private readonly ITransactionImportRepository _imports = Substitute.For<ITransactionImportRepository>();
     private readonly ICategoryService _categories = Substitute.For<ICategoryService>();
+    private readonly ICardService _cards = Substitute.For<ICardService>();
     private readonly TransactionImportService _service;
 
     public TransactionImportServiceTests()
     {
-        _service = new TransactionImportService(_imports, _categories, new PassThroughUnitOfWork(), TestClock.Create(new DateTimeOffset(2026, 12, 13, 10, 0, 0, TimeSpan.Zero)));
+        _service = new TransactionImportService(_imports, _categories, _cards, new PassThroughUnitOfWork(), TestClock.Create(new DateTimeOffset(2026, 12, 13, 10, 0, 0, TimeSpan.Zero)));
         _imports.FindExistingFingerprintsAsync(Arg.Any<long>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns([]);
         _imports.ListManualKeysAsync(Arg.Any<long>(), Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([]);
         _imports.ListRecentDescriptionCategoriesAsync(Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns([]);

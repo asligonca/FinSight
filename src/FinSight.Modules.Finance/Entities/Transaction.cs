@@ -39,6 +39,8 @@ internal sealed class Transaction
 
     public string? ImportFingerprint { get; private set; }
 
+    public long? CardId { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -46,7 +48,7 @@ internal sealed class Transaction
     public static Transaction Create(long userId, long categoryId, CategoryType type, decimal amount, DateOnly occurredOn, string? description)
         => new(userId, categoryId, type, amount, occurredOn, description);
 
-    public static Transaction CreateImported(long userId, long categoryId, CategoryType type, decimal amount, DateOnly occurredOn, string? description, long importId, string fingerprint)
+    public static Transaction CreateImported(long userId, long categoryId, CategoryType type, decimal amount, DateOnly occurredOn, string? description, long importId, string fingerprint, long? cardId = null)
     {
         if (importId <= 0)
         {
@@ -62,7 +64,19 @@ internal sealed class Transaction
             Source = TransactionSource.IMPORT,
             ImportId = importId,
             ImportFingerprint = fingerprint,
+            CardId = RequireCardId(cardId),
         };
+    }
+
+    public void AssignCard(long? cardId) => CardId = RequireCardId(cardId);
+
+    private static long? RequireCardId(long? cardId)
+    {
+        if (cardId is <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(cardId), "kart id pozitif olmalı");
+        }
+        return cardId;
     }
 
     public void MoveTo(long categoryId, CategoryType type)

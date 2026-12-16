@@ -8,8 +8,11 @@ using TransactionEntity = FinSight.Modules.Finance.Entities.Transaction;
 
 namespace FinSight.Modules.Finance.Services;
 
-internal sealed class TransactionService(ITransactionRepository transactions, ICategoryService categoryService, IUnitOfWork unitOfWork) : ITransactionService
+internal sealed class TransactionService(ITransactionRepository transactions, ICategoryService categoryService, ICardService cardService, IUnitOfWork unitOfWork) : ITransactionService
 {
+    internal const string CardForeignKey = "fk_transactions_card";
+    internal const string CardNotFound = "Card not found";
+
     internal const string CategoryForeignKey = "fk_transactions_category";
     internal const string CategoryActiveTrigger = "trg_transactions_category_active";
     internal const string CategoryNotFound = "Category not found";
@@ -73,10 +76,13 @@ internal sealed class TransactionService(ITransactionRepository transactions, IC
             RequireNotArchived(category);
             RequireSameType(category, transaction.Type);
 
+            var card = await RequireCardAsync(userId, transaction.CardId, ct);
+
             var entity = TransactionEntity.Create(userId, category.Id, transaction.Type, transaction.Amount, transaction.OccurredOn, transaction.Description);
+            entity.AssignCard(card?.Id);
             transactions.Add(entity);
             await SaveAsync(category.Id, ct);
-            return ToResponse(entity, category);
+            return ToResponse(entity, category, card);
         }, cancellationToken);
 
     public Task<TransactionResponse> UpdateAsync(long userId, long transactionId, TransactionUpdate update, CancellationToken cancellationToken = default)
@@ -92,8 +98,10 @@ internal sealed class TransactionService(ITransactionRepository transactions, IC
                 RequireNotArchived(category);
             }
             RequireSameType(category, type);
+            var card = await RequireCardAsync(userId, update.CardId is null ? entity.CardId : update.CardId.Value, ct);
 
             entity.MoveTo(categoryId, type);
+            entity.AssignCard(card?.Id);
             if (update.Amount is not null)
             {
                 entity.ChangeAmount(update.Amount.Value);
@@ -108,7 +116,7 @@ internal sealed class TransactionService(ITransactionRepository transactions, IC
             }
 
             await SaveAsync(categoryId, ct);
-            return ToResponse(entity, category);
+            return ToResponse(entity, category, card);
         }, cancellationToken);
 
     public Task DeleteAsync(long userId, long transactionId, CancellationToken cancellationToken = default)
@@ -121,6 +129,15 @@ internal sealed class TransactionService(ITransactionRepository transactions, IC
 
     private async Task<CategoryResponse> RequireCategoryAsync(long userId, long categoryId, CancellationToken ct)
         => await categoryService.FindAsync(userId, categoryId, ct) ?? throw TransactionValidationException.For("categoryId", CategoryNotFound);
+
+    private async Task<CardResponse?> RequireCardAsync(long userId, long? cardId, CancellationToken ct)
+    {
+        if (cardId is not { } id)
+        {
+            return null;
+        }
+        return await cardService.FindAsync(userId, id, ct) ?? throw TransactionValidationException.For("cardId", CardNotFound);
+    }
 
     private static void RequireNotArchived(CategoryResponse category)
     {
@@ -152,8 +169,12 @@ internal sealed class TransactionService(ITransactionRepository transactions, IC
         {
             throw new CategoryArchivedException(categoryId);
         }
+        catch (DbUpdateException e) when (PostgresErrors.IsForeignKeyViolation(e, CardForeignKey))
+        {
+            throw TransactionValidationException.For("cardId", CardNotFound);
+        }
     }
 
-    private static TransactionResponse ToResponse(TransactionEntity t, CategoryResponse c)
-        => new(t.Id, t.Type, t.Amount, t.OccurredOn, t.CategoryId, c.Name, c.Color, c.Icon, c.Archived, t.Description, t.Source, t.CreatedAt, t.UpdatedAt);
+    private static TransactionResponse ToResponse(TransactionEntity t, CategoryResponse c, CardResponse? card)
+        => new(t.Id, t.Type, t.Amount, t.OccurredOn, t.CategoryId, c.Name, c.Color, c.Icon, c.Archived, t.Description, t.Source, t.CreatedAt, t.UpdatedAt, card?.Id, card?.Name, card?.Color);
 }

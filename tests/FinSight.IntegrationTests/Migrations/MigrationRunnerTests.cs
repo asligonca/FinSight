@@ -31,26 +31,26 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
     }
 
     [Fact]
-    public async Task Migrate_emptyDatabase_appliesAllElevenMigrationsAndRecordsHistory()
+    public async Task Migrate_emptyDatabase_appliesAllTwelveMigrationsAndRecordsHistory()
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
 
         var report = await RunnerFor(db).MigrateAsync(EmbeddedScripts());
 
-        report.Should().Be(new MigrationReport(11, 0));
+        report.Should().Be(new MigrationReport(12, 0));
         var history = await HistoryAsync(db);
-        history.Select(h => h.Rank).Should().Equal(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11);
-        history.Select(h => h.Version).Should().Equal("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11");
+        history.Select(h => h.Rank).Should().Equal(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12);
+        history.Select(h => h.Version).Should().Equal("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12");
         history.Select(h => h.Description).Should().Equal(
             "create users", "create user identities", "create email verification tokens", "add pending email to users", "create refresh tokens",
-            "create categories", "create transactions", "add transaction imports", "add finance integrity", "create budgets", "add budget integrity");
+            "create categories", "create transactions", "add transaction imports", "add finance integrity", "create budgets", "add budget integrity", "create cards");
         history.Select(h => h.Script).Should().Equal(
             "0001_create_users.sql", "0002_create_user_identities.sql", "0003_create_email_verification_tokens.sql",
             "0004_add_pending_email_to_users.sql", "0005_create_refresh_tokens.sql",
             "0006_create_categories.sql", "0007_create_transactions.sql", "0008_add_transaction_imports.sql",
             "0009_add_finance_integrity.sql", "0010_create_budgets.sql",
-            "0011_add_budget_integrity.sql");
-        history.Select(h => h.Checksum).Should().Equal(1446329963, -758880030, 468865465, 223044794, 678366803, -1803203720, -112111067, 119979310, -1028050283, 2061780008, -1224970239);
+            "0011_add_budget_integrity.sql", "0012_create_cards.sql");
+        history.Select(h => h.Checksum).Should().Equal(1446329963, -758880030, 468865465, 223044794, 678366803, -1803203720, -112111067, 119979310, -1028050283, 2061780008, -1224970239, 562587321);
         history.Should().OnlyContain(h => h.Type == "SQL" && h.Success && h.InstalledBy == "postgres" && h.ExecutionTime >= 0);
     }
 
@@ -62,7 +62,7 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
         await RunnerFor(db).MigrateAsync(EmbeddedScripts());
 
         var tables = await db.StringsAsync("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1");
-        tables.Should().Equal("budgets", "categories", "email_verification_tokens", "refresh_tokens", "schema_migrations", "transaction_imports", "transactions", "user_identities", "users");
+        tables.Should().Equal("budgets", "cards", "categories", "email_verification_tokens", "refresh_tokens", "schema_migrations", "transaction_imports", "transactions", "user_identities", "users");
     }
 
     [Fact]
@@ -79,6 +79,18 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
             "chk_budgets_amount_positive",
             "chk_budgets_category_type",
             "chk_budgets_month_first_day",
+            "chk_cards_available_limit_finite",
+            "chk_cards_available_limit_range",
+            "chk_cards_balance_finite",
+            "chk_cards_balance_non_negative",
+            "chk_cards_bank_name_trimmed",
+            "chk_cards_color",
+            "chk_cards_credit_limit_finite",
+            "chk_cards_credit_limit_positive",
+            "chk_cards_last_four",
+            "chk_cards_name_trimmed",
+            "chk_cards_type",
+            "chk_cards_type_amounts",
             "chk_categories_color",
             "chk_categories_name_not_blank",
             "chk_categories_name_trimmed",
@@ -98,15 +110,18 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
             "chk_users_pending_email_differs",
             "fk_budgets_category",
             "fk_budgets_user",
+            "fk_cards_user",
             "fk_categories_user",
             "fk_email_verification_tokens_user",
             "fk_refresh_tokens_user",
             "fk_transaction_imports_user",
+            "fk_transactions_card",
             "fk_transactions_category",
             "fk_transactions_import",
             "fk_transactions_user",
             "fk_user_identities_user",
             "pk_budgets",
+            "pk_cards",
             "pk_categories",
             "pk_email_verification_tokens",
             "pk_refresh_tokens",
@@ -115,6 +130,7 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
             "pk_user_identities",
             "pk_users",
             "uk_budgets_user_month_category",
+            "uk_cards_id_user",
             "uk_categories_id_user_type",
             "uk_email_verification_tokens_token_hash",
             "uk_refresh_tokens_token_hash",
@@ -131,9 +147,11 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
             "idx_refresh_tokens_user_id",
             "idx_transaction_imports_user_id",
             "idx_transactions_import_id",
+            "idx_transactions_user_card_occurred_on",
             "idx_transactions_user_category",
             "idx_transactions_user_occurred_on",
             "pk_budgets",
+            "pk_cards",
             "pk_categories",
             "pk_email_verification_tokens",
             "pk_refresh_tokens",
@@ -142,6 +160,8 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
             "pk_user_identities",
             "pk_users",
             "uk_budgets_user_month_category",
+            "uk_cards_id_user",
+            "uk_cards_user_name",
             "uk_categories_id_user_type",
             "uk_categories_user_type_name",
             "uk_email_verification_tokens_token_hash",
@@ -234,7 +254,7 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
 
         var report = await RunnerFor(db).MigrateAsync(EmbeddedScripts());
 
-        report.Should().Be(new MigrationReport(0, 11));
+        report.Should().Be(new MigrationReport(0, 12));
         (await HistoryAsync(db)).Should().BeEquivalentTo(before, o => o.WithStrictOrdering());
     }
 
@@ -245,7 +265,7 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
 
         var report = await RunnerFor(db).MigrateAsync(EmbeddedScripts());
 
-        report.Should().Be(new MigrationReport(0, 11));
+        report.Should().Be(new MigrationReport(0, 12));
     }
 
     [Fact]
@@ -253,12 +273,12 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
     {
         await using var db = await fixture.CreateEmptyDatabaseAsync();
         await RunnerFor(db).MigrateAsync(EmbeddedScripts());
-        var scripts = EmbeddedScripts().Append(MigrationScript.Create("0012_add_note.sql", "ALTER TABLE users ADD COLUMN note TEXT;")).ToList();
+        var scripts = EmbeddedScripts().Append(MigrationScript.Create("0013_add_note.sql", "ALTER TABLE users ADD COLUMN note TEXT;")).ToList();
 
         var report = await RunnerFor(db).MigrateAsync(scripts);
 
-        report.Should().Be(new MigrationReport(1, 11));
-        (await HistoryAsync(db)).Last().Should().Match<HistoryRow>(h => h.Rank == 12 && h.Version == "12" && h.Description == "add note");
+        report.Should().Be(new MigrationReport(1, 12));
+        (await HistoryAsync(db)).Last().Should().Match<HistoryRow>(h => h.Rank == 13 && h.Version == "13" && h.Description == "add note");
         (await db.ScalarAsync<string>("SELECT column_name FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'note'")).Should().Be("note");
     }
 
@@ -293,7 +313,7 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
 
         var report = await RunnerFor(db).MigrateAsync(EmbeddedScripts());
 
-        report.Should().Be(new MigrationReport(0, 11));
+        report.Should().Be(new MigrationReport(0, 12));
     }
 
     [Fact]
@@ -314,13 +334,13 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
         await using var db = await fixture.CreateEmptyDatabaseAsync();
         await RunnerFor(db).MigrateAsync(EmbeddedScripts());
         var tampered = EmbeddedScripts().Select(s => s.Version == "1" ? MigrationScript.Create(s.Script, s.Sql + "\n-- edited") : s)
-            .Append(MigrationScript.Create("0012_extra.sql", "CREATE TABLE should_not_exist (id INT);")).ToList();
+            .Append(MigrationScript.Create("0013_extra.sql", "CREATE TABLE should_not_exist (id INT);")).ToList();
 
         var act = async () => await RunnerFor(db).MigrateAsync(tampered);
 
         (await act.Should().ThrowAsync<MigrationException>()).Which.Message.Should().Contain("checksum mismatch");
         (await db.ScalarAsync<string>("SELECT to_regclass('should_not_exist')::text")).Should().BeNull();
-        (await HistoryAsync(db)).Should().HaveCount(11);
+        (await HistoryAsync(db)).Should().HaveCount(12);
     }
 
     [Fact]
@@ -396,7 +416,7 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
 
         var report = await RunnerFor(db).MigrateAsync(EmbeddedScripts());
 
-        report.Should().Be(new MigrationReport(10, 1));
+        report.Should().Be(new MigrationReport(11, 1));
     }
 
     [Fact]
@@ -406,9 +426,9 @@ public class MigrationRunnerTests(PostgresTemplateFixture fixture)
 
         var reports = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => RunnerFor(db).MigrateAsync(EmbeddedScripts())));
 
-        reports.Sum(r => r.Applied).Should().Be(11);
-        reports.Count(r => r.Applied == 11).Should().Be(1);
-        (await HistoryAsync(db)).Select(h => h.Rank).Should().Equal(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11);
+        reports.Sum(r => r.Applied).Should().Be(12);
+        reports.Count(r => r.Applied == 12).Should().Be(1);
+        (await HistoryAsync(db)).Select(h => h.Rank).Should().Equal(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12);
     }
 
     [Fact]

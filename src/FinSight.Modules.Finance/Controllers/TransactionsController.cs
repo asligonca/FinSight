@@ -19,8 +19,9 @@ public sealed class TransactionsController(ITransactionService transactionServic
         [FromQuery] string? q,
         [FromQuery] string? page,
         [FromQuery] string? pageSize,
+        [FromQuery] string? cardId,
         CancellationToken cancellationToken)
-        => await transactionService.ListAsync(currentUser.UserId, parser.ParseListQuery(from, to, type, categoryId, q, page, pageSize), cancellationToken);
+        => await transactionService.ListAsync(currentUser.UserId, parser.ParseListQuery(from, to, type, categoryId, q, page, pageSize, cardId), cancellationToken);
 
     [AcceptVerbs("GET", "HEAD", Route = "summary")]
     public async Task<ActionResult<MonthlySummary>> Summary([FromQuery] string? month, CancellationToken cancellationToken)
