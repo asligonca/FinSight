@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
-import { Alert, Field, Icon, SelectField, Segmented } from '../components.jsx'
+import { Alert, Dialog, Field, SelectField, Segmented } from '../components.jsx'
 import { todayIso } from '../dates.js'
 import { SESSION_EXPIRED, errorText, translateMessage } from '../errors.js'
 import { parseAmount, toAmountInput } from '../money.js'
@@ -22,17 +22,9 @@ export default function TransactionForm({ transaction, categories, defaultDate, 
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  const panel = useRef(null)
   const deleteBtn = useRef(null)
   const confirmBtn = useRef(null)
   const wasConfirming = useRef(false)
-
-  useEffect(() => {
-    const previous = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    panel.current?.querySelector('input[type=radio]:checked')?.focus()
-    return () => { document.body.style.overflow = previous }
-  }, [])
 
   useEffect(() => {
     if (confirming) confirmBtn.current?.focus()
@@ -53,21 +45,6 @@ export default function TransactionForm({ transaction, categories, defaultDate, 
     const keep = form.categoryId && categories.find((c) => String(c.id) === form.categoryId)?.type === type
     setForm({ ...form, type, categoryId: keep ? form.categoryId : '' })
     setErrors({ ...errors, type: undefined, categoryId: undefined })
-  }
-
-  function onKeyDown(e) {
-    if (e.key === 'Escape') {
-      e.stopPropagation()
-      if (!busy) onClose()
-      return
-    }
-    if (e.key !== 'Tab') return
-    const items = [...panel.current.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled])')].filter((el) => el.type !== 'radio' || el.checked)
-    if (!items.length) return
-    const first = items[0]
-    const last = items[items.length - 1]
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
   }
 
   function fail(err) {
@@ -130,41 +107,35 @@ export default function TransactionForm({ transaction, categories, defaultDate, 
   }
 
   return (
-    <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose() }}>
-      <div className="panel" role="dialog" aria-modal="true" aria-labelledby="tx-title" ref={panel} onKeyDown={onKeyDown}>
-        <div className="panel-head">
-          <h2 id="tx-title">{editing ? 'İşlemi düzenle' : 'İşlem ekle'}</h2>
-          <button type="button" className="icon-btn" aria-label="Kapat" onClick={onClose} disabled={busy}><Icon name="close" size={18} /></button>
-        </div>
-        <form onSubmit={submit} noValidate>
-          {error && <Alert>{error.text || errorText(error)}</Alert>}
-          <Segmented name="tx-type" label="Tür" value={form.type} onChange={setType} options={TYPES} describedBy={errors.type ? 'tx-type-err' : undefined} invalid={errors.type} />
-          {errors.type && <p className="err seg-err" id="tx-type-err">{errors.type}</p>}
-          <Field id="amount" label="Tutar" inputMode="decimal" autoComplete="off" placeholder="0,00" value={form.amount} onChange={set('amount')} error={errors.amount} />
-          <Field id="occurredOn" label="Tarih" type="date" min="1900-01-01" value={form.occurredOn} onChange={set('occurredOn')} error={errors.occurredOn} />
-          <SelectField id="categoryId" label="Kategori" value={selected ? form.categoryId : ''} onChange={set('categoryId')} error={errors.categoryId}>
-            <option value="">Kategori seç</option>
-            {options.map((c) => <option key={c.id} value={c.id}>{c.name}{c.archived ? ' (arşivde)' : ''}</option>)}
-          </SelectField>
-          {noCategories && <p className="hint form-hint">Bu türde kategorin yok. <Link to="/categories">Kategori ekle</Link></p>}
-          <Field id="description" label="Açıklama" aside="İsteğe bağlı" maxLength={200} autoComplete="off" value={form.description} onChange={set('description')} error={errors.description} />
-          {confirming ? (
-            <div className="confirm" role="group" aria-labelledby="tx-confirm">
-              <p id="tx-confirm">Bu işlem silinsin mi?</p>
-              <div className="form-actions">
-                <button type="button" className="btn btn-line" onClick={() => setConfirming(false)} disabled={busy}>Vazgeç</button>
-                <button type="button" ref={confirmBtn} className="btn btn-danger" onClick={remove} disabled={busy}>{busy ? 'Siliniyor…' : 'Evet, sil'}</button>
-              </div>
-            </div>
-          ) : (
+    <Dialog id="tx-title" title={editing ? 'İşlemi düzenle' : 'İşlem ekle'} onClose={onClose} busy={busy} focus="input[type=radio]:checked">
+      <form onSubmit={submit} noValidate>
+        {error && <Alert>{error.text || errorText(error)}</Alert>}
+        <Segmented name="tx-type" label="Tür" value={form.type} onChange={setType} options={TYPES} describedBy={errors.type ? 'tx-type-err' : undefined} invalid={errors.type} />
+        {errors.type && <p className="err seg-err" id="tx-type-err">{errors.type}</p>}
+        <Field id="amount" label="Tutar" inputMode="decimal" autoComplete="off" placeholder="0,00" value={form.amount} onChange={set('amount')} error={errors.amount} />
+        <Field id="occurredOn" label="Tarih" type="date" min="1900-01-01" value={form.occurredOn} onChange={set('occurredOn')} error={errors.occurredOn} />
+        <SelectField id="categoryId" label="Kategori" value={selected ? form.categoryId : ''} onChange={set('categoryId')} error={errors.categoryId}>
+          <option value="">Kategori seç</option>
+          {options.map((c) => <option key={c.id} value={c.id}>{c.name}{c.archived ? ' (arşivde)' : ''}</option>)}
+        </SelectField>
+        {noCategories && <p className="hint form-hint">Bu türde kategorin yok. <Link to="/categories">Kategori ekle</Link></p>}
+        <Field id="description" label="Açıklama" aside="İsteğe bağlı" maxLength={200} autoComplete="off" value={form.description} onChange={set('description')} error={errors.description} />
+        {confirming ? (
+          <div className="confirm" role="group" aria-labelledby="tx-confirm">
+            <p id="tx-confirm">Bu işlem silinsin mi?</p>
             <div className="form-actions">
-              {editing && <button type="button" ref={deleteBtn} className="btn btn-line btn-danger-line push-left" onClick={() => setConfirming(true)} disabled={busy}>Sil</button>}
-              <button type="button" className="btn btn-line" onClick={onClose} disabled={busy}>Vazgeç</button>
-              <button type="submit" className="btn btn-solid" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</button>
+              <button type="button" className="btn btn-line" onClick={() => setConfirming(false)} disabled={busy}>Vazgeç</button>
+              <button type="button" ref={confirmBtn} className="btn btn-danger" onClick={remove} disabled={busy}>{busy ? 'Siliniyor…' : 'Evet, sil'}</button>
             </div>
-          )}
-        </form>
-      </div>
-    </div>
+          </div>
+        ) : (
+          <div className="form-actions">
+            {editing && <button type="button" ref={deleteBtn} className="btn btn-line btn-danger-line push-left" onClick={() => setConfirming(true)} disabled={busy}>Sil</button>}
+            <button type="button" className="btn btn-line" onClick={onClose} disabled={busy}>Vazgeç</button>
+            <button type="submit" className="btn btn-solid" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</button>
+          </div>
+        )}
+      </form>
+    </Dialog>
   )
 }

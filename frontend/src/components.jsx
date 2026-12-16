@@ -320,3 +320,41 @@ export function SelectField({ label, hint, error, id, children, ...select }) {
     </div>
   )
 }
+
+export function Dialog({ id, title, onClose, busy = false, focus = 'input, button', children }) {
+  const panel = useRef(null)
+
+  useEffect(() => {
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    panel.current?.querySelector(focus)?.focus()
+    return () => { document.body.style.overflow = previous }
+  }, [])
+
+  function onKeyDown(e) {
+    if (e.key === 'Escape') {
+      e.stopPropagation()
+      if (!busy) onClose()
+      return
+    }
+    if (e.key !== 'Tab') return
+    const items = [...panel.current.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled])')].filter((el) => el.type !== 'radio' || el.checked)
+    if (!items.length) return
+    const first = items[0]
+    const last = items[items.length - 1]
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+  }
+
+  return (
+    <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose() }}>
+      <div className="panel" role="dialog" aria-modal="true" aria-labelledby={id} ref={panel} onKeyDown={onKeyDown}>
+        <div className="panel-head">
+          <h2 id={id}>{title}</h2>
+          <button type="button" className="icon-btn" aria-label="Kapat" onClick={onClose} disabled={busy}><Icon name="close" size={18} /></button>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}
