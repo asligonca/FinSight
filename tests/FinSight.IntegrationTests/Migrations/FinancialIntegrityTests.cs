@@ -114,7 +114,7 @@ public class FinancialIntegrityTests(PostgresTemplateFixture fixture)
         await Assert.ThrowsAsync<MigrationException>(() => runner.MigrateAsync(scripts));
         (await db.ScalarAsync<long>("SELECT count(*) FROM schema_migrations")).Should().Be(7);
         await db.ExecuteAsync("DELETE FROM categories WHERE name='shared'");
-        (await runner.MigrateAsync(scripts)).Should().Be(new MigrationReport(1, 7));
+        (await runner.MigrateAsync(scripts)).Should().Be(new MigrationReport(3, 7));
         (await db.ScalarAsync<bool>("SELECT name='Shared' AND has_been_used FROM categories WHERE id=1")).Should().BeTrue();
     }
 }

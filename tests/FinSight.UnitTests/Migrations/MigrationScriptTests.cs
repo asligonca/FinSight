@@ -10,17 +10,19 @@ public class MigrationScriptTests
     {
         var scripts = MigrationScript.LoadEmbedded(typeof(StartupDatabase).Assembly);
 
-        scripts.Select(s => s.Version).Should().Equal("1", "2", "3", "4", "5", "6", "7", "8");
+        scripts.Select(s => s.Version).Should().Equal("1", "2", "3", "4", "5", "6", "7", "8", "9", "10");
         scripts.Select(s => s.Script).Should().Equal(
             "0001_create_users.sql",
             "0002_create_user_identities.sql",
             "0003_create_email_verification_tokens.sql",
             "0004_add_pending_email_to_users.sql",
             "0005_create_refresh_tokens.sql",
-            "0006_create_categories.sql", "0007_create_transactions.sql", "0008_financial_integrity.sql");
+            "0006_create_categories.sql", "0007_create_transactions.sql", "0008_financial_integrity.sql",
+            "0009_extend_categories.sql", "0010_add_transaction_imports.sql");
         scripts.Select(s => s.Description).Should().Equal(
             "create users", "create user identities", "create email verification tokens", "add pending email to users", "create refresh tokens",
-            "create categories", "create transactions", "financial integrity");
+            "create categories", "create transactions", "financial integrity",
+            "extend categories", "add transaction imports");
     }
 
     [Theory]
