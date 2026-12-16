@@ -5,6 +5,7 @@ import { useAuth } from '../auth.jsx'
 import { Alert, CategoryBadge, Icon, Layout, MonthNav, Segmented, Stat } from '../components.jsx'
 import { currentMonth, isMonth, monthLabel, shiftMonth, shortMonth } from '../dates.js'
 import { SESSION_EXPIRED, errorText } from '../errors.js'
+import { LEVELS, factorText, tone } from '../health.js'
 import { formatCompact, formatMoney, formatPercent } from '../money.js'
 
 const PERIODS = [['3', '3 ay'], ['6', '6 ay'], ['12', '12 ay']]
@@ -61,29 +62,6 @@ function insightText({ type, month, amount, percent, categoryName }) {
   if (type === 'CATEGORY_INCREASE') return ['trend', 'warn', `${categoryName} harcaman ${monthLabel(month)} ayında önceki ayların ortalamasından ${formatMoney(amount)} fazla (${formatPercent(percent)} artış).`]
   return ['pie', 'info', `Bu dönemde en çok ${categoryName} kategorisine harcadın: ${formatMoney(amount)}, giderlerinin ${formatPercent(percent)} kadarı.`]
 }
-
-const LEVELS = {
-  EXCELLENT: ['Çok iyi', 'is-good'],
-  GOOD: ['İyi', 'is-good'],
-  FAIR: ['Orta', 'is-mid'],
-  POOR: ['Dikkat gerekiyor', 'is-low'],
-}
-
-const factorText = ({ type, value }) => {
-  if (type === 'SAVINGS_RATE') {
-    return ['Birikim oranı', value < 0 ? `Gelirinden ${formatPercent(-value)} fazla harcadın.` : `Gelirinin ${formatPercent(value)} kadarını biriktirdin.`]
-  }
-  if (type === 'SPENDING_STABILITY') {
-    return ['Harcama istikrarı', value <= 10 ? 'Aylık giderlerin dengeli ilerliyor.' : `Aylık giderlerin ortalamadan ${formatPercent(value)} sapıyor.`]
-  }
-  if (type === 'SPENDING_TREND') {
-    if (value > 0) return ['Gider eğilimi', `Bu ayki giderin önceki ayların ortalamasından ${formatPercent(value)} fazla.`]
-    return ['Gider eğilimi', value < 0 ? `Bu ayki giderin önceki ayların ortalamasından ${formatPercent(-value)} az.` : 'Bu ayki giderin önceki ayların ortalamasıyla aynı.']
-  }
-  return ['Kategori dengesi', `Giderlerinin ${formatPercent(value)} kadarı tek bir kategoriye gitti.`]
-}
-
-const tone = (score) => (score >= 70 ? 'is-good' : score >= 40 ? 'is-mid' : 'is-low')
 
 function HealthCard({ month }) {
   const { token, logout } = useAuth()
