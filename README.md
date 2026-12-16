@@ -4,8 +4,6 @@
 
 Gelir ve giderleri takip etmek, harcamaları analiz etmek ve gelecek ayın bütçesini tahmin etmek için tasarlanan kişisel finans web uygulaması.
 
-> **Durum:** Kimlik doğrulama, kullanıcı, finans (işlem + kategori), bütçe ve analiz modülleri hazır.
-
 | Belge | İçerik |
 |---|---|
 | [SETUP.md](SETUP.md) | Kurulum, ortam değişkenleri, Docker, testler, ilk kullanım |
@@ -14,7 +12,7 @@ Gelir ve giderleri takip etmek, harcamaları analiz etmek ve gelecek ayın büt�
 
 ## Ekran görüntüleri
 
-Görüntüler uygulamanın güncel halinden, gerçek veri girilmiş bir hesapla alınmıştır.
+Görüntüler örnek veri girilmiş bir hesapla alınmıştır.
 
 | | |
 |---|---|
@@ -34,23 +32,33 @@ Görüntüler uygulamanın güncel halinden, gerçek veri girilmiş bir hesapla 
 
 ## Özellikler
 
-**Hazır**
+**Hesap ve güvenlik**
 
-- E-posta ve parola ile kayıt/giriş, e-posta doğrulama (Türkçe doğrulama e-postaları)
-- Google ile giriş ve hesap bağlama
-- Kısa ömürlü JWT access token + httpOnly cookie'de dönen (rotation) refresh token
+- E-posta ve parola ile kayıt, Türkçe doğrulama e-postası
+- Google ile giriş ve mevcut hesaba Google bağlama
+- Kısa ömürlü JWT ve httpOnly cookie'de her kullanımda yenilenen refresh token
 - Parola ve e-posta değiştirme, tüm cihazlardan çıkış
-- Hesap silme isteği (bekleme süresi, geri alma) ve süresi dolan hesapların otomatik temizliği
-- E-postasını 7 gün içinde doğrulamayan hesapların otomatik silinmesi (`ACCOUNT_UNVERIFIED_TTL`)
-- Gelir ve gider kaydı: ekleme, düzenleme, silme; tarih, tür, kategori ve açıklamaya göre filtreleme
-- Kategoriler: varsayılan set, renk ve ikonla özelleştirme, arşivleme
-- Aylık özet: gelir, gider, kalan, kategori payları ve önceki ay karşılaştırması
-- Bankadan ya da Excel'den CSV ile içe aktarma: önizleme, kategori önerisi, tekrarları atlama, geri alma
-- Aylık kategori bütçeleri: limit takibi, uyarılar, önceki aydan kopyalama ve geçmiş harcamalara dayalı tahmin
-- Analiz: aylara göre gelir/gider grafiği, kategori dağılımı, birikim oranı ve öne çıkan değişimler
-- Finansal sağlık puanı: birikim oranı, harcama istikrarı, gider eğilimi ve kategori dengesinden 0-100 arası açıklanabilir puan
-- Giriş yapan kullanıcıya ana sayfada kendi aylık özeti, son işlemleri ve bütçe durumu
-- Tamamen Türkçe React arayüzü
+- Bekleme süreli, geri alınabilir hesap silme; 7 gün içinde doğrulanmayan hesapların otomatik temizlenmesi
+
+**Gelir ve gider takibi**
+
+- İşlem ekleme, düzenleme ve silme; tarih, tür, kategori ve açıklamaya göre filtreleme
+- Varsayılan kategoriler; renk ve ikonla özelleştirme, arşivleme
+- Aylık özet: gelir, gider, kalan, kategori payları ve önceki ayla karşılaştırma
+- Banka ya da Excel'den CSV içe aktarma: önizleme, kategori önerisi, tekrar eden satırları atlama ve tek tıkla geri alma
+
+**Bütçe ve analiz**
+
+- Kategori bazında aylık bütçe, %80'de uyarı ve aşım bildirimi, önceki aydan kopyalama
+- Son 6 ayın ağırlıklı ortalamasıyla gider tahmini ve önerilen bütçe
+- 1-24 aylık gelir/gider grafiği, kategori dağılımı, birikim oranı ve öne çıkan değişimler
+- 0-100 arası finansal sağlık puanı; her etkenin katkısı ayrı ayrı açıklanır
+- Giriş yapan kullanıcının ana sayfasında kendi aylık özeti, son işlemleri ve bütçe durumu
+
+**Arayüz**
+
+- Tamamen Türkçe, masaüstü ve mobil uyumlu React arayüzü
+- Klavye ve ekran okuyucu desteği, hareket azaltma tercihine uyum
 
 ## Mimari
 
@@ -65,13 +73,15 @@ Modül
 
 İstek akışı: **Controller → Service → Repository → PostgreSQL**
 
-| Modül | Durum | Sorumluluk |
-|---|---|---|
-| Auth | Hazır | Kimlik doğrulama, JWT, refresh token, Google ile giriş, e-posta doğrulama |
-| User | Hazır | Profil ve hesap yönetimi |
-| Finance | Hazır | Gelir ve gider işlemleri, kategori yönetimi, aylık özet |
-| Budget | Hazır | Bütçe yönetimi ve tahmini |
-| Analytics | Hazır | Finansal analiz ve raporlama |
+| Modül | Sorumluluk |
+|---|---|
+| Auth | Kimlik doğrulama, JWT, refresh token, Google ile giriş, e-posta doğrulama |
+| User | Profil ve hesap yönetimi |
+| Finance | Gelir ve gider işlemleri, kategoriler, aylık özet, CSV içe aktarma |
+| Budget | Bütçeler ve gider tahmini |
+| Analytics | Dönem analizi ve finansal sağlık puanı |
+
+Tasarım diyagramları ve kararların gerekçeleri için [DECISIONS.md](DECISIONS.md) dosyasına bak.
 
 ## Teknolojiler
 
@@ -152,7 +162,7 @@ Bu iki modül gelir-gider verisini yalnızca Finance modülünün servislerinden
 
 ## Kurulum
 
-Adım adım kurulum, tüm ayarlar ve testler için [SETUP.md](SETUP.md) dosyasına, mimari kararlar için [DECISIONS.md](DECISIONS.md) dosyasına bak. Kısaca:
+Gereksinimler: .NET 10 SDK, Node.js 20+, Docker. Adım adım kurulum, tüm ayarlar ve sorun giderme için [SETUP.md](SETUP.md) dosyasına bak. Kısaca:
 
 ```bash
 cp .env.example .env        # DB_PASSWORD ve JWT_SECRET (openssl rand -base64 48) değerlerini doldur
@@ -160,6 +170,22 @@ docker compose up -d postgres mailpit
 dotnet run --project src/FinSight.Api
 cd frontend && npm ci && npm run dev
 ```
+
+Arayüz http://localhost:5173, doğrulama e-postaları Mailpit'te (http://localhost:8025) açılır.
+
+## Testler
+
+```bash
+dotnet test
+cd frontend && npm run test:e2e
+```
+
+| Katman | Ne doğrular |
+|---|---|
+| Birim | Servis kuralları, tahmin ve sağlık puanı hesapları, CSV ayrıştırma |
+| Entegrasyon | API uçları, yetkilendirme, veritabanı kısıtları ve migration'lar (gerçek PostgreSQL) |
+| Mimari | Modül ve katman sınırları (ArchUnitNET) |
+| Uçtan uca | Kayıt, doğrulama, işlem, içe aktarma, bütçe ve analiz akışları (Playwright) |
 
 ## Güvenlik notları
 
