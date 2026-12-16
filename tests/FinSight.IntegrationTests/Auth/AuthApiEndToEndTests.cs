@@ -339,7 +339,7 @@ public class AuthApiEndToEndTests(PostgresTemplateFixture fixture)
         app.Mails.To("ayse@example.com").Should().HaveCount(1);
 
         var response = await app.PostAsync("/api/auth/register",
-            new { firstName = "Mallory", email = "AYSE@Example.com", password = "baska-bir-uzun-sifre-456" });
+            new { firstName = "Mallory", email = "AYSE@Example.com", password = "Baska-bir-uzun-sifre-456" });
 
         first.StatusCode.Should().Be(HttpStatusCode.Created);
         response.StatusCode.Should().Be(HttpStatusCode.Created);
@@ -349,7 +349,7 @@ public class AuthApiEndToEndTests(PostgresTemplateFixture fixture)
         (await db.ScalarAsync<long>("SELECT count(*) FROM email_verification_tokens")).Should().Be(1);
         app.Mails.Sent.Should().HaveCount(1);
         (await app.PostAsync("/api/auth/login", new { email = "ayse@example.com", password = AuthApp.Password })).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await app.PostAsync("/api/auth/login", new { email = "ayse@example.com", password = "baska-bir-uzun-sifre-456" })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await app.PostAsync("/api/auth/login", new { email = "ayse@example.com", password = "Baska-bir-uzun-sifre-456" })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -484,7 +484,7 @@ public class AuthApiEndToEndTests(PostgresTemplateFixture fixture)
         var errors = (await AuthApp.JsonAsync(invalid)).GetProperty("errors");
         errors.GetProperty("firstName")[0].GetString().Should().Be("First name is required");
         errors.GetProperty("email")[0].GetString().Should().Be("Email format is invalid");
-        errors.GetProperty("password")[0].GetString().Should().Be("Password must be between 15 and 72 characters");
+        errors.GetProperty("password")[0].GetString().Should().Be("Password must be between 8 and 72 characters");
     }
 
     [Fact]

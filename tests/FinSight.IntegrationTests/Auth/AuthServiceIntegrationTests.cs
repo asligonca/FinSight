@@ -18,7 +18,7 @@ namespace FinSight.IntegrationTests.Auth;
 public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
-    private const string Password = "cok-uzun-bir-sifre-123";
+    private const string Password = "Cok-uzun-bir-sifre-123";
 
     private readonly EventCollector<VerificationEmailRequested> _verification = new();
     private readonly EventCollector<EmailChangeNoticeRequested> _notices = new();
@@ -170,13 +170,13 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
         (await Auth(harness, s => s.RefreshAsync(s2.RefreshToken.RawToken).SessionAsync())).Should().BeNull();
 
         var s3 = await Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", Password)));
-        await Auth(harness, async s => { await s.ChangePasswordAsync(registered.Id, new ChangePasswordRequest(Password, null, "yeni-cok-uzun-sifre-456")); return 0; });
+        await Auth(harness, async s => { await s.ChangePasswordAsync(registered.Id, new ChangePasswordRequest(Password, null, "Yeni-cok-uzun-sifre-456")); return 0; });
         (await Auth(harness, s => s.RefreshAsync(s3.RefreshToken.RawToken).SessionAsync())).Should().BeNull();
-        (await Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", "yeni-cok-uzun-sifre-456")))).Should().NotBeNull();
+        (await Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", "Yeni-cok-uzun-sifre-456")))).Should().NotBeNull();
         var old = () => Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", Password)));
         await old.Should().ThrowAsync<BadCredentialsException>();
 
-        var s4 = await Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", "yeni-cok-uzun-sifre-456")));
+        var s4 = await Auth(harness, s => s.LoginAsync(new LoginRequest("ayse@example.com", "Yeni-cok-uzun-sifre-456")));
         await Auth(harness, async s => { await s.LogoutAllAsync(registered.Id); return 0; });
         (await Auth(harness, s => s.RefreshAsync(s4.RefreshToken.RawToken).SessionAsync())).Should().BeNull();
     }
@@ -361,7 +361,7 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
             .VerifyAsync("token", Arg.Any<CancellationToken>()).Returns(new GoogleProfile("sub-g", "g@example.com", true, "G", null));
 
         await Task.WhenAll(
-            Task.Run(() => Auth(harness, s => s.ChangePasswordAsync(userId, new ChangePasswordRequest(null, "token", "yeni-cok-uzun-sifre-456")))),
+            Task.Run(() => Auth(harness, s => s.ChangePasswordAsync(userId, new ChangePasswordRequest(null, "token", "Yeni-cok-uzun-sifre-456")))),
             Task.Run(() => Auth(harness, s => s.ChangePasswordAsync(userId, new ChangePasswordRequest(null, "token", "baska-cok-uzun-sifre-789")))));
 
         (await db.ScalarAsync<long>("SELECT count(*) FROM user_identities WHERE provider = 'LOCAL'")).Should().Be(1);
@@ -433,7 +433,7 @@ public class AuthServiceIntegrationTests(PostgresTemplateFixture fixture)
                 {
                     try
                     {
-                        await Auth(harness, s => s.ChangePasswordAsync(registered.Id, new ChangePasswordRequest(Password, null, "yeni-cok-uzun-sifre-456")));
+                        await Auth(harness, s => s.ChangePasswordAsync(registered.Id, new ChangePasswordRequest(Password, null, "Yeni-cok-uzun-sifre-456")));
                         return true;
                     }
                     catch (Exception)

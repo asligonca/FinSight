@@ -18,7 +18,7 @@ public class AuthAuditLogTests
 {
     private const long UserId = 2;
     private const string Email = "mehmet@example.com";
-    private const string Password = "cok-uzun-bir-sifre-123";
+    private const string Password = "Cok-uzun-bir-sifre-123";
     private const string Hash = "$2a$10$fake-hash-for-test";
 
     private readonly IUserService _userService = Substitute.For<IUserService>();
@@ -57,7 +57,7 @@ public class AuthAuditLogTests
         _identities.FindByUserIdAndProviderAsync(UserId, AuthProvider.LOCAL, Arg.Any<CancellationToken>()).Returns(UserIdentity.Local(UserId, Hash));
         _hasher.Verify("yanlis-sifre-123456", Hash).Returns(false);
 
-        var act = () => _authService.ChangePasswordAsync(UserId, new ChangePasswordRequest("yanlis-sifre-123456", null, "yeni-cok-uzun-sifre-456"));
+        var act = () => _authService.ChangePasswordAsync(UserId, new ChangePasswordRequest("yanlis-sifre-123456", null, "Yeni-cok-uzun-sifre-456"));
 
         await act.Should().ThrowAsync<InvalidCurrentPasswordException>();
         var entry = _log.Entries.Should().ContainSingle().Subject;
@@ -70,9 +70,9 @@ public class AuthAuditLogTests
     {
         _identities.FindByUserIdAndProviderAsync(UserId, AuthProvider.LOCAL, Arg.Any<CancellationToken>()).Returns(UserIdentity.Local(UserId, Hash));
         _hasher.Verify(Password, Hash).Returns(true);
-        _hasher.Hash("yeni-cok-uzun-sifre-456").Returns("new-hash");
+        _hasher.Hash("Yeni-cok-uzun-sifre-456").Returns("new-hash");
 
-        await _authService.ChangePasswordAsync(UserId, new ChangePasswordRequest(Password, null, "yeni-cok-uzun-sifre-456"));
+        await _authService.ChangePasswordAsync(UserId, new ChangePasswordRequest(Password, null, "Yeni-cok-uzun-sifre-456"));
 
         var entry = _log.Entries.Should().ContainSingle().Subject;
         entry.Level.Should().Be(LogLevel.Information);

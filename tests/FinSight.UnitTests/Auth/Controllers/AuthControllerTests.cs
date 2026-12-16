@@ -12,9 +12,9 @@ namespace FinSight.UnitTests.Auth.Controllers;
 
 public class AuthControllerTests
 {
-    private const string LoginJson = "{\"email\":\"ali@example.com\",\"password\":\"cok-uzun-bir-sifre-123\"}";
-    private const string ChangePasswordJson = "{\"currentPassword\":\"eski-cok-uzun-sifre-1\",\"newPassword\":\"yeni-cok-uzun-sifre-2\"}";
-    private const string ChangeEmailJson = "{\"currentPassword\":\"cok-uzun-bir-sifre-123\",\"newEmail\":\"yeni@example.com\"}";
+    private const string LoginJson = "{\"email\":\"ali@example.com\",\"password\":\"Cok-uzun-bir-sifre-123\"}";
+    private const string ChangePasswordJson = "{\"currentPassword\":\"eski-cok-uzun-sifre-1\",\"newPassword\":\"Yeni-cok-uzun-sifre-2\"}";
+    private const string ChangeEmailJson = "{\"currentPassword\":\"Cok-uzun-bir-sifre-123\",\"newEmail\":\"yeni@example.com\"}";
 
     private readonly AuthWebHarness _h = new();
 
@@ -118,7 +118,7 @@ public class AuthControllerTests
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await response.Content.ReadAsStringAsync()).Should().BeEmpty();
-        await _h.AuthService.Received(1).RestoreAccountAsync(new LoginRequest("ali@example.com", "cok-uzun-bir-sifre-123"), Arg.Any<CancellationToken>());
+        await _h.AuthService.Received(1).RestoreAccountAsync(new LoginRequest("ali@example.com", "Cok-uzun-bir-sifre-123"), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -151,11 +151,11 @@ public class AuthControllerTests
         await using var app = await _h.StartAsync();
 
         var response = await app.Client.SendAsync(Post(app, "/api/auth/change-password",
-            "{\"currentPassword\":\"eski-cok-uzun-sifre-1\",\"newPassword\":\"yeni-cok-uzun-sifre-2\",\"userId\":99}", subject: 2));
+            "{\"currentPassword\":\"eski-cok-uzun-sifre-1\",\"newPassword\":\"Yeni-cok-uzun-sifre-2\",\"userId\":99}", subject: 2));
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         await _h.AuthService.Received(1).ChangePasswordAsync(2,
-            new ChangePasswordRequest("eski-cok-uzun-sifre-1", null, "yeni-cok-uzun-sifre-2"), Arg.Any<CancellationToken>());
+            new ChangePasswordRequest("eski-cok-uzun-sifre-1", null, "Yeni-cok-uzun-sifre-2"), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -168,7 +168,7 @@ public class AuthControllerTests
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await JsonAsync(response)).GetProperty("errors").GetProperty("newPassword")[0].GetString()
-            .Should().Be("Password must be between 15 and 72 characters");
+            .Should().Be("Password must be between 8 and 72 characters");
         _h.AuthService.ReceivedCalls().Should().BeEmpty();
     }
 
@@ -180,7 +180,7 @@ public class AuthControllerTests
         await using var app = await _h.StartAsync();
 
         var response = await app.Client.SendAsync(Post(app, "/api/auth/change-password",
-            "{\"currentPassword\":\"yanlis-sifre-123456\",\"newPassword\":\"yeni-cok-uzun-sifre-2\"}", subject: 2));
+            "{\"currentPassword\":\"yanlis-sifre-123456\",\"newPassword\":\"Yeni-cok-uzun-sifre-2\"}", subject: 2));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await JsonAsync(response)).GetProperty("code").GetString().Should().Be("INVALID_CURRENT_PASSWORD");
@@ -191,7 +191,7 @@ public class AuthControllerTests
     {
         await using var app = await _h.StartAsync();
 
-        var response = await app.Client.SendAsync(Post(app, "/api/auth/delete-account", "{\"currentPassword\":\"cok-uzun-bir-sifre-123\"}"));
+        var response = await app.Client.SendAsync(Post(app, "/api/auth/delete-account", "{\"currentPassword\":\"Cok-uzun-bir-sifre-123\"}"));
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         _h.AuthService.ReceivedCalls().Should().BeEmpty();
@@ -202,10 +202,10 @@ public class AuthControllerTests
     {
         await using var app = await _h.StartAsync();
 
-        var response = await app.Client.SendAsync(Post(app, "/api/auth/delete-account", "{\"currentPassword\":\"cok-uzun-bir-sifre-123\"}", subject: 2));
+        var response = await app.Client.SendAsync(Post(app, "/api/auth/delete-account", "{\"currentPassword\":\"Cok-uzun-bir-sifre-123\"}", subject: 2));
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        await _h.AuthService.Received(1).RequestAccountDeletionAsync(2, new ConfirmPasswordRequest("cok-uzun-bir-sifre-123", null), Arg.Any<CancellationToken>());
+        await _h.AuthService.Received(1).RequestAccountDeletionAsync(2, new ConfirmPasswordRequest("Cok-uzun-bir-sifre-123", null), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -239,7 +239,7 @@ public class AuthControllerTests
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         await _h.AuthService.Received(1).ChangeEmailAsync(2,
-            new ChangeEmailRequest("cok-uzun-bir-sifre-123", null, "yeni@example.com"), Arg.Any<CancellationToken>());
+            new ChangeEmailRequest("Cok-uzun-bir-sifre-123", null, "yeni@example.com"), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -248,7 +248,7 @@ public class AuthControllerTests
         await using var app = await _h.StartAsync();
 
         var response = await app.Client.SendAsync(Post(app, "/api/auth/change-email",
-            "{\"currentPassword\":\"cok-uzun-bir-sifre-123\",\"newEmail\":\"bu-bir-email-degil\"}", subject: 2));
+            "{\"currentPassword\":\"Cok-uzun-bir-sifre-123\",\"newEmail\":\"bu-bir-email-degil\"}", subject: 2));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await JsonAsync(response)).GetProperty("errors").GetProperty("newEmail")[0].GetString().Should().Be("Email format is invalid");
@@ -296,7 +296,7 @@ public class AuthControllerTests
         body.GetProperty("expiresIn").GetInt64().Should().Be(300);
         body.TryGetProperty("refreshToken", out _).Should().BeFalse();
         response.Headers.GetValues("Set-Cookie").Should().ContainSingle().Which.Should().Be(RawRefreshCookie);
-        await _h.AuthService.Received(1).LoginAsync(new LoginRequest("ali@example.com", "cok-uzun-bir-sifre-123"), Arg.Any<CancellationToken>());
+        await _h.AuthService.Received(1).LoginAsync(new LoginRequest("ali@example.com", "Cok-uzun-bir-sifre-123"), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -545,7 +545,7 @@ public class AuthControllerTests
     {
         await using var app = await _h.StartAsync();
 
-        var response = await app.Client.SendAsync(Post(app, "/api/auth/change-password", "{\"newPassword\":\"yeni-cok-uzun-sifre-2\"}", subject: 2));
+        var response = await app.Client.SendAsync(Post(app, "/api/auth/change-password", "{\"newPassword\":\"Yeni-cok-uzun-sifre-2\"}", subject: 2));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await JsonAsync(response)).GetProperty("errors").GetProperty("reauthenticationProvided")[0].GetString()
@@ -559,11 +559,11 @@ public class AuthControllerTests
         await using var app = await _h.StartAsync();
 
         var response = await app.Client.SendAsync(Post(app, "/api/auth/change-password",
-            "{\"googleIdToken\":\"google-id-token\",\"newPassword\":\"yeni-cok-uzun-sifre-2\"}", subject: 2));
+            "{\"googleIdToken\":\"google-id-token\",\"newPassword\":\"Yeni-cok-uzun-sifre-2\"}", subject: 2));
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         await _h.AuthService.Received(1).ChangePasswordAsync(2,
-            new ChangePasswordRequest(null, "google-id-token", "yeni-cok-uzun-sifre-2"), Arg.Any<CancellationToken>());
+            new ChangePasswordRequest(null, "google-id-token", "Yeni-cok-uzun-sifre-2"), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -573,14 +573,14 @@ public class AuthControllerTests
         await using var app = await _h.StartAsync();
 
         var response = await app.Client.SendAsync(Post(app, "/api/auth/register",
-            "{\"firstName\":\"Ali\",\"lastName\":\"Veli\",\"email\":\"Ali@Example.com\",\"password\":\"cok-uzun-bir-sifre-123\"}"));
+            "{\"firstName\":\"Ali\",\"lastName\":\"Veli\",\"email\":\"Ali@Example.com\",\"password\":\"Cok-uzun-bir-sifre-123\"}"));
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
         (await response.Content.ReadAsStringAsync()).Should().Be("{\"email\":\"ali@example.com\"}");
         response.Headers.Contains("Set-Cookie").Should().BeFalse();
         await _h.AuthService.Received(1).RegisterAsync(
-            new RegisterRequest("Ali", "Veli", "Ali@Example.com", "cok-uzun-bir-sifre-123"), Arg.Any<CancellationToken>());
+            new RegisterRequest("Ali", "Veli", "Ali@Example.com", "Cok-uzun-bir-sifre-123"), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -622,7 +622,7 @@ public class AuthControllerTests
         var errors = (await JsonAsync(response)).GetProperty("errors");
         errors.GetProperty("firstName")[0].GetString().Should().Be("First name is required");
         errors.GetProperty("email")[0].GetString().Should().Be("Email format is invalid");
-        errors.GetProperty("password")[0].GetString().Should().Be("Password must be between 15 and 72 characters");
+        errors.GetProperty("password")[0].GetString().Should().Be("Password must be between 8 and 72 characters");
         _h.AuthService.ReceivedCalls().Should().BeEmpty();
     }
 
@@ -631,7 +631,7 @@ public class AuthControllerTests
     {
         _h.AuthService.RegisterAsync(Arg.Any<RegisterRequest>(), Arg.Any<CancellationToken>()).Returns(new RegisterResponse("ali@example.com"));
         await using var app = await _h.StartAsync();
-        const string json = "{\"firstName\":\"Ali\",\"email\":\"ali@example.com\",\"password\":\"cok-uzun-bir-sifre-123\"}";
+        const string json = "{\"firstName\":\"Ali\",\"email\":\"ali@example.com\",\"password\":\"Cok-uzun-bir-sifre-123\"}";
 
         var first = await app.Client.SendAsync(Post(app, "/api/auth/register", json));
         var second = await app.Client.SendAsync(Post(app, "/api/auth/register", json));
