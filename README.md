@@ -133,14 +133,14 @@ Bütün uçlar oturum ister ve yalnızca oturumdaki kullanıcının verisine eri
 | `GET /api/transactions/summary?month=YYYY-MM` | Aylık özet |
 | `POST /api/transactions/imports/preview` | CSV dosyası (`multipart/form-data`, alan `file`, isteğe bağlı `cardId`) → önizleme, veritabanına yazmaz |
 | `POST /api/transactions/imports` | `{ fileName, rows, cardId? }`; önizlemede seçilen satırları aktarır, daha önce aktarılanları atlar |
-| `GET /api/cards` · `GET /api/cards/{id}` | Kartlarım: kullanıcının kartları; kredi kartında `usedAmount` ve `usagePercent` hesaplanır |
+| `GET /api/cards` · `GET /api/cards/{id}` | Kartlarım: kullanıcının kartları; güncel bakiye/limit karta bağlı işlemlerden hesaplanır |
 | `POST /api/cards` | `{ type: DEBIT\|CREDIT, name, bankName, lastFour?, color, balance?, creditLimit?, availableLimit? }` → `201` |
 | `PATCH /api/cards/{id}` | Sadece gönderilen alanlar değişir; silme ucu yoktur |
 | `GET /api/transactions/imports` · `DELETE /api/transactions/imports/{id}` | İçe aktarma geçmişi ve geri alma |
 
 İş kuralı hata kodları: `CATEGORY_NAME_TAKEN` / `CARD_NAME_TAKEN` (409), `CATEGORY_IN_USE` (409), `CATEGORY_TYPE_MISMATCH` (400), `CATEGORY_ARCHIVED` (400), `CATEGORY_NOT_FOUND` / `TRANSACTION_NOT_FOUND` / `IMPORT_NOT_FOUND` / `CARD_NOT_FOUND` (404).
 
-Kart bakiyesi ve limitleri kullanıcı tarafından elle girilir, bankadan çekilmez. Tam kart numarası, CVV ve PIN saklanmaz; yalnızca isteğe bağlı son 4 hane tutulur. Kart seçilerek yapılan CSV aktarımında parmak izine kart kimliği eklenir, böylece iki farklı karttaki aynı satır mükerrer sayılmaz. Kartsız aktarımın parmak izi değişmemiştir.
+Kart bakiyesi ve limitleri bankadan çekilmez; kullanıcı bir başlangıç değeri girer (`amountsUpdatedAt`). Bu andan sonra eklenen ve tarihi o günden eski olmayan, karta bağlı işlemler `currentBalance` / `currentAvailableLimit` değerine yansır (gider düşer, gelir ve iade ekler); `usedAmount` ve `usagePercent` güncel değerden hesaplanır. Yanıtta ayrıca `changeSinceUpdate`, `transactionsSinceUpdate` ve `spentThisMonth` (bu ay karta bağlı giderler, UTC) bulunur. Başlangıç değeri değiştirilince sayaç sıfırlanır. Tam kart numarası, CVV ve PIN saklanmaz; yalnızca isteğe bağlı son 4 hane tutulur. Kart seçilerek yapılan CSV aktarımında parmak izine kart kimliği eklenir, böylece iki farklı karttaki aynı satır mükerrer sayılmaz. Kartsız aktarımın parmak izi değişmemiştir.
 
 ## Bütçe ve analiz API'si
 

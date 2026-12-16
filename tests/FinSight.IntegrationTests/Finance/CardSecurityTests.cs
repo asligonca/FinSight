@@ -136,6 +136,8 @@ public class CardSecurityTests(PostgresTemplateFixture fixture)
     [InlineData("id")]
     [InlineData("usedAmount")]
     [InlineData("usagePercent")]
+    [InlineData("currentBalance")]
+    [InlineData("currentAvailableLimit")]
     [InlineData("amountsUpdatedAt")]
     [InlineData("createdAt")]
     [InlineData("cardNumber")]
@@ -169,7 +171,7 @@ public class CardSecurityTests(PostgresTemplateFixture fixture)
         var body = await JsonOf(await SendAsync(factory, HttpMethod.Get, "/api/cards/" + aliceCard, alice));
 
         body.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(
-            ["id", "type", "name", "bankName", "lastFour", "color", "balance", "creditLimit", "availableLimit", "usedAmount", "usagePercent", "amountsUpdatedAt", "createdAt", "updatedAt"]);
+            ["id", "type", "name", "bankName", "lastFour", "color", "balance", "creditLimit", "availableLimit", "usedAmount", "usagePercent", "amountsUpdatedAt", "createdAt", "updatedAt", "currentBalance", "currentAvailableLimit", "changeSinceUpdate", "transactionsSinceUpdate", "spentThisMonth"]);
     }
 
     [Theory]

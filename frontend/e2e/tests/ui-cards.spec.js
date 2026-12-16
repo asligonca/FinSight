@@ -18,17 +18,17 @@ function trDate(offset, day) {
   return `${String(day).padStart(2, '0')}.${m}.${y}`
 }
 
-test('kart ekle → kullanım çubuğu → düzenle; tutarların elle girildiği yazar', async ({ page, request }) => {
+test('kart ekle → kullanım çubuğu → düzenle; başlangıç tutarı açıklanır', async ({ page, request }) => {
   const { email, auth } = await setupUser(request, 'card')
   await openLoggedIn(page, email, '/cards')
 
   await expect(page.getByRole('heading', { name: 'Kartlarım', level: 1 })).toBeVisible()
   await expect(page.getByText('Henüz kart eklemedin')).toBeVisible()
-  await expect(page.getByText(/Bakiye ve limitler elle girilir/)).toBeVisible()
+  await expect(page.getByText(/bakiyesini ya da limitini bir kez elle girersin/)).toBeVisible()
 
   await page.getByRole('button', { name: 'Kart ekle' }).first().click()
   const dialog = page.getByRole('dialog', { name: 'Kart ekle' })
-  await expect(dialog.getByText('Elle girilen tutarlar.')).toBeVisible()
+  await expect(dialog.getByText('Başlangıç tutarları.')).toBeVisible()
   await dialog.getByLabel('Kart adı').fill('Axess')
   await dialog.getByLabel('Banka adı').fill('Akbank')
   await dialog.getByLabel('Son 4 hane').fill('1234')
@@ -50,7 +50,7 @@ test('kart ekle → kullanım çubuğu → düzenle; tutarların elle girildiği
   await expect(tile.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '35')
   await expect(tile).toContainText('%35')
   await expect(tile).toContainText('₺32.500,00')
-  await expect(tile).toContainText('Elle girildi')
+  await expect(tile).toContainText('Sonrasında yansıtılacak işlem yok')
 
   await tile.getByRole('button', { name: 'Axess kartını düzenle' }).click()
   const edit = page.getByRole('dialog', { name: 'Kartı düzenle' })
@@ -72,7 +72,7 @@ test('banka kartı bakiyesi gösterilir; aynı ad ikinci kez eklenemez', async (
 
   const tile = page.getByRole('listitem').filter({ hasText: 'Vadesiz' })
   await expect(tile).toContainText('Banka kartı')
-  await expect(tile).toContainText('Mevcut bakiye')
+  await expect(tile).toContainText('Güncel bakiye')
   await expect(tile).toContainText('₺1.250,75')
   await expect(tile.getByRole('progressbar')).toHaveCount(0)
 
@@ -84,6 +84,29 @@ test('banka kartı bakiyesi gösterilir; aynı ad ikinci kez eklenemez', async (
   await dialog.getByLabel('Mevcut bakiye').fill('10')
   await dialog.getByRole('button', { name: 'Kaydet' }).click()
   await expect(dialog.getByText('Bu isimde bir kartın zaten var')).toBeVisible()
+})
+
+test('karta bağlanan harcama bakiyeden düşer; düzenleyince yeni başlangıç olur', async ({ page, request }) => {
+  const { email, auth } = await setupUser(request, 'card')
+  const market = (await categoriesViaApi(request, auth)).find((c) => c.name === 'Market')
+  const card = await createCardViaApi(request, auth, { type: 'DEBIT', name: 'Vadesiz', bankName: 'Ziraat', color: '#00796B', balance: '1000' })
+  const today = new Date().toISOString().slice(0, 10)
+  await createTransactionViaApi(request, auth, { type: 'EXPENSE', amount: '250', occurredOn: today, categoryId: market.id, description: 'Kartla market', cardId: card.id })
+  await openLoggedIn(page, email, '/cards')
+
+  const tile = page.getByRole('listitem').filter({ hasText: 'Vadesiz' })
+  await expect(tile).toContainText('Güncel bakiye₺750,00')
+  await expect(tile).toContainText('Bu ay harcanan₺250,00')
+  await expect(tile).toContainText('Sonrasında 1 işlem yansıtıldı (−₺250,00)')
+
+  await tile.getByRole('button', { name: 'Vadesiz kartını düzenle' }).click()
+  const edit = page.getByRole('dialog', { name: 'Kartı düzenle' })
+  await expect(edit.getByLabel('Mevcut bakiye')).toHaveValue('750,00')
+  await edit.getByLabel('Mevcut bakiye').fill('2.000')
+  await edit.getByRole('button', { name: 'Kaydet' }).click()
+  await expect(edit).toHaveCount(0)
+  await expect(tile).toContainText('Güncel bakiye₺2.000,00')
+  await expect(tile).toContainText('Sonrasında yansıtılacak işlem yok')
 })
 
 test('işlemler kart filtresiyle daralır; karttan İşlemler linki filtreli açılır', async ({ page, request }) => {

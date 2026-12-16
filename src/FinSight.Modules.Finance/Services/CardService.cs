@@ -15,16 +15,20 @@ internal sealed class CardService(ICardRepository cards, IUnitOfWork unitOfWork,
     private static readonly StringComparer TurkishOrder = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
 
     public async Task<IReadOnlyList<CardResponse>> ListAsync(long userId, CancellationToken cancellationToken = default)
-        => [.. (await cards.ListAsync(userId, cancellationToken))
+    {
+        var list = await cards.ListAsync(userId, cancellationToken);
+        var activity = await cards.ActivityAsync(userId, list, MonthStart(), cancellationToken);
+        return [.. list
             .OrderBy(c => c.Name, TurkishOrder)
             .ThenBy(c => c.Id)
-            .Select(ToResponse)];
+            .Select(c => ToResponse(c, activity.GetValueOrDefault(c.Id, CardActivity.None)))];
+    }
 
     public async Task<CardResponse> GetAsync(long userId, long cardId, CancellationToken cancellationToken = default)
-        => ToResponse(await RequireAsync(userId, cardId, cancellationToken));
+        => await RespondAsync(await RequireAsync(userId, cardId, cancellationToken), cancellationToken);
 
     public async Task<CardResponse?> FindAsync(long userId, long cardId, CancellationToken cancellationToken = default)
-        => await cards.FindAsync(userId, cardId, cancellationToken) is { } card ? ToResponse(card) : null;
+        => await cards.FindAsync(userId, cardId, cancellationToken) is { } card ? await RespondAsync(card, cancellationToken) : null;
 
     public Task<CardResponse> CreateAsync(long userId, NewCard card, CancellationToken cancellationToken = default)
         => unitOfWork.ExecuteAsync(async ct =>
@@ -33,7 +37,7 @@ internal sealed class CardService(ICardRepository cards, IUnitOfWork unitOfWork,
             var entity = CardEntity.Create(userId, card, timeProvider.GetUtcNow());
             cards.Add(entity);
             await SaveAsync(entity.Name, ct);
-            return ToResponse(entity);
+            return await RespondAsync(entity, ct);
         }, cancellationToken);
 
     public Task<CardResponse> UpdateAsync(long userId, long cardId, CardUpdate update, CancellationToken cancellationToken = default)
@@ -69,7 +73,7 @@ internal sealed class CardService(ICardRepository cards, IUnitOfWork unitOfWork,
             }
 
             await SaveAsync(entity.Name, ct);
-            return ToResponse(entity);
+            return await RespondAsync(entity, ct);
         }, cancellationToken);
 
     private static void ThrowIfInvalid(Dictionary<string, List<string>> errors)
@@ -95,8 +99,23 @@ internal sealed class CardService(ICardRepository cards, IUnitOfWork unitOfWork,
     private async Task<CardEntity> RequireAsync(long userId, long cardId, CancellationToken ct)
         => await cards.FindAsync(userId, cardId, ct) ?? throw new CardNotFoundException(cardId);
 
-    internal static CardResponse ToResponse(CardEntity c)
-        => new(
+    private DateOnly MonthStart()
+    {
+        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        return new DateOnly(today.Year, today.Month, 1);
+    }
+
+    private async Task<CardResponse> RespondAsync(CardEntity card, CancellationToken ct)
+    {
+        var activity = await cards.ActivityAsync(card.UserId, [card], MonthStart(), ct);
+        return ToResponse(card, activity.GetValueOrDefault(card.Id, CardActivity.None));
+    }
+
+    internal static CardResponse ToResponse(CardEntity c, CardActivity activity)
+    {
+        var currentBalance = c.Type == CardType.DEBIT && c.Balance is { } balance ? balance + activity.Net : (decimal?)null;
+        var currentAvailable = c.Type == CardType.CREDIT && c.AvailableLimit is { } available ? available + activity.Net : (decimal?)null;
+        return new(
             c.Id,
             c.Type,
             c.Name,
@@ -106,9 +125,15 @@ internal sealed class CardService(ICardRepository cards, IUnitOfWork unitOfWork,
             c.Balance,
             c.CreditLimit,
             c.AvailableLimit,
-            c.UsedAmount,
-            c.UsagePercent,
+            c.Type == CardType.CREDIT ? CardEntity.Used(c.CreditLimit, currentAvailable) : null,
+            c.Type == CardType.CREDIT ? CardEntity.Usage(c.CreditLimit, currentAvailable) : null,
             c.AmountsUpdatedAt,
             c.CreatedAt,
-            c.UpdatedAt);
+            c.UpdatedAt,
+            currentBalance,
+            currentAvailable,
+            activity.Net,
+            activity.TransactionCount,
+            activity.SpentThisMonth);
+    }
 }

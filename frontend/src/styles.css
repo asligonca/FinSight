@@ -563,7 +563,8 @@ main:not(.is-home) { padding-top: var(--nav); }
 .card-amounts dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .card-balance { grid-template-columns: 1fr; margin: 0; }
 .card-balance dd { font-size: 1.35rem; letter-spacing: -0.02em; }
-.card-manual { display: flex; align-items: center; gap: .35rem; font-size: .8rem; color: var(--ink-2); margin: 0; }
+.card-month { grid-template-columns: 1fr; margin: 0; }
+.card-manual { display: flex; align-items: flex-start; gap: .35rem; font-size: .8rem; color: var(--ink-2); margin: 0; }
 .card-actions { margin-top: auto; }
 .manual-note { background: var(--info-bg); border-radius: var(--r-s); padding: .7rem .9rem; font-size: .88rem; margin: .25rem 0 1rem; }
 .card-tag { display: inline-flex; align-items: center; gap: .3rem; margin-left: .4rem; font-size: .75rem; color: var(--ink-2); }
@@ -576,3 +577,4 @@ main:not(.is-home) { padding-top: var(--nav); }
 @media (max-width: 640px) {
   .filters.has-cards { grid-template-columns: 1fr; }
 }
+.card-manual svg { flex: none; margin-top: .15rem; }
