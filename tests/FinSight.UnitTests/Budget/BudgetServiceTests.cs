@@ -163,6 +163,37 @@ public class BudgetServiceTests
     }
 
     [Fact]
+    public async Task Create_categoryArchivedMeanwhile_becomesCategoryArchived()
+    {
+        _budgets.FailOnSave = Violation("23514", "trg_budgets_category_active");
+
+        var act = () => _service.CreateAsync(1, new NewBudget(December, 1, 100m));
+
+        await act.Should().ThrowAsync<CategoryArchivedException>();
+    }
+
+    [Fact]
+    public async Task Copy_categoryArchivedMeanwhile_becomesCategoryArchived()
+    {
+        GivenBudget(1, 100m);
+        _budgets.FailOnSave = Violation("23514", "trg_budgets_category_active");
+
+        var act = () => _service.CopyAsync(1, new BudgetCopy(December, January));
+
+        await act.Should().ThrowAsync<CategoryArchivedException>();
+    }
+
+    [Fact]
+    public async Task Create_otherCheckViolation_isNotHidden()
+    {
+        _budgets.FailOnSave = Violation("23514", "chk_budgets_amount_positive");
+
+        var act = () => _service.CreateAsync(1, new NewBudget(December, 1, 100m));
+
+        await act.Should().ThrowAsync<DbUpdateException>();
+    }
+
+    [Fact]
     public async Task ChangeAmount_ofAnotherUsersBudget_isNotFound()
     {
         GivenBudget(1, 100m, userId: 2);
