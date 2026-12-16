@@ -35,4 +35,30 @@ public class PostgresErrorsTests
         PostgresErrors.IsUniqueViolation(new DbUpdateException("x", new IOException("net")), "uk_users_phone").Should().BeFalse();
         PostgresErrors.IsUniqueViolation(new InvalidOperationException("x"), "uk_users_phone").Should().BeFalse();
     }
+
+    [Fact]
+    public void IsForeignKeyViolation_matchesConstraintNameCaseInsensitivelyThroughTheChain()
+    {
+        var exception = new DbUpdateException("save failed", new InvalidOperationException("wrapper", Pg("23503", "FK_TRANSACTIONS_CATEGORY")));
+
+        PostgresErrors.IsForeignKeyViolation(exception, "fk_transactions_category").Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsForeignKeyViolation_differentConstraint_isFalse()
+    {
+        PostgresErrors.IsForeignKeyViolation(new DbUpdateException("x", Pg("23503", "fk_transactions_user")), "fk_transactions_category").Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsForeignKeyViolation_uniqueViolationSqlState_isFalse()
+    {
+        PostgresErrors.IsForeignKeyViolation(new DbUpdateException("x", Pg("23505", "fk_transactions_category")), "fk_transactions_category").Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsForeignKeyViolation_noPostgresExceptionInChain_isFalse()
+    {
+        PostgresErrors.IsForeignKeyViolation(new DbUpdateException("x", new IOException("net")), "fk_transactions_category").Should().BeFalse();
+    }
 }

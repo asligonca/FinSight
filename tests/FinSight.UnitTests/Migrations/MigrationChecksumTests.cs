@@ -82,6 +82,8 @@ public class MigrationChecksumTests
     [InlineData("0003_create_email_verification_tokens.sql", 468865465)]
     [InlineData("0004_add_pending_email_to_users.sql", 223044794)]
     [InlineData("0005_create_refresh_tokens.sql", 678366803)]
+    [InlineData("0006_create_categories.sql", -1803203720)]
+    [InlineData("0007_create_transactions.sql", -112111067)]
     public void Compute_embeddedMigrations_matchKnownChecksums(string file, int expected)
     {
         var script = MigrationScript.LoadEmbedded(typeof(FinSight.Api.Startup.StartupDatabase).Assembly).Single(s => s.Script == file);
