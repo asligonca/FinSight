@@ -28,7 +28,7 @@ public class BankStatementFileTests
         .Text(56, 640, "06/11/2026")
         .Text(130, 640, "Üyelik Ücreti İptali")
         .Text(430, 639, "918.50(-)")
-        .Text(43, 40, "Akbank T.A.Ş / www.akbank.com");
+        .Text(43, 40, "Akbank T.A.Ş / www.axess.com.tr");
 
     [Fact]
     public void Extract_ebcdicBitmapFonts_readsTurkishText()

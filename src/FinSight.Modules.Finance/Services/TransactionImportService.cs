@@ -217,6 +217,10 @@ internal sealed class TransactionImportService(
         {
             return categoryId;
         }
+        if (TransferHints.LooksLikeTransfer(row.Description))
+        {
+            return TransferHints.Category(categories.Where(c => c.Type == type).Select(c => (c.Id, c.Name)));
+        }
         return null;
     }
 

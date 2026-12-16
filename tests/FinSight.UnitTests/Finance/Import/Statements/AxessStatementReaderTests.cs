@@ -13,10 +13,10 @@ public class AxessStatementReaderTests
         => new(string.Empty, [new StatementPage(1, [Line("Axess Hesap Özetiniz"), .. lines])]);
 
     [Fact]
-    public void CanRead_axessOrAkbankText_isTrue()
+    public void CanRead_onlyAxessStatements()
     {
         reader.CanRead(Statement()).Should().BeTrue();
-        reader.CanRead(new StatementText(string.Empty, [new StatementPage(1, [Line("Akbank T.A.Ş.")])])).Should().BeTrue();
+        reader.CanRead(new StatementText(string.Empty, [new StatementPage(1, [Line("Kira - Ayşe Yılmaz - Akbank")])])).Should().BeFalse();
         reader.CanRead(new StatementText(string.Empty, [new StatementPage(1, [Line("Garanti BBVA")])])).Should().BeFalse();
     }
 

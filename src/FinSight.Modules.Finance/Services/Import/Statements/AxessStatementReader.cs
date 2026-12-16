@@ -23,11 +23,7 @@ internal sealed partial class AxessStatementReader : IBankStatementReader
     public string? CardLastFour(StatementText statement) => StatementCards.FindLastFour(statement);
 
     public bool CanRead(StatementText statement)
-        => statement.Lines.Any(l =>
-        {
-            var key = ImportValues.Key(l.Text);
-            return key.Contains("axess", StringComparison.Ordinal) || key.Contains("akbank", StringComparison.Ordinal);
-        });
+        => statement.Lines.Any(l => ImportValues.Key(l.Text).Contains("axess", StringComparison.Ordinal));
 
     public IReadOnlyList<StatementRow> Read(StatementText statement)
     {
