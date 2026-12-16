@@ -292,3 +292,31 @@ export function PasswordField({ label, children, hint, error, id, ...input }) {
 export function Alert({ kind = 'error', children }) {
   return <div className={`alert alert-${kind}`} role={kind === 'error' ? 'alert' : 'status'}>{children}</div>
 }
+
+export function Segmented({ name, label, value, onChange, options, describedBy, invalid, hideLabel = false }) {
+  return (
+    <fieldset className="seg-set" aria-describedby={describedBy} aria-invalid={invalid ? 'true' : undefined}>
+      <legend className={hideLabel ? 'sr-only' : undefined}>{label}</legend>
+      <div className="seg">
+        {options.map(([v, text]) => (
+          <label key={v}>
+            <input type="radio" name={name} value={v} checked={value === v} onChange={() => onChange(v)} />
+            <span>{text}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+export function SelectField({ label, hint, error, id, children, ...select }) {
+  const describedBy = [hint && `${id}-hint`, error && `${id}-err`].filter(Boolean).join(' ') || undefined
+  return (
+    <div className="field">
+      <div className="label-row"><label htmlFor={id}>{label}</label></div>
+      <select id={id} name={id} aria-invalid={error ? 'true' : undefined} aria-describedby={describedBy} {...select}>{children}</select>
+      {hint && <p className="hint" id={`${id}-hint`}>{hint}</p>}
+      {error && <p className="err" id={`${id}-err`}>{error}</p>}
+    </div>
+  )
+}
