@@ -69,6 +69,14 @@ export default function Transactions() {
   const addBtn = useRef(null)
   const lastKey = useRef('')
 
+  useEffect(() => {
+    if (params.get('new') !== '1') return
+    setDialog({ transaction: null, trigger: null })
+    const next = new URLSearchParams(params)
+    next.delete('new')
+    setParams(next, { replace: true })
+  }, [])
+
   const guard = useCallback((err) => {
     if (err?.status === 401) logout(SESSION_EXPIRED)
   }, [logout])

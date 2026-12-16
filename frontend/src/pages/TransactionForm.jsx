@@ -60,6 +60,8 @@ export default function TransactionForm({ transaction, categories, defaultDate, 
     if (!Object.keys(fields).length || rest.length) setError(rest.length ? { text: rest[0] } : err)
     setBusy(false)
     setConfirming(false)
+    const first = FIELDS.find((k) => k !== 'type' && fields[k])
+    requestAnimationFrame(() => document.getElementById(first || 'tx-submit')?.focus())
   }
 
   async function submit(e) {
@@ -132,7 +134,7 @@ export default function TransactionForm({ transaction, categories, defaultDate, 
           <div className="form-actions">
             {editing && <button type="button" ref={deleteBtn} className="btn btn-line btn-danger-line push-left" onClick={() => setConfirming(true)} disabled={busy}>Sil</button>}
             <button type="button" className="btn btn-line" onClick={onClose} disabled={busy}>Vazgeç</button>
-            <button type="submit" className="btn btn-solid" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</button>
+            <button type="submit" id="tx-submit" className="btn btn-solid" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</button>
           </div>
         )}
       </form>
