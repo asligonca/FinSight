@@ -19,6 +19,7 @@ internal sealed class BudgetService(
 {
     internal const string MonthCategoryUniqueConstraint = "uk_budgets_user_month_category";
     internal const string CategoryForeignKey = "fk_budgets_category";
+    internal const string CategoryActiveTrigger = "trg_budgets_category_active";
     internal const string CategoryNotFound = "Category not found";
     internal const string SameMonth = "Months must be different";
 
@@ -78,7 +79,7 @@ internal sealed class BudgetService(
 
             var entity = BudgetEntity.Create(userId, category.Id, budget.Month, budget.Amount);
             budgets.Add(entity);
-            await SaveAsync(ct);
+            await SaveAsync(category.Id, ct);
             return await ToItemAsync(userId, entity, category, ct);
         }, cancellationToken);
 
@@ -87,7 +88,7 @@ internal sealed class BudgetService(
         {
             var entity = await RequireAsync(userId, budgetId, ct);
             entity.ChangeAmount(amount);
-            await SaveAsync(ct);
+            await SaveAsync(entity.CategoryId, ct);
             var category = await categoryService.GetAsync(userId, entity.CategoryId, ct);
             return await ToItemAsync(userId, entity, category, ct);
         }, cancellationToken);
@@ -114,11 +115,8 @@ internal sealed class BudgetService(
                     continue;
                 }
                 budgets.Add(BudgetEntity.Create(userId, budget.CategoryId, copy.To, budget.Amount));
+                await SaveAsync(budget.CategoryId, ct);
                 copied++;
-            }
-            if (copied > 0)
-            {
-                await SaveAsync(ct);
             }
             return new BudgetCopyResult(copied, source.Count - copied);
         }, cancellationToken);
@@ -143,7 +141,7 @@ internal sealed class BudgetService(
     private async Task<BudgetEntity> RequireAsync(long userId, long budgetId, CancellationToken ct)
         => await budgets.FindAsync(userId, budgetId, ct) ?? throw new BudgetNotFoundException(budgetId);
 
-    private async Task SaveAsync(CancellationToken ct)
+    private async Task SaveAsync(long categoryId, CancellationToken ct)
     {
         try
         {
@@ -156,6 +154,10 @@ internal sealed class BudgetService(
         catch (DbUpdateException e) when (PostgresErrors.IsForeignKeyViolation(e, CategoryForeignKey))
         {
             throw BudgetValidationException.For("categoryId", CategoryNotFound);
+        }
+        catch (DbUpdateException e) when (PostgresErrors.IsCheckViolation(e, CategoryActiveTrigger))
+        {
+            throw new CategoryArchivedException(categoryId);
         }
     }
 
