@@ -183,7 +183,7 @@ const STEPS = [
 const FAQ = [
   ['FinSight ücretli mi?', 'Hayır. Hesap açmak ve kullanmak ücretsiz.'],
   ['Bankamı bağlamam gerekiyor mu?', 'Hayır. FinSight banka bilgisi istemez; gelir ve giderlerini kendin eklersin. Bu sayede banka şifren hiçbir yerde saklanmaz.'],
-  ['Hangi özellikler şu an kullanılabilir?', 'Hesap açma, e-posta doğrulama, Google ile giriş ve hesap yönetimi hazır. Gelir-gider kaydı sırada; bütçeler, tahmin ve raporlar onu izleyecek. Şimdi kaydolursan yeni özellikler hesabına doğrudan gelir.'],
+  ['Hangi özellikler şu an kullanılabilir?', 'Hesap açma, e-posta doğrulama, Google ile giriş ve hesap yönetiminin yanında gelir-gider kaydı, kategoriler ve aylık özet de hazır. Bütçeler, tahmin ve raporlar sırada. Şimdi kaydolursan yeni özellikler hesabına doğrudan gelir.'],
   ['Verilerim kimle paylaşılıyor?', 'Hiç kimseyle. Verilerin yalnızca senin hesabında durur; reklam ya da üçüncü taraflarla paylaşım yok.'],
   ['Hesabımı silebilir miyim?', 'Evet. Hesap sayfandan silme isteği verirsin; 30 gün içinde fikrini değiştirirsen geri alabilirsin, sonra hesabın kalıcı olarak silinir.'],
 ]
