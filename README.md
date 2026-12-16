@@ -1,8 +1,36 @@
 # FinSight
 
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/asligonca/finsight?utm_source=readme&utm_medium=badge)
+
 Gelir ve giderleri takip etmek, harcamaları analiz etmek ve gelecek ayın bütçesini tahmin etmek için tasarlanan kişisel finans web uygulaması.
 
 > **Durum:** Kimlik doğrulama, kullanıcı, finans (işlem + kategori), bütçe ve analiz modülleri hazır.
+
+| Belge | İçerik |
+|---|---|
+| [SETUP.md](SETUP.md) | Kurulum, ortam değişkenleri, Docker, testler, ilk kullanım |
+| [DECISIONS.md](DECISIONS.md) | Üst seviye tasarım, mantıksal ve fiziksel diyagramlar, mimari kararlar ve gerekçeleri |
+| [docs/database/architecture.md](docs/database/architecture.md) | Veri modeli, kısıtlar ve migration'lar |
+
+## Ekran görüntüleri
+
+Görüntüler uygulamanın güncel halinden, gerçek veri girilmiş bir hesapla alınmıştır.
+
+| | |
+|---|---|
+| ![Ana sayfa](docs/screenshots/01-ana-sayfa.png) **Ana sayfa (ziyaretçi)** | ![Giriş](docs/screenshots/02-giris.png) **Giriş** |
+| ![Kendi verilerim](docs/screenshots/11-ana-sayfa-girisli.png) **Ana sayfa (giriş yapmış)** | ![Ana sayfa özet](docs/screenshots/12-ana-sayfa-verilerim.png) **Ana sayfada kendi bütçe ve harcamaların** |
+| ![İşlemler](docs/screenshots/03-islemler.png) **İşlemler** | ![İşlem ekle](docs/screenshots/04-islem-ekle.png) **İşlem ekleme** |
+| ![İçe aktar](docs/screenshots/05-ice-aktar.png) **CSV içe aktarma** | ![Önizleme](docs/screenshots/06-ice-aktar-onizleme.png) **İçe aktarma önizlemesi** |
+| ![Kategoriler](docs/screenshots/09-kategoriler.png) **Kategoriler** | ![Hesabım](docs/screenshots/10-hesabim.png) **Hesabım** |
+
+**Bütçeler**
+
+![Bütçeler](docs/screenshots/07-butceler.png)
+
+**Analiz ve finansal sağlık puanı**
+
+![Analiz](docs/screenshots/08-analiz.png)
 
 ## Özellikler
 
@@ -20,11 +48,9 @@ Gelir ve giderleri takip etmek, harcamaları analiz etmek ve gelecek ayın büt�
 - Bankadan ya da Excel'den CSV ile içe aktarma: önizleme, kategori önerisi, tekrarları atlama, geri alma
 - Aylık kategori bütçeleri: limit takibi, uyarılar, önceki aydan kopyalama ve geçmiş harcamalara dayalı tahmin
 - Analiz: aylara göre gelir/gider grafiği, kategori dağılımı, birikim oranı ve öne çıkan değişimler
+- Finansal sağlık puanı: birikim oranı, harcama istikrarı, gider eğilimi ve kategori dengesinden 0-100 arası açıklanabilir puan
+- Giriş yapan kullanıcıya ana sayfada kendi aylık özeti, son işlemleri ve bütçe durumu
 - Tamamen Türkçe React arayüzü
-
-**Planlanan**
-
-- Finansal sağlık puanı
 
 ## Mimari
 
@@ -115,16 +141,18 @@ Bu iki modül gelir-gider verisini yalnızca Finance modülünün servislerinden
 | `POST /api/budgets/copy` | `{ from, to }` → `{ copied, skipped }`; var olan bütçeleri ve arşivdeki kategorileri atlar |
 | `GET /api/budgets/forecast?month=` | Kategori bazında gider tahmini ve önerilen bütçe |
 | `GET /api/analytics/overview?to=&months=` | `to` ayında biten 1-24 aylık (varsayılan 6) analiz |
+| `GET /api/analytics/health?month=` | Ayın finansal sağlık puanı, seviyesi ve etken bazında açıklaması |
 
 - **Bütçe durumu:** `OK` (%80'in altı), `WARNING` (%80-100), `EXCEEDED` (limit aşıldı).
 - **Tahmin:** Önceki 6 tamamlanmış aydan işlem girilmiş olanların ağırlıklı ortalaması. En eski ayın ağırlığı 1, sonraki her ayınki 1 fazladır. İçinde bulunulan ay yarım olduğu için hesaba katılmaz. Önerilen bütçe, tahminin 10 TL'ye yukarı yuvarlanmış halidir.
+- **Sağlık puanı:** Son 4 aydan hesaplanır. Birikim oranı %40, harcama istikrarı, gider eğilimi ve kategori dengesi %20'şer ağırlıktadır; ölçülemeyen etkenin ağırlığı diğerlerine dağıtılır. Ayda işlem ya da gelir yoksa puan verilmez. Ayrıntı: [DECISIONS.md](DECISIONS.md#415-finansal-sağlık-puanı-kural-tabanlı-hesap).
 - **Artış uyarısı:** Kategorinin son aydaki harcaması, dönemdeki önceki ayların ortalamasından en az %25 ve 100 TL fazlaysa çıkar; en az iki önceki ay gerekir.
 
 İş kuralı hata kodları: `BUDGET_NOT_FOUND` (404), `BUDGET_ALREADY_EXISTS` (409), `BUDGET_CATEGORY_NOT_EXPENSE` (400), `CATEGORY_ARCHIVED` (400).
 
 ## Kurulum
 
-Adım adım kurulum, tüm ayarlar ve testler için [SETUP.md](SETUP.md) dosyasına bak. Kısaca:
+Adım adım kurulum, tüm ayarlar ve testler için [SETUP.md](SETUP.md) dosyasına, mimari kararlar için [DECISIONS.md](DECISIONS.md) dosyasına bak. Kısaca:
 
 ```bash
 cp .env.example .env        # DB_PASSWORD ve JWT_SECRET (openssl rand -base64 48) değerlerini doldur
