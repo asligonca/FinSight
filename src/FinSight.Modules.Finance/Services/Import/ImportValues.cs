@@ -152,7 +152,7 @@ internal static partial class ImportValues
     public static string TextKey(string? raw)
         => raw is null ? string.Empty : TextNormalizer.Lower(Whitespace().Replace(TextNormalizer.Trim(raw), " "));
 
-    public static string Fingerprint(DateOnly date, CategoryType type, decimal amount, string? description, int occurrence)
+    public static string Fingerprint(DateOnly date, CategoryType type, decimal amount, string? description, int occurrence, long? cardId = null)
     {
         var text = string.Join(
             '|',
@@ -161,10 +161,14 @@ internal static partial class ImportValues
             decimal.Round(amount, 2).ToString("0.00", CultureInfo.InvariantCulture),
             TextKey(description),
             occurrence.ToString(CultureInfo.InvariantCulture));
+        if (cardId is { } card)
+        {
+            text += "|card:" + card.ToString(CultureInfo.InvariantCulture);
+        }
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     }
 
-    public static List<string> Fingerprints(IEnumerable<(DateOnly Date, CategoryType Type, decimal Amount, string? Description)> rows)
+    public static List<string> Fingerprints(IEnumerable<(DateOnly Date, CategoryType Type, decimal Amount, string? Description)> rows, long? cardId = null)
     {
         var seen = new Dictionary<string, int>(StringComparer.Ordinal);
         var result = new List<string>();
@@ -173,7 +177,7 @@ internal static partial class ImportValues
             var baseKey = Fingerprint(row.Date, row.Type, row.Amount, row.Description, 0);
             var occurrence = seen.GetValueOrDefault(baseKey) + 1;
             seen[baseKey] = occurrence;
-            result.Add(Fingerprint(row.Date, row.Type, row.Amount, row.Description, occurrence));
+            result.Add(Fingerprint(row.Date, row.Type, row.Amount, row.Description, occurrence, cardId));
         }
         return result;
     }

@@ -46,12 +46,12 @@ public class FinanceSchemaTests(PostgresTemplateFixture fixture)
             "chk_categories_color", "chk_categories_name_not_blank", "chk_categories_name_trimmed", "chk_categories_type", "fk_categories_user", "pk_categories", "uk_categories_id_user_type");
         (await db.StringsAsync("SELECT conname FROM pg_constraint WHERE conrelid = 'transactions'::regclass ORDER BY conname")).Should().Equal(
             "chk_transactions_amount_finite", "chk_transactions_amount_positive", "chk_transactions_import_origin", "chk_transactions_source", "chk_transactions_type",
-            "fk_transactions_category", "fk_transactions_import", "fk_transactions_user", "pk_transactions");
+            "fk_transactions_card", "fk_transactions_category", "fk_transactions_import", "fk_transactions_user", "pk_transactions");
         (await db.StringsAsync("SELECT conname FROM pg_constraint WHERE conrelid = 'transaction_imports'::regclass ORDER BY conname")).Should().Equal(
             "chk_transaction_imports_file_name_not_blank", "chk_transaction_imports_row_count", "fk_transaction_imports_user",
             "pk_transaction_imports", "uk_transaction_imports_id_user");
         (await db.StringsAsync("SELECT indexname FROM pg_indexes WHERE tablename IN ('categories', 'transactions', 'transaction_imports') ORDER BY 1")).Should().Equal(
-            "idx_transaction_imports_user_id", "idx_transactions_import_id", "idx_transactions_user_category", "idx_transactions_user_occurred_on",
+            "idx_transaction_imports_user_id", "idx_transactions_import_id", "idx_transactions_user_card_occurred_on", "idx_transactions_user_category", "idx_transactions_user_occurred_on",
             "pk_categories", "pk_transaction_imports", "pk_transactions",
             "uk_categories_id_user_type", "uk_categories_user_type_name", "uk_transaction_imports_id_user", "uk_transactions_user_import_fingerprint");
         (await db.ScalarAsync<string>("SELECT indexdef FROM pg_indexes WHERE indexname = 'uk_categories_user_type_name'"))
@@ -96,9 +96,9 @@ public class FinanceSchemaTests(PostgresTemplateFixture fixture)
         transaction.GetTableName().Should().Be("transactions");
         transaction.FindPrimaryKey()!.GetName().Should().Be("pk_transactions");
         transaction.GetProperties().Select(p => p.GetColumnName()).Should().BeEquivalentTo(
-            ["id", "user_id", "category_id", "type", "amount", "occurred_on", "description", "source", "import_id", "import_fingerprint", "created_at", "updated_at"]);
+            ["id", "user_id", "category_id", "type", "amount", "occurred_on", "description", "source", "import_id", "import_fingerprint", "card_id", "created_at", "updated_at"]);
         transaction.GetIndexes().Select(i => i.GetDatabaseName()).Should().BeEquivalentTo(
-            ["idx_transactions_user_occurred_on", "idx_transactions_user_category", "uk_transactions_user_import_fingerprint", "idx_transactions_import_id"]);
+            ["idx_transactions_user_occurred_on", "idx_transactions_user_category", "uk_transactions_user_import_fingerprint", "idx_transactions_import_id", "idx_transactions_user_card_occurred_on"]);
         transaction.GetCheckConstraints().Select(c => c.Name).Should().BeEquivalentTo(
             ["chk_transactions_type", "chk_transactions_amount_positive", "chk_transactions_source", "chk_transactions_import_origin"]);
         import.GetTableName().Should().Be("transaction_imports");

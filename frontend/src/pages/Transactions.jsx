@@ -4,6 +4,7 @@ import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { Alert, CategoryBadge, Field, Icon, Layout, SelectField, Segmented, Stat } from '../components.jsx'
 import { currentMonth, dayLabel, monthLabel, monthRange, shiftMonth } from '../dates.js'
+import { CardTag } from '../cards.jsx'
 import { SESSION_EXPIRED, errorText } from '../errors.js'
 import { formatSignedMoney } from '../money.js'
 import ImportDialog from './ImportDialog.jsx'
@@ -28,7 +29,7 @@ function Row({ tx, onOpen }) {
         <CategoryBadge icon={tx.categoryIcon} color={tx.categoryColor} />
         <span className="tx-main">
           <b>{name}</b>
-          <small>{tx.categoryName}{tx.source === 'IMPORT' && <span className="src-tag" aria-label="CSV'den aktarıldı">CSV</span>}</small>
+          <small>{tx.categoryName}{tx.source === 'IMPORT' && <span className="src-tag" aria-label="CSV'den aktarıldı">CSV</span>}<CardTag name={tx.cardName} color={tx.cardColor} /></small>
         </span>
         <strong className={tx.type === 'INCOME' ? 'pos' : 'tx-out'}>{formatSignedMoney(tx.amount, tx.type)}</strong>
       </button>
@@ -44,6 +45,8 @@ export default function Transactions() {
 
   const [type, setType] = useState('')
   const [categoryId, setCategoryId] = useState('')
+  const [cardId, setCardId] = useState(() => (/^\d+$/.test(params.get('cardId') || '') ? params.get('cardId') : ''))
+  const [cards, setCards] = useState([])
   const [search, setSearch] = useState('')
   const [q, setQ] = useState('')
   const [categories, setCategories] = useState([])
@@ -84,6 +87,19 @@ export default function Transactions() {
   useEffect(() => { loadCategories() }, [loadCategories])
 
   useEffect(() => {
+    let live = true
+    api.cards(token).then((list) => live && setCards(list)).catch((err) => { if (live) guard(err) })
+    return () => { live = false }
+  }, [token, guard])
+
+  useEffect(() => {
+    if (!params.get('cardId')) return
+    const next = new URLSearchParams(params)
+    next.delete('cardId')
+    setParams(next, { replace: true })
+  }, [])
+
+  useEffect(() => {
     const t = setTimeout(() => setQ(search.trim()), 300)
     return () => clearTimeout(t)
   }, [search])
@@ -96,7 +112,7 @@ export default function Transactions() {
 
   useEffect(() => {
     let live = true
-    const key = [month, type, categoryId, q].join('|')
+    const key = [month, type, categoryId, cardId, q].join('|')
     if (lastKey.current !== key) {
       lastKey.current = key
       setItems(null)
@@ -104,18 +120,18 @@ export default function Transactions() {
     setError(null)
     setMoreError(null)
     const { from, to } = monthRange(month)
-    api.transactions(token, { from, to, type, categoryId, q, page: 1, pageSize: PAGE_SIZE })
+    api.transactions(token, { from, to, type, categoryId, cardId, q, page: 1, pageSize: PAGE_SIZE })
       .then((res) => { if (live) { setItems(res.items); setMeta({ page: res.page, totalCount: res.totalCount }) } })
       .catch((err) => { if (live) { setError(err); guard(err) } })
     return () => { live = false }
-  }, [token, month, type, categoryId, q, reload, guard])
+  }, [token, month, type, categoryId, cardId, q, reload, guard])
 
   async function loadMore() {
     const { from, to } = monthRange(month)
     setLoadingMore(true)
     setMoreError(null)
     try {
-      const res = await api.transactions(token, { from, to, type, categoryId, q, page: meta.page + 1, pageSize: PAGE_SIZE })
+      const res = await api.transactions(token, { from, to, type, categoryId, cardId, q, page: meta.page + 1, pageSize: PAGE_SIZE })
       setItems((prev) => [...prev, ...res.items])
       setMeta({ page: res.page, totalCount: res.totalCount })
     } catch (err) {
@@ -162,7 +178,8 @@ export default function Transactions() {
   }
 
   const filterCategories = categories.filter((c) => !type || c.type === type)
-  const filtered = Boolean(type || categoryId || q)
+  const filtered = Boolean(type || categoryId || cardId || q)
+  const showCards = cards.length > 0 || Boolean(cardId)
   const groups = []
   for (const tx of items || []) {
     const last = groups[groups.length - 1]
@@ -232,20 +249,26 @@ export default function Transactions() {
           <Stat label="Kalan" value={summary ? summary.balance : null} />
         </div>
 
-        <div className="filters">
+        <div className={showCards ? 'filters has-cards' : 'filters'}>
           <Segmented name="type-filter" label="Tür" value={type} onChange={chooseType} options={TYPE_FILTERS} />
           <SelectField id="category-filter" label="Kategori" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
             <option value="">Tüm kategoriler</option>
             {filterCategories.map((c) => <option key={c.id} value={c.id}>{c.name}{c.archived ? ' (arşivde)' : ''}</option>)}
           </SelectField>
+          {showCards && (
+            <SelectField id="card-filter" label="Kart" value={cardId} onChange={(e) => setCardId(e.target.value)}>
+              <option value="">Tüm kartlar</option>
+              {cards.map((c) => <option key={c.id} value={c.id}>{c.name}{c.lastFour ? ` •••• ${c.lastFour}` : ''}</option>)}
+            </SelectField>
+          )}
           <Field id="search" label="Açıklamada ara" type="search" maxLength={100} autoComplete="off" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
 
         <div className="tx-list" aria-busy={items === null && !error}>{body}</div>
       </section>
 
-      {importing && <ImportDialog categories={categories} onClose={closeImport} onChanged={() => setReload((n) => n + 1)} onImported={imported} />}
-      {dialog && <TransactionForm transaction={dialog.transaction} categories={categories} defaultDate={defaultDate} onClose={close} onSaved={saved} />}
+      {importing && <ImportDialog categories={categories} cards={cards} onClose={closeImport} onChanged={() => setReload((n) => n + 1)} onImported={imported} />}
+      {dialog && <TransactionForm transaction={dialog.transaction} categories={categories} cards={cards} defaultDate={defaultDate} onClose={close} onSaved={saved} />}
     </Layout>
   )
 }

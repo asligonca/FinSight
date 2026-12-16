@@ -17,11 +17,12 @@ public class TransactionServiceTests
 
     private readonly ITransactionRepository _transactions = Substitute.For<ITransactionRepository>();
     private readonly ICategoryService _categories = Substitute.For<ICategoryService>();
+    private readonly ICardService _cards = Substitute.For<ICardService>();
     private readonly TransactionService _service;
 
     public TransactionServiceTests()
     {
-        _service = new TransactionService(_transactions, _categories, new PassThroughUnitOfWork());
+        _service = new TransactionService(_transactions, _categories, _cards, new PassThroughUnitOfWork());
     }
 
     private static CategoryResponse Category(long id = 7, CategoryType type = CategoryType.EXPENSE, bool archived = false)

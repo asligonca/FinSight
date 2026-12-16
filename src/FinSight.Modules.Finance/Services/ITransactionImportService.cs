@@ -4,7 +4,7 @@ namespace FinSight.Modules.Finance.Services;
 
 public interface ITransactionImportService
 {
-    Task<ImportPreview> PreviewAsync(long userId, string fileName, byte[] content, CancellationToken cancellationToken = default);
+    Task<ImportPreview> PreviewAsync(long userId, string fileName, byte[] content, CancellationToken cancellationToken = default, long? cardId = null);
 
     Task<ImportResult> ImportAsync(long userId, NewImport request, CancellationToken cancellationToken = default);
 

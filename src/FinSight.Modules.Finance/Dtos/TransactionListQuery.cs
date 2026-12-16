@@ -7,4 +7,5 @@ public sealed record TransactionListQuery(
     long? CategoryId = null,
     string? Search = null,
     int Page = 1,
-    int PageSize = FinanceLimits.DefaultPageSize);
+    int PageSize = FinanceLimits.DefaultPageSize,
+    long? CardId = null);

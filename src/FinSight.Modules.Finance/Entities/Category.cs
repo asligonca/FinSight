@@ -90,7 +90,7 @@ internal sealed partial class Category
 
     public void Unarchive() => ArchivedAt = null;
 
-    private static string Normalize(string name)
+    internal static string Normalize(string name)
     {
         var builder = new StringBuilder(name.Length);
         var pendingSpace = false;

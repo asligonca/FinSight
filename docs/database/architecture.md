@@ -1,6 +1,6 @@
 # Finance veritabanı mimarisi
 
-Bu belge 0006–0011 arasındaki finans ve bütçe migration’larını kapsar.
+Bu belge 0006–0012 arasındaki finans, bütçe ve kart migration’larını kapsar.
 Uygulama EF Core ve Npgsql üzerinden çalışır. MigrationRunner, API assembly'sine
 gömülü SQL dosyalarını sırayla uygular. Her migration ve geçmiş kaydı aynı
 PostgreSQL transaction'ında yürütülür. SchemaValidator kolon uyumluluğunu,
@@ -13,6 +13,7 @@ FinanceSchemaTests ise SQL kısıtlarını ve indeks tanımlarını doğrular.
 | categories | user_id zorunlu, name varchar(50), type varchar(10) INCOME veya EXPENSE, color varchar(7), icon varchar(30), archived_at nullable timestamptz |
 | transactions | user_id, category_id, type varchar(10), amount numeric(14,2), occurred_on date, description nullable varchar(200), source varchar(10) varsayılan MANUAL, import_id nullable bigint, import_fingerprint nullable varchar(64) |
 | transaction_imports | user_id, file_name varchar(255), row_count pozitif integer |
+| cards | user_id, type varchar(10) DEBIT veya CREDIT, name ve bank_name varchar(50), last_four nullable varchar(4), color varchar(7), balance / credit_limit / available_limit nullable numeric(14,2), amounts_updated_at timestamptz |
 
 Her tabloda bigint identity birincil anahtar ve varsayılanı now() olan
 created_at / updated_at timestamptz alanları bulunur. Güncellemelerde mevcut
@@ -117,3 +118,26 @@ Oluşturma ve kopyalama sırasında eşzamanlı arşivleme için Npgsql SqlState
 `23514` ve ConstraintName `trg_budgets_category_active` birlikte kontrol edilerek
 mevcut CategoryArchivedException yanıtı kullanılmalıdır. Aynı SQLSTATE ile gelen
 `chk_budgets_amount_finite` tutar doğrulama hatasıdır. SQL ayrıntıları API’ye dönülmemelidir.
+
+## Kartlar (0012)
+
+0012_create_cards.sql (checksum `562587321`) `cards` tablosunu ve `transactions.card_id`
+kolonunu ekler. Mevcut işlemler `card_id` boş olarak kalır, veri dönüşümü yoktur.
+
+- `chk_cards_type_amounts` banka kartında yalnız `balance`, kredi kartında yalnız
+  `credit_limit` ve `available_limit` dolu olmasını zorunlu tutar. Bakiye 0 veya üstü,
+  toplam limit 0'dan büyük, kullanılabilir limit 0 ile toplam limit arasındadır.
+  Üç tutar için ayrı NaN kontrolü vardır, çünkü PostgreSQL'de NaN her sayıdan büyüktür.
+- `last_four` boş ya da tam 4 rakamdır. Tam kart numarası, CVV ve PIN tutulmaz.
+- `uk_cards_user_name` kart adını kullanıcı bazında `lower(replace(name, 'İ', 'i'))`
+  ile benzersiz tutar.
+- `fk_transactions_card`, `(card_id, user_id)` çiftini `uk_cards_id_user` ile eşler; işlem
+  başka kullanıcının kartına bağlanamaz. `ON DELETE SET NULL (card_id)` kart silinirse
+  işlemi silmez, yalnız kart bağlantısını boşaltır (API'de silme ucu yoktur).
+- `card_id` kaynak alanı sayılmaz; `trg_transactions_origin_immutable` onu korumaz.
+- `idx_transactions_user_card_occurred_on` yalnız kartlı işlemleri kapsayan kart filtresi indeksidir.
+
+| SQLSTATE | Ad | API karşılığı |
+|---|---|---|
+| 23503 | fk_transactions_card | 400, alan `cardId`, `Card not found` |
+| 23505 | uk_cards_user_name | 409 `CARD_NAME_TAKEN` |

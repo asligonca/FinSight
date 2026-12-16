@@ -13,4 +13,7 @@ public sealed record TransactionResponse(
     string? Description,
     TransactionSource Source,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    long? CardId = null,
+    string? CardName = null,
+    string? CardColor = null);

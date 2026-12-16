@@ -22,6 +22,8 @@ public static class ModuleRegistration
         services.TryAddScoped<ITransactionService, TransactionService>();
         services.TryAddScoped<ITransactionImportRepository, TransactionImportRepository>();
         services.TryAddScoped<ITransactionImportService, TransactionImportService>();
+        services.TryAddScoped<ICardRepository, CardRepository>();
+        services.TryAddScoped<ICardService, CardService>();
 
         return services.AddFinanceWebServices();
     }
@@ -32,6 +34,7 @@ public static class ModuleRegistration
         services.TryAddSingleton<CategoryRequestParser>();
         services.TryAddSingleton<TransactionRequestParser>();
         services.TryAddSingleton<ImportRequestParser>();
+        services.TryAddSingleton<CardRequestParser>();
 
         services.AddExceptionProblem<CategoryNotFoundException>(_ =>
             new ProblemResponse(404, "Not Found", "Category not found").WithProperty("code", "CATEGORY_NOT_FOUND"));
@@ -49,6 +52,11 @@ public static class ModuleRegistration
         services.AddExceptionProblem<CategoryArchivedException>(_ =>
             new ProblemResponse(400, "Category Archived", "Category is archived").WithProperty("code", "CATEGORY_ARCHIVED"));
         services.AddExceptionProblem<TransactionValidationException>(e => ValidationProblem.Create(e.Errors));
+        services.AddExceptionProblem<CardNotFoundException>(_ =>
+            new ProblemResponse(404, "Not Found", "Card not found").WithProperty("code", "CARD_NOT_FOUND"));
+        services.AddExceptionProblem<CardNameTakenException>(_ =>
+            new ProblemResponse(409, "Card Conflict", "A card with this name already exists").WithProperty("code", "CARD_NAME_TAKEN"));
+        services.AddExceptionProblem<CardValidationException>(e => ValidationProblem.Create(e.Errors));
         return services;
     }
 }

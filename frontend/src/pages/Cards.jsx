@@ -1,0 +1,137 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { api } from '../api.js'
+import { useAuth } from '../auth.jsx'
+import { Alert, Icon, Layout } from '../components.jsx'
+import { BankCard, updatedLabel } from '../cards.jsx'
+import { SESSION_EXPIRED, errorText } from '../errors.js'
+import { formatMoney, formatPercent } from '../money.js'
+import CardForm from './CardForm.jsx'
+
+const HIGH_USAGE = 80
+
+function Skeleton() {
+  return (
+    <div className="cards-grid" aria-hidden="true">
+      {[0, 1, 2].map((i) => <div key={i} className="card card-tile"><i className="sk bank-card-sk" /><i className="sk sk-line" /></div>)}
+    </div>
+  )
+}
+
+function Usage({ card }) {
+  const percent = Number(card.usagePercent)
+  const high = percent >= HIGH_USAGE
+  const labelId = `card-usage-${card.id}`
+  return (
+    <div className="card-usage">
+      <div className="card-usage-head">
+        <span id={labelId}>Kullanım</span>
+        <b className={high ? 'neg' : undefined}>{formatPercent(percent)}</b>
+      </div>
+      <div className={high ? 'meter is-high' : 'meter'} role="progressbar" aria-labelledby={labelId} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+        <span style={{ width: `${Math.min(100, Math.max(0, percent))}%` }} />
+      </div>
+      <dl className="card-amounts">
+        <div><dt>Kullanılabilir</dt><dd>{formatMoney(card.availableLimit)}</dd></div>
+        <div><dt>Toplam limit</dt><dd>{formatMoney(card.creditLimit)}</dd></div>
+        <div><dt>Kullanılan</dt><dd>{formatMoney(card.usedAmount)}</dd></div>
+      </dl>
+    </div>
+  )
+}
+
+function Tile({ card, onEdit }) {
+  return (
+    <li className="card card-tile">
+      <BankCard {...card} />
+      {card.type === 'CREDIT' ? (
+        <Usage card={card} />
+      ) : (
+        <dl className="card-amounts card-balance">
+          <div><dt>Mevcut bakiye</dt><dd>{formatMoney(card.balance)}</dd></div>
+        </dl>
+      )}
+      <p className="card-manual"><Icon name="info" size={14} />Elle girildi · Son güncelleme {updatedLabel(card.amountsUpdatedAt)}</p>
+      <div className="cat-actions card-actions">
+        <Link to={`/transactions?cardId=${card.id}`} className="btn btn-line btn-sm" aria-label={`${card.name} işlemlerini gör`}><Icon name="list" size={15} />İşlemler</Link>
+        <button type="button" className="btn btn-line btn-sm" aria-label={`${card.name} kartını düzenle`} onClick={(e) => onEdit(card, e.currentTarget)}><Icon name="pencil" size={15} />Düzenle</button>
+      </div>
+    </li>
+  )
+}
+
+export default function Cards() {
+  const { token, logout } = useAuth()
+  const [cards, setCards] = useState(null)
+  const [error, setError] = useState(null)
+  const [reload, setReload] = useState(0)
+  const [dialog, setDialog] = useState(null)
+  const [status, setStatus] = useState(null)
+  const addBtn = useRef(null)
+
+  const load = useCallback(async () => {
+    try {
+      setCards(await api.cards(token))
+      setError(null)
+    } catch (err) {
+      if (err?.status === 401) logout(SESSION_EXPIRED)
+      else setError(err)
+    }
+  }, [token, logout])
+
+  useEffect(() => { load() }, [load, reload])
+
+  function closeDialog() {
+    const trigger = dialog?.trigger
+    setDialog(null)
+    requestAnimationFrame(() => (trigger?.isConnected ? trigger : addBtn.current)?.focus())
+  }
+
+  function saved(message) {
+    setStatus(message)
+    load()
+    closeDialog()
+  }
+
+  const open = (card, trigger) => { setStatus(null); setDialog({ card, trigger }) }
+
+  let body
+  if (error && cards === null) {
+    body = (
+      <div className="card tx-state">
+        <Alert>{errorText(error)}</Alert>
+        <button type="button" className="btn btn-solid" onClick={() => setReload((n) => n + 1)}><Icon name="refresh" size={16} />Tekrar dene</button>
+      </div>
+    )
+  } else if (cards === null) {
+    body = <Skeleton />
+  } else if (cards.length === 0) {
+    body = (
+      <div className="card empty">
+        <h3>Henüz kart eklemedin</h3>
+        <p className="muted">Kredi ve banka kartlarını ekle, limitlerini ve bakiyelerini tek yerden izle. İşlemlerini kartlara göre ayırabilirsin.</p>
+        <button type="button" className="btn btn-solid" onClick={(e) => open(null, e.currentTarget)}><Icon name="plus" size={16} />Kart ekle</button>
+      </div>
+    )
+  } else {
+    body = <ul className="cards-grid">{cards.map((c) => <Tile key={c.id} card={c} onEdit={open} />)}</ul>
+  }
+
+  return (
+    <Layout>
+      <section className="wrap tx-page">
+        <div className="tx-head">
+          <h1>Kartlarım</h1>
+          <div className="tx-actions">
+            <Link to="/transactions" className="btn btn-line btn-sm">İşlemler</Link>
+            <button type="button" ref={addBtn} className="btn btn-solid btn-sm" onClick={(e) => open(null, e.currentTarget)}><Icon name="plus" size={15} />Kart ekle</button>
+          </div>
+        </div>
+        <p className="muted cards-intro">Bakiye ve limitler elle girilir; FinSight bankana bağlanmaz ve bu tutarları kendiliğinden güncellemez.</p>
+        <div className="cat-status" aria-live="polite">{status && <Alert kind="ok">{status}</Alert>}</div>
+        <div aria-busy={cards === null && !error}>{body}</div>
+      </section>
+      {dialog && <CardForm card={dialog.card} onClose={closeDialog} onSaved={saved} />}
+    </Layout>
+  )
+}

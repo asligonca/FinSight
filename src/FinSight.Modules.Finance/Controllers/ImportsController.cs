@@ -14,10 +14,11 @@ public sealed class ImportsController(ITransactionImportService importService, I
     [HttpPost("preview")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(FinanceLimits.ImportMaxRequestBytes)]
-    public async Task<ActionResult<ImportPreview>> Preview(IFormFile? file, CancellationToken cancellationToken)
+    public async Task<ActionResult<ImportPreview>> Preview(IFormFile? file, [FromForm] string? cardId, CancellationToken cancellationToken)
     {
+        var card = parser.ParsePreviewCardId(cardId);
         var content = await ReadAsync(file, cancellationToken);
-        return await importService.PreviewAsync(currentUser.UserId, file?.FileName ?? string.Empty, content, cancellationToken);
+        return await importService.PreviewAsync(currentUser.UserId, file?.FileName ?? string.Empty, content, cancellationToken, card);
     }
 
     [HttpPost]

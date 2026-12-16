@@ -1,6 +1,7 @@
 using FinSight.Modules.Finance.Dtos;
 using FinSight.SharedKernel.Persistence;
 using Microsoft.EntityFrameworkCore;
+using CardEntity = FinSight.Modules.Finance.Entities.Card;
 using CategoryEntity = FinSight.Modules.Finance.Entities.Category;
 using TransactionEntity = FinSight.Modules.Finance.Entities.Transaction;
 
@@ -18,16 +19,20 @@ internal sealed class TransactionRepository(FinSightDbContext db) : ITransaction
     public Task<TransactionResponse?> FindDetailAsync(long userId, long id, CancellationToken cancellationToken)
         => (from t in Transactions.AsNoTracking()
            join c in db.Set<CategoryEntity>().AsNoTracking() on t.CategoryId equals c.Id
+           join k in db.Set<CardEntity>().AsNoTracking().Where(k => k.UserId == userId) on t.CardId equals (long?)k.Id into cards
+           from k in cards.DefaultIfEmpty()
            where t.Id == id && t.UserId == userId && c.UserId == userId
-           select new TransactionResponse(t.Id, t.Type, t.Amount, t.OccurredOn, t.CategoryId, c.Name, c.Color, c.Icon, c.ArchivedAt != null, t.Description, t.Source, t.CreatedAt, t.UpdatedAt))
+           select new TransactionResponse(t.Id, t.Type, t.Amount, t.OccurredOn, t.CategoryId, c.Name, c.Color, c.Icon, c.ArchivedAt != null, t.Description, t.Source, t.CreatedAt, t.UpdatedAt, k == null ? null : k.Id, k == null ? null : k.Name, k == null ? null : k.Color))
             .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<(List<TransactionResponse> Items, int TotalCount)> ListAsync(long userId, TransactionListQuery query, CancellationToken cancellationToken)
     {
         var filtered = from t in Transactions.AsNoTracking()
                        join c in db.Set<CategoryEntity>().AsNoTracking() on t.CategoryId equals c.Id
+                       join k in db.Set<CardEntity>().AsNoTracking().Where(k => k.UserId == userId) on t.CardId equals (long?)k.Id into cards
+                       from k in cards.DefaultIfEmpty()
                        where t.UserId == userId && c.UserId == userId
-                       select new { Transaction = t, Category = c };
+                       select new { Transaction = t, Category = c, Card = k };
         if (query.From is { } from)
         {
             filtered = filtered.Where(r => r.Transaction.OccurredOn >= from);
@@ -43,6 +48,10 @@ internal sealed class TransactionRepository(FinSightDbContext db) : ITransaction
         if (query.CategoryId is { } categoryId)
         {
             filtered = filtered.Where(r => r.Transaction.CategoryId == categoryId);
+        }
+        if (query.CardId is { } cardId)
+        {
+            filtered = filtered.Where(r => r.Transaction.CardId == cardId);
         }
         if (query.Search is { Length: > 0 } search)
         {
@@ -69,7 +78,10 @@ internal sealed class TransactionRepository(FinSightDbContext db) : ITransaction
                 r.Transaction.Description,
                 r.Transaction.Source,
                 r.Transaction.CreatedAt,
-                r.Transaction.UpdatedAt))
+                r.Transaction.UpdatedAt,
+                r.Card == null ? null : r.Card.Id,
+                r.Card == null ? null : r.Card.Name,
+                r.Card == null ? null : r.Card.Color))
             .ToListAsync(cancellationToken);
         return (items, totalCount);
     }

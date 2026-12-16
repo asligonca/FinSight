@@ -30,6 +30,7 @@ internal sealed class TransactionConfiguration : IEntityTypeConfiguration<Transa
         builder.Property(t => t.Source).HasColumnName("source").HasConversion<string>().HasMaxLength(10).IsRequired();
         builder.Property(t => t.ImportId).HasColumnName("import_id");
         builder.Property(t => t.ImportFingerprint).HasColumnName("import_fingerprint").HasMaxLength(Transaction.FingerprintMax);
+        builder.Property(t => t.CardId).HasColumnName("card_id");
         builder.Property(t => t.CreatedAt).HasColumnName("created_at").IsRequired();
         builder.Property(t => t.UpdatedAt).HasColumnName("updated_at").IsRequired();
 
@@ -42,5 +43,9 @@ internal sealed class TransactionConfiguration : IEntityTypeConfiguration<Transa
             .HasFilter("import_fingerprint IS NOT NULL")
             .HasDatabaseName("uk_transactions_user_import_fingerprint");
         builder.HasIndex(t => t.ImportId).HasDatabaseName("idx_transactions_import_id");
+        builder.HasIndex(t => new { t.UserId, t.CardId, t.OccurredOn, t.Id })
+            .IsDescending(false, false, true, true)
+            .HasFilter("card_id IS NOT NULL")
+            .HasDatabaseName("idx_transactions_user_card_occurred_on");
     }
 }

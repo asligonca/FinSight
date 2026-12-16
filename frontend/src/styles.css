@@ -536,3 +536,43 @@ main:not(.is-home) { padding-top: var(--nav); }
   .an-health-body { grid-template-columns: 1fr; justify-items: center; gap: 1.25rem; }
   .an-health-main { width: 100%; }
 }
+
+/* Kartlarım */
+.cards-intro { margin: -.5rem 0 1rem; font-size: .92rem; }
+.cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1.25rem; list-style: none; padding: 0; margin: 0; }
+.card-tile { display: flex; flex-direction: column; gap: 1rem; padding: 1.1rem; }
+.bank-card { position: relative; aspect-ratio: 1.586; border-radius: 16px; padding: 1.1rem 1.2rem; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; box-shadow: 0 8px 20px rgba(24, 40, 90, .18); }
+.bank-card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, .12)); pointer-events: none; }
+.bank-card > * { position: relative; z-index: 1; }
+.bank-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; }
+.bank-card-bank { font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.bank-card-type { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; opacity: .85; white-space: nowrap; }
+.bank-card-chip { width: 38px; height: 28px; border-radius: 6px; background: linear-gradient(135deg, #f4d58d, #c9a54b); opacity: .9; }
+.bank-card-bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: .75rem; }
+.bank-card-name { font-size: 1.1rem; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.bank-card-num { font-variant-numeric: tabular-nums; letter-spacing: .12em; white-space: nowrap; }
+.bank-card-sk { display: block; aspect-ratio: 1.586; border-radius: 16px; }
+.card-preview { max-width: 320px; margin: 0 auto 1.25rem; }
+.card-usage-head { display: flex; justify-content: space-between; font-size: .92rem; margin-bottom: .4rem; }
+.meter { height: 10px; border-radius: 999px; background: var(--soft); overflow: hidden; }
+.meter span { display: block; height: 100%; border-radius: inherit; background: var(--blue); }
+.meter.is-high span { background: var(--err); }
+.card-amounts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: .75rem 0 0; }
+.card-amounts div { min-width: 0; }
+.card-amounts dt { font-size: .78rem; color: var(--ink-2); }
+.card-amounts dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.card-balance { grid-template-columns: 1fr; margin: 0; }
+.card-balance dd { font-size: 1.35rem; letter-spacing: -0.02em; }
+.card-manual { display: flex; align-items: center; gap: .35rem; font-size: .8rem; color: var(--ink-2); margin: 0; }
+.card-actions { margin-top: auto; }
+.manual-note { background: var(--info-bg); border-radius: var(--r-s); padding: .7rem .9rem; font-size: .88rem; margin: .25rem 0 1rem; }
+.card-tag { display: inline-flex; align-items: center; gap: .3rem; margin-left: .4rem; font-size: .75rem; color: var(--ink-2); }
+.card-tag i { width: 10px; height: 7px; border-radius: 2px; display: inline-block; }
+.filters.has-cards { grid-template-columns: auto repeat(3, minmax(0, 1fr)); }
+.imp-card { max-width: 360px; margin-bottom: .75rem; }
+@media (max-width: 1000px) {
+  .filters.has-cards { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 640px) {
+  .filters.has-cards { grid-template-columns: 1fr; }
+}
