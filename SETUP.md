@@ -101,7 +101,7 @@ Docker kullanmıyorsan yerel PostgreSQL'de `finsight` adlı bir veritabanı olu�
 dotnet run --project src/FinSight.Api
 ```
 
-İlk açılışta `src/FinSight.Api/Database/Migrations` altındaki SQL dosyaları sırayla uygulanır ve `schema_migrations` tablosuna yazılır. Çalıştığını kontrol et:
+İlk açılışta `src/FinSight.Api/Database/Migrations` altındaki SQL dosyaları sırayla uygulanır ve `schema_migrations` tablosuna yazılır. Finans modülüyle `0006_create_categories.sql` ve `0007_create_transactions.sql` eklendi; mevcut bir yerel veritabanında da açılışta kendiliğinden uygulanır, elle bir şey yapman gerekmez. Çalıştığını kontrol et:
 
 ```bash
 curl http://localhost:8080/api/health
