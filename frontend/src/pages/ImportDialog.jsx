@@ -310,7 +310,6 @@ export default function ImportDialog({ categories, cards = [], initialCardId = '
                 {cardId && <p className="imp-summary">Kart: {cards.find((c) => String(c.id) === cardId)?.name}{autoCard ? ' (ekstredeki kart numarasından seçildi)' : ''}</p>}
               </div>
             </div>
-            {preview.bank === GENERIC_BANK && <Alert kind="info">Bu bankayı tanımıyoruz, satırları tarih ve tutara bakarak bulduk. Toplam ya da ödeme gibi işlem olmayan bir satır gelirse işaretini kaldır; gelir/gider yönünü de kontrol et.</Alert>}
             <p className="imp-help imp-help-tight">Aktarmak istemediğin satırların işaretini kaldır, her satır için bir kategori seç.</p>
             {submitError && <Alert>{submitError.text || errorText(submitError)}</Alert>}
             <div className="imp-scroll">
