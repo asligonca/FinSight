@@ -22,7 +22,7 @@ public static class FinanceLimits
 
     public const int ImportMaxFileBytes = 1024 * 1024;
 
-    public const int ImportMaxPdfBytes = 5 * 1024 * 1024;
+    public const int ImportMaxDocumentBytes = 5 * 1024 * 1024;
 
     public const int ImportMaxRequestBytes = 6 * 1024 * 1024;
 

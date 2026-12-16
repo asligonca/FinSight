@@ -255,7 +255,7 @@ export default function ImportDialog({ categories, cards = [], initialCardId = '
         {step === 'choose' ? (
           <>
             <ol className="imp-steps">
-              <li><span>1</span>Kredi kartı ekstreni PDF olarak indir ya da Excel tablonu CSV olarak kaydet</li>
+              <li><span>1</span>Bankandan ekstreni ya da hesap hareketlerini PDF veya Excel olarak indir (CSV de olur)</li>
               <li><span>2</span>Dosyayı aşağıya bırak ya da seç</li>
               <li><span>3</span>Satırları kontrol et ve aktar</li>
             </ol>
@@ -274,9 +274,9 @@ export default function ImportDialog({ categories, cards = [], initialCardId = '
               onDrop={drop}
             >
               <span className="imp-drop-ico" aria-hidden="true"><Icon name="upload" size={26} /></span>
-              <label htmlFor="imp-file" className="imp-drop-title">CSV dosyası ya da PDF ekstre seç</label>
+              <label htmlFor="imp-file" className="imp-drop-title">CSV dosyası, Excel ya da PDF ekstre seç</label>
               <span className="imp-drop-hint">ya da dosyayı buraya sürükleyip bırak</span>
-              <input ref={fileInput} id="imp-file" name="imp-file" className="imp-file" type="file" accept=".csv,text/csv,.pdf,application/pdf" aria-invalid={fileError ? 'true' : undefined} aria-describedby={fileError ? 'imp-file-err' : undefined} onChange={choose} disabled={reading} />
+              <input ref={fileInput} id="imp-file" name="imp-file" className="imp-file" type="file" accept=".csv,text/csv,.pdf,application/pdf,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" aria-invalid={fileError ? 'true' : undefined} aria-describedby={fileError ? 'imp-file-err' : undefined} onChange={choose} disabled={reading} />
             </div>
             {fileError && <p className="err" id="imp-file-err">{fileError}</p>}
             <div className="imp-status" aria-live="polite">{reading && <p className="muted">Dosya okunuyor…</p>}</div>

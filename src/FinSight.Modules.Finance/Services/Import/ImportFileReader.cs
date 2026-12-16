@@ -9,8 +9,10 @@ internal static class ImportFileReader
     internal const string FileRequired = "File is required";
     internal const string FileTooLarge = "File must be at most 1 MB";
     internal const string PdfTooLarge = "PDF must be at most 5 MB";
-    internal const string ImageNotSupported = "Photos are not supported; upload a PDF or CSV";
+    internal const string ImageNotSupported = "Photos are not supported; upload a PDF, Excel or CSV file";
     internal const string FileUnreadable = "File could not be read as CSV";
+    internal const string ExcelUnreadable = "File could not be read as Excel";
+    internal const string ExcelTooLarge = "Excel file must be at most 5 MB";
     internal const string MissingColumns = "Required columns: date, amount";
     internal const string TooManyRows = "File can have at most 1000 rows";
 
@@ -27,6 +29,10 @@ internal static class ImportFileReader
         if (PdfStatementTextExtractor.LooksLikePdf(content))
         {
             return ReadPdf(content);
+        }
+        if (ExcelFile.LooksLikeExcel(content))
+        {
+            return ReadExcel(content);
         }
         if (content.Length > FinanceLimits.ImportMaxFileBytes)
         {
@@ -57,9 +63,31 @@ internal static class ImportFileReader
         return new ImportFile(columns, rows);
     }
 
+    private static ImportFile ReadExcel(byte[] content)
+    {
+        if (content.Length > FinanceLimits.ImportMaxDocumentBytes)
+        {
+            throw Invalid(ExcelTooLarge);
+        }
+        var (columns, rows) = ExcelFile.Read(content) ?? throw Invalid(ExcelUnreadable);
+        if (columns is null)
+        {
+            throw Invalid(MissingColumns);
+        }
+        if (rows.Count == 0)
+        {
+            throw Invalid(ExcelUnreadable);
+        }
+        if (rows.Count > FinanceLimits.ImportMaxRows)
+        {
+            throw Invalid(TooManyRows);
+        }
+        return new ImportFile(columns, rows);
+    }
+
     private static ImportFile ReadPdf(byte[] content)
     {
-        if (content.Length > FinanceLimits.ImportMaxPdfBytes)
+        if (content.Length > FinanceLimits.ImportMaxDocumentBytes)
         {
             throw Invalid(PdfTooLarge);
         }

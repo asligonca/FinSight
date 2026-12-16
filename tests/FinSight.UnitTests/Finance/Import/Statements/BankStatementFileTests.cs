@@ -92,7 +92,7 @@ public class BankStatementFileTests
     [InlineData(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10 })]
     public void Read_photo_isNotSupported(byte[] content)
     {
-        FileError(content).Should().Be("Photos are not supported; upload a PDF or CSV");
+        FileError(content).Should().Be("Photos are not supported; upload a PDF, Excel or CSV file");
     }
 
     [Fact]

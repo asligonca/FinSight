@@ -4,6 +4,7 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="PdfPig" />
+    <PackageReference Include="ExcelDataReader" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\FinSight.SharedKernel\FinSight.SharedKernel.csproj" />
