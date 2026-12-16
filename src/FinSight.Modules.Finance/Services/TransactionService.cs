@@ -11,6 +11,7 @@ namespace FinSight.Modules.Finance.Services;
 internal sealed class TransactionService(ITransactionRepository transactions, ICategoryService categoryService, IUnitOfWork unitOfWork) : ITransactionService
 {
     internal const string CategoryForeignKey = "fk_transactions_category";
+    internal const string CategoryActiveTrigger = "trg_transactions_category_active";
     internal const string CategoryNotFound = "Category not found";
 
     private static readonly StringComparer TurkishOrder = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
@@ -74,7 +75,7 @@ internal sealed class TransactionService(ITransactionRepository transactions, IC
 
             var entity = TransactionEntity.Create(userId, category.Id, transaction.Type, transaction.Amount, transaction.OccurredOn, transaction.Description);
             transactions.Add(entity);
-            await SaveAsync(ct);
+            await SaveAsync(category.Id, ct);
             return ToResponse(entity, category);
         }, cancellationToken);
 
@@ -106,7 +107,7 @@ internal sealed class TransactionService(ITransactionRepository transactions, IC
                 entity.ChangeDescription(update.Description.Value);
             }
 
-            await SaveAsync(ct);
+            await SaveAsync(categoryId, ct);
             return ToResponse(entity, category);
         }, cancellationToken);
 
@@ -137,7 +138,7 @@ internal sealed class TransactionService(ITransactionRepository transactions, IC
         }
     }
 
-    private async Task SaveAsync(CancellationToken ct)
+    private async Task SaveAsync(long categoryId, CancellationToken ct)
     {
         try
         {
@@ -146,6 +147,10 @@ internal sealed class TransactionService(ITransactionRepository transactions, IC
         catch (DbUpdateException e) when (PostgresErrors.IsForeignKeyViolation(e, CategoryForeignKey))
         {
             throw TransactionValidationException.For("categoryId", CategoryNotFound);
+        }
+        catch (DbUpdateException e) when (PostgresErrors.IsCheckViolation(e, CategoryActiveTrigger))
+        {
+            throw new CategoryArchivedException(categoryId);
         }
     }
 
