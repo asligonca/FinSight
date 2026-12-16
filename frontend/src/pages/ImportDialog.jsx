@@ -5,6 +5,9 @@ import { Alert, Dialog, Icon, SelectField } from '../components.jsx'
 import { SESSION_EXPIRED, errorText, translateMessage } from '../errors.js'
 import { formatSignedMoney } from '../money.js'
 
+const STATEMENT_BANKS = 'Akbank Axess'
+const GENERIC_BANK = 'GENERIC'
+
 const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })
 const stampFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
@@ -75,10 +78,11 @@ function RecentImports({ items, error, confirm, busyId, onAsk, onCancel, onDelet
   )
 }
 
-export default function ImportDialog({ categories, cards = [], onClose, onChanged, onImported }) {
+export default function ImportDialog({ categories, cards = [], initialCardId = '', onClose, onChanged, onImported }) {
   const { token, logout } = useAuth()
   const [step, setStep] = useState('choose')
-  const [cardId, setCardId] = useState('')
+  const [cardId, setCardId] = useState(initialCardId ? String(initialCardId) : '')
+  const [autoCard, setAutoCard] = useState(false)
   const [fileName, setFileName] = useState('')
   const [fileError, setFileError] = useState(null)
   const [reading, setReading] = useState(false)
@@ -136,7 +140,16 @@ export default function ImportDialog({ categories, cards = [], onClose, onChange
     setUndoError(null)
     setReading(true)
     try {
-      const result = await api.previewImport(token, file, cardId)
+      let result = await api.previewImport(token, file, cardId)
+      const matches = !cardId && result.cardLastFour ? cards.filter((c) => c.lastFour === result.cardLastFour) : []
+      if (matches.length === 1) {
+        // The statement names its card: preview again with it so duplicate checks match what will be imported.
+        result = await api.previewImport(token, file, String(matches[0].id))
+        setCardId(String(matches[0].id))
+        setAutoCard(true)
+      } else {
+        setAutoCard(false)
+      }
       setPreview(result)
       setRows(initialRows(result))
       setRowErrors({})
@@ -228,17 +241,21 @@ export default function ImportDialog({ categories, cards = [], onClose, onChange
   function back() {
     setStep('choose')
     setPreview(null)
+    if (autoCard) {
+      setCardId(initialCardId ? String(initialCardId) : '')
+      setAutoCard(false)
+    }
     setSubmitError(null)
     requestAnimationFrame(() => document.getElementById('imp-file')?.focus())
   }
 
   return (
-    <Dialog id="imp-title" title="CSV'den içe aktar" onClose={onClose} busy={busy || reading} wide>
+    <Dialog id="imp-title" title="Dosyadan içe aktar" onClose={onClose} busy={busy || reading} wide>
       <div ref={root}>
         {step === 'choose' ? (
           <>
             <ol className="imp-steps">
-              <li><span>1</span>Banka ekstreni ya da Excel tablonu CSV olarak kaydet</li>
+              <li><span>1</span>Bankandan ekstreni ya da hesap hareketlerini PDF veya Excel olarak indir (CSV de olur)</li>
               <li><span>2</span>Dosyayı aşağıya bırak ya da seç</li>
               <li><span>3</span>Satırları kontrol et ve aktar</li>
             </ol>
@@ -257,9 +274,9 @@ export default function ImportDialog({ categories, cards = [], onClose, onChange
               onDrop={drop}
             >
               <span className="imp-drop-ico" aria-hidden="true"><Icon name="upload" size={26} /></span>
-              <label htmlFor="imp-file" className="imp-drop-title">CSV dosyası seç</label>
+              <label htmlFor="imp-file" className="imp-drop-title">CSV dosyası, Excel ya da PDF ekstre seç</label>
               <span className="imp-drop-hint">ya da dosyayı buraya sürükleyip bırak</span>
-              <input ref={fileInput} id="imp-file" name="imp-file" className="imp-file" type="file" accept=".csv,text/csv" aria-invalid={fileError ? 'true' : undefined} aria-describedby={fileError ? 'imp-file-err' : undefined} onChange={choose} disabled={reading} />
+              <input ref={fileInput} id="imp-file" name="imp-file" className="imp-file" type="file" accept=".csv,text/csv,.pdf,application/pdf,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" aria-invalid={fileError ? 'true' : undefined} aria-describedby={fileError ? 'imp-file-err' : undefined} onChange={choose} disabled={reading} />
             </div>
             {fileError && <p className="err" id="imp-file-err">{fileError}</p>}
             <div className="imp-status" aria-live="polite">{reading && <p className="muted">Dosya okunuyor…</p>}</div>
@@ -273,6 +290,7 @@ export default function ImportDialog({ categories, cards = [], onClose, onChange
                 <span className="tag">Tür</span>
               </p>
               <p className="imp-help">Giderleri eksi (−) tutarla ya da Tür sütununda 'Gider' yazarak belirtebilirsin.</p>
+              <p className="imp-help">PDF ekstre: bankanın verdiği PDF'i olduğu gibi yükleyebilirsin. {STATEMENT_BANKS} ekstreleri tam tanınır; diğer bankalarda tarih ve tutar içeren satırlar bulunur, ön izlemede kontrol et. Kart borcu ödemeleri ve toplam satırları atlanır.</p>
               <button type="button" className="btn btn-line btn-sm" onClick={downloadSample}><Icon name="download" size={15} />Örnek dosyayı indir</button>
             </div>
             <div className="imp-status" aria-live="polite">
@@ -288,9 +306,11 @@ export default function ImportDialog({ categories, cards = [], onClose, onChange
               <div>
                 <b className="imp-file-name">{fileName}</b>
                 <p className="imp-summary" aria-live="polite">{preview.totalRows} satır okundu · {preview.validRows} geçerli · {preview.alreadyImportedRows} daha önce aktarılmış</p>
-                {cardId && <p className="imp-summary">Kart: {cards.find((c) => String(c.id) === cardId)?.name}</p>}
+                {preview.bank && <p className="imp-summary">PDF ekstre: {preview.bank === GENERIC_BANK ? 'banka tanınmadı, genel okuyucu kullanıldı' : preview.bank}</p>}
+                {cardId && <p className="imp-summary">Kart: {cards.find((c) => String(c.id) === cardId)?.name}{autoCard ? ' (ekstredeki kart numarasından seçildi)' : ''}</p>}
               </div>
             </div>
+            {preview.bank === GENERIC_BANK && <Alert kind="info">Bu bankayı tanımıyoruz, satırları tarih ve tutara bakarak bulduk. Toplam ya da ödeme gibi işlem olmayan bir satır gelirse işaretini kaldır; gelir/gider yönünü de kontrol et.</Alert>}
             <p className="imp-help imp-help-tight">Aktarmak istemediğin satırların işaretini kaldır, her satır için bir kategori seç.</p>
             {submitError && <Alert>{submitError.text || errorText(submitError)}</Alert>}
             <div className="imp-scroll">

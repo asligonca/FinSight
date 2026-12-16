@@ -131,6 +131,74 @@ public class TransactionImportApiTests(PostgresTemplateFixture fixture)
         rows[4].GetProperty("errors").EnumerateArray().Select(e => e.GetString()).Should().Equal("Amount could not be read");
     }
 
+    private static byte[] AxessPdf(params (double X, double Y, string Text)[] texts)
+    {
+        var builder = new UglyToad.PdfPig.Writer.PdfDocumentBuilder();
+        var font = builder.AddStandard14Font(UglyToad.PdfPig.Fonts.Standard14Fonts.Standard14Font.Helvetica);
+        var page = builder.AddPage(UglyToad.PdfPig.Content.PageSize.A4);
+        foreach (var (x, y, text) in texts)
+        {
+            page.AddText(text, 8, new UglyToad.PdfPig.Core.PdfPoint(x, y), font);
+        }
+        return builder.Build();
+    }
+
+    [Fact]
+    public async Task Preview_axessPdfStatement_returnsSpendingAndRefundsButNotCardPayments()
+    {
+        var (db, userId, market, _, _) = await SeedAsync();
+        await using var _db = db;
+        await InsertTransactionAsync(db, userId, market, "2026-04-01", 10m, description: "MIGROS ANKARA");
+        await using var factory = Factory(db);
+        var pdf = AxessPdf(
+            (400, 800, "Axess Hesap Ozetiniz"),
+            (42, 760, "Kart Numarasi"), (194, 760, "5209 32** **** 9550"),
+            (56, 680, "24/10/2026"), (130, 680, "Akbank Mobil-Odemeniz icin tesekkurler"), (430, 680, "2,646.65(-)"),
+            (56, 660, "13/11/2026"), (130, 660, "MIGROS ANKARA"), (430, 660, "1,260.55"),
+            (56, 640, "06/11/2026"), (130, 640, "Uyelik Ucreti Iptali"), (430, 640, "918.50(-)"),
+            (56, 620, "Genel Toplam"), (430, 620, "342.05"));
+
+        var response = await PreviewAsync(factory, userId, pdf, "23.11.2026 Axess Hesap Özetiniz.pdf");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await JsonOf(response);
+        body.GetProperty("fileName").GetString().Should().Be("23.11.2026 Axess Hesap Özetiniz.pdf");
+        body.GetProperty("validRows").GetInt32().Should().Be(2);
+        body.GetProperty("bank").GetString().Should().Be("Akbank Axess");
+        body.GetProperty("cardLastFour").GetString().Should().Be("9550");
+        var rows = body.GetProperty("rows").EnumerateArray().ToList();
+        rows.Should().HaveCount(2);
+        rows[0].GetProperty("occurredOn").GetString().Should().Be("2026-11-13");
+        rows[0].GetProperty("amount").GetDecimal().Should().Be(1260.55m);
+        rows[0].GetProperty("type").GetString().Should().Be("EXPENSE");
+        rows[0].GetProperty("description").GetString().Should().Be("MIGROS ANKARA");
+        rows[0].GetProperty("suggestedCategoryId").GetInt64().Should().Be(market);
+        rows[1].GetProperty("amount").GetDecimal().Should().Be(918.50m);
+        rows[1].GetProperty("type").GetString().Should().Be("INCOME");
+    }
+
+    [Fact]
+    public async Task Preview_pdfProblems_return400WithFileErrors()
+    {
+        var (db, userId, _, _, _) = await SeedAsync();
+        await using var _db = db;
+        await using var factory = Factory(db);
+
+        async Task<string> FileErrorAsync(byte[] content)
+        {
+            var response = await PreviewAsync(factory, userId, content, "ekstre.pdf");
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            return (await JsonOf(response)).GetProperty("errors").GetProperty("file").EnumerateArray().Single().GetString()!;
+        }
+
+        var tooLarge = new byte[5 * 1024 * 1024 + 1];
+        "%PDF-"u8.CopyTo(tooLarge);
+        (await FileErrorAsync(tooLarge)).Should().Be("PDF must be at most 5 MB");
+        (await FileErrorAsync("%PDF-1.7 broken"u8.ToArray())).Should().Be("File could not be read as PDF");
+        (await FileErrorAsync(AxessPdf())).Should().Be("The PDF has no readable text");
+        (await FileErrorAsync([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])).Should().Be("Photos are not supported; upload a PDF, Excel or CSV file");
+    }
+
     [Fact]
     public async Task Preview_suggestsTheCategoryOfTheMostRecentSameDescription()
     {

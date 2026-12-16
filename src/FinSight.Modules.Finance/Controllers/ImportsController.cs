@@ -45,7 +45,7 @@ public sealed class ImportsController(ITransactionImportService importService, I
         {
             return [];
         }
-        var length = (int)Math.Min(file.Length, FinanceLimits.ImportMaxFileBytes + 1L);
+        var length = (int)Math.Min(file.Length, FinanceLimits.ImportMaxDocumentBytes + 1L);
         var buffer = new byte[length];
         await using var stream = file.OpenReadStream();
         await stream.ReadExactlyAsync(buffer, cancellationToken);

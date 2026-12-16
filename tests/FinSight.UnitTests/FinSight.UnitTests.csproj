@@ -24,6 +24,9 @@
     <ProjectReference Include="..\..\src\FinSight.Modules.Analytics\FinSight.Modules.Analytics.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Finance\Import\Fixtures\*" LogicalName="Fixtures.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="AwesomeAssertions" />
   </ItemGroup>

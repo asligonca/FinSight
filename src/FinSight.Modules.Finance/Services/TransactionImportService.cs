@@ -83,7 +83,9 @@ internal sealed class TransactionImportService(
             rows.Count,
             rows.Count(r => r.Errors.Count == 0),
             rows.Count(r => r.AlreadyImported),
-            rows);
+            rows,
+            file.Bank,
+            file.CardLastFour);
     }
 
     public async Task<ImportResult> ImportAsync(long userId, NewImport request, CancellationToken cancellationToken = default)
@@ -214,6 +216,10 @@ internal sealed class TransactionImportService(
             && categories.Any(c => c.Id == categoryId))
         {
             return categoryId;
+        }
+        if (TransferHints.LooksLikeTransfer(row.Description))
+        {
+            return TransferHints.Category(categories.Where(c => c.Type == type).Select(c => (c.Id, c.Name)));
         }
         return null;
     }

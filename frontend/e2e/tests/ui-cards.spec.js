@@ -145,7 +145,7 @@ test('CSV içe aktarmada seçilen kart tüm satırlara bağlanır', async ({ pag
 
   const csv = ['Tarih;Açıklama;Tutar;Kategori', `${trDate(0, 3)};Kartlı market;-45,00;Market`, ''].join('\r\n')
   await page.getByRole('button', { name: 'İçe aktar' }).click()
-  const dialog = page.getByRole('dialog', { name: "CSV'den içe aktar" })
+  const dialog = page.getByRole('dialog', { name: 'Dosyadan içe aktar' })
   await dialog.getByLabel('Hangi kart?').selectOption({ label: 'Axess' })
   await dialog.getByLabel('CSV dosyası').setInputFiles({ name: 'axess.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf-8') })
   await expect(dialog.getByText('Kart: Axess')).toBeVisible()
