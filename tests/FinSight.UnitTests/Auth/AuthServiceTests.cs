@@ -22,7 +22,7 @@ public class AuthServiceTests
     private static readonly DateTimeOffset FixedNow = DateTimeOffset.Parse("2026-12-05T12:00:00Z");
     private const long UserId = 2;
     private const string Email = "mehmet@example.com";
-    private const string Password = "cok-uzun-bir-sifre-123";
+    private const string Password = "Cok-uzun-bir-sifre-123";
     private const string Hash = "$2a$10$fake-hash-for-test";
 
     private readonly IUserService _userService = Substitute.For<IUserService>();
@@ -319,9 +319,9 @@ public class AuthServiceTests
     public async Task ChangePassword_correctCurrentPassword_storesNewHash()
     {
         var identity = GivenLocalIdentity(passwordMatches: true);
-        _hasher.Hash("yeni-cok-uzun-sifre-456").Returns("new-hash");
+        _hasher.Hash("Yeni-cok-uzun-sifre-456").Returns("new-hash");
 
-        await _authService.ChangePasswordAsync(UserId, new ChangePasswordRequest(Password, null, "yeni-cok-uzun-sifre-456"));
+        await _authService.ChangePasswordAsync(UserId, new ChangePasswordRequest(Password, null, "Yeni-cok-uzun-sifre-456"));
 
         identity.PasswordHash.Should().Be("new-hash");
         await _refreshTokens.Received(1).RevokeAllForUserAsync(UserId, Arg.Any<CancellationToken>());
@@ -332,7 +332,7 @@ public class AuthServiceTests
     {
         var identity = GivenLocalIdentity(passwordMatches: false, password: "yanlis-sifre-123456");
 
-        var act = () => _authService.ChangePasswordAsync(UserId, new ChangePasswordRequest("yanlis-sifre-123456", null, "yeni-cok-uzun-sifre-456"));
+        var act = () => _authService.ChangePasswordAsync(UserId, new ChangePasswordRequest("yanlis-sifre-123456", null, "Yeni-cok-uzun-sifre-456"));
 
         await act.Should().ThrowAsync<InvalidCurrentPasswordException>();
         identity.PasswordHash.Should().Be(Hash);
@@ -572,9 +572,9 @@ public class AuthServiceTests
         _google.VerifyAsync("google-token", Arg.Any<CancellationToken>()).Returns(OwnGoogle);
         GivenLinkedGoogleIdentity();
         _identities.FindByUserIdAndProviderAsync(UserId, AuthProvider.LOCAL, Arg.Any<CancellationToken>()).Returns((UserIdentity?)null);
-        _hasher.Hash("yeni-cok-uzun-sifre-456").Returns("new-hash");
+        _hasher.Hash("Yeni-cok-uzun-sifre-456").Returns("new-hash");
 
-        await _authService.ChangePasswordAsync(UserId, new ChangePasswordRequest(null, "google-token", "yeni-cok-uzun-sifre-456"));
+        await _authService.ChangePasswordAsync(UserId, new ChangePasswordRequest(null, "google-token", "Yeni-cok-uzun-sifre-456"));
 
         var saved = SavedIdentity();
         saved.Provider.Should().Be(AuthProvider.LOCAL);
@@ -589,11 +589,11 @@ public class AuthServiceTests
         GivenLinkedGoogleIdentity();
         var winners = UserIdentity.Local(UserId, "winner-hash");
         _identities.FindByUserIdAndProviderAsync(UserId, AuthProvider.LOCAL, Arg.Any<CancellationToken>()).Returns((UserIdentity?)null, winners);
-        _hasher.Hash("yeni-cok-uzun-sifre-456").Returns("new-hash");
+        _hasher.Hash("Yeni-cok-uzun-sifre-456").Returns("new-hash");
         _identities.When(i => i.Add(Arg.Any<UserIdentity>())).Do(_ => throw new Microsoft.EntityFrameworkCore.DbUpdateException("save failed",
             new Npgsql.PostgresException("duplicate", "ERROR", "ERROR", "23505", constraintName: "uk_user_identities_user_provider")));
 
-        await _authService.ChangePasswordAsync(UserId, new ChangePasswordRequest(null, "google-token", "yeni-cok-uzun-sifre-456"));
+        await _authService.ChangePasswordAsync(UserId, new ChangePasswordRequest(null, "google-token", "Yeni-cok-uzun-sifre-456"));
 
         winners.PasswordHash.Should().Be("new-hash");
         _identities.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IUserIdentityRepository.Add)).Should().Be(1);
@@ -606,11 +606,11 @@ public class AuthServiceTests
         _google.VerifyAsync("google-token", Arg.Any<CancellationToken>()).Returns(OwnGoogle);
         GivenLinkedGoogleIdentity();
         _identities.FindByUserIdAndProviderAsync(UserId, AuthProvider.LOCAL, Arg.Any<CancellationToken>()).Returns((UserIdentity?)null);
-        _hasher.Hash("yeni-cok-uzun-sifre-456").Returns("new-hash");
+        _hasher.Hash("Yeni-cok-uzun-sifre-456").Returns("new-hash");
         _identities.When(i => i.Add(Arg.Any<UserIdentity>())).Do(_ => throw new Microsoft.EntityFrameworkCore.DbUpdateException("save failed",
             new Npgsql.PostgresException("duplicate", "ERROR", "ERROR", "23505", constraintName: "uk_users_email")));
 
-        var act = () => _authService.ChangePasswordAsync(UserId, new ChangePasswordRequest(null, "google-token", "yeni-cok-uzun-sifre-456"));
+        var act = () => _authService.ChangePasswordAsync(UserId, new ChangePasswordRequest(null, "google-token", "Yeni-cok-uzun-sifre-456"));
 
         await act.Should().ThrowAsync<Microsoft.EntityFrameworkCore.DbUpdateException>();
     }

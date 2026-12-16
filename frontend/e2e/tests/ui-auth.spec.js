@@ -102,9 +102,9 @@ test('kısa parola istek gönderilmeden yakalanır', async ({ page }) => {
   page.on('request', (r) => { if (r.url().endsWith('/api/auth/register')) registerCalls++ })
   await registerViaUi(page, { email: uniqueEmail('short'), password: 'kisa1' })
   await expect(page.locator('#password-err')).toHaveText('Parola 8 ile 72 karakter arasında olmalı')
-  await page.locator('#password').fill('rakamsiz parola')
+  await page.locator('#password').fill('Rakamsiz parola')
   await page.getByRole('button', { name: 'Hesap oluştur', exact: true }).click()
-  await expect(page.locator('#password-err')).toHaveText('Parolada en az bir rakam olmalı')
+  await expect(page.locator('#password-err')).toHaveText('Parolada büyük harf, küçük harf ve rakam olmalı')
   expect(registerCalls).toBe(0)
 })
 

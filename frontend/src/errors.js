@@ -31,7 +31,7 @@ const byMessage = {
   'Email must be at most 255 characters': 'E-posta en fazla 255 karakter olabilir',
   'Password is required': 'Parola zorunlu',
   'Password must be between 8 and 72 characters': 'Parola 8 ile 72 karakter arasında olmalı',
-  'Password must contain at least one digit': 'Parolada en az bir rakam olmalı',
+  'Password must contain an uppercase letter, a lowercase letter and a digit': 'Parolada büyük harf, küçük harf ve rakam olmalı',
   'Password must be at most 72 bytes': 'Parola en fazla 72 bayt olabilir',
   'Invalid email or password': 'E-posta veya parola hatalı.',
   'Account is scheduled for deletion': byCode.ACCOUNT_PENDING_DELETION,

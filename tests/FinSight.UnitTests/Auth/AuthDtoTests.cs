@@ -8,7 +8,7 @@ namespace FinSight.UnitTests.Auth;
 
 public class AuthDtoTests
 {
-    private const string LongPassword = "cok-uzun-bir-sifre-123";
+    private const string LongPassword = "Cok-uzun-bir-sifre-123";
 
     private static Dictionary<string, List<string>> Validate(object model) => ObjectValidator.Validate(model);
 
@@ -49,10 +49,10 @@ public class AuthDtoTests
     }
 
     [Fact]
-    public void RegisterAndChangePassword_withoutADigit_areRejected()
+    public void RegisterAndChangePassword_withoutRequiredCharacters_areRejected()
     {
-        Validate(new RegisterRequest("A", null, "a@example.com", "rakamsiz-sifre"))["password"].Should().Equal("Password must contain at least one digit");
-        Validate(new ChangePasswordRequest("eski", null, "rakamsiz-sifre"))["newPassword"].Should().Equal("Password must contain at least one digit");
+        Validate(new RegisterRequest("A", null, "a@example.com", "Rakamsiz-sifre"))["password"].Should().Equal("Password must contain an uppercase letter, a lowercase letter and a digit");
+        Validate(new ChangePasswordRequest("eski", null, "Rakamsiz-sifre"))["newPassword"].Should().Equal("Password must contain an uppercase letter, a lowercase letter and a digit");
     }
 
     [Fact]

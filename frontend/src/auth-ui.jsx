@@ -53,9 +53,16 @@ export function SamplePanel() {
   )
 }
 
+export function missingCharacter(password) {
+  if (!/\p{Lu}/u.test(password)) return 'Büyük harf ekle'
+  if (!/\p{Ll}/u.test(password)) return 'Küçük harf ekle'
+  if (!/[0-9]/.test(password)) return 'Rakam ekle'
+  return ''
+}
+
 export function PasswordStrength({ password }) {
   const length = password.length
-  const missing = length < 8 ? 'En az 8 karakter' : /[0-9]/.test(password) ? '' : 'En az bir rakam ekle'
+  const missing = length < 8 ? 'En az 8 karakter' : missingCharacter(password)
   const level = missing ? 0 : length < 15 ? 1 : 2
   const text = missing || ['', 'Yeterli', 'Güçlü'][level]
   return (

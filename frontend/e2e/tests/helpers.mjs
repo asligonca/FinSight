@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import crypto from 'node:crypto'
 
-export const PASSWORD = 'correct horse battery staple 42'
+export const PASSWORD = 'Correct horse battery staple 42'
 
 export function uniqueEmail(prefix = 'user') {
   return `${prefix}.${crypto.randomUUID().slice(0, 8)}@example.com`

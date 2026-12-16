@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../api.js'
-import { AuthShell, GoogleSignIn, PasswordStrength } from '../auth-ui.jsx'
+import { AuthShell, GoogleSignIn, PasswordStrength, missingCharacter } from '../auth-ui.jsx'
 import { Alert, Field, PasswordField } from '../components.jsx'
 import { errorText, translateMessage } from '../errors.js'
 
@@ -22,7 +22,7 @@ export default function Register() {
     const local = {}
     if (!form.firstName.trim()) local.firstName = ['First name is required']
     if (form.password.length < MIN) local.password = ['Password must be between 8 and 72 characters']
-    else if (!/[0-9]/.test(form.password)) local.password = ['Password must contain at least one digit']
+    else if (missingCharacter(form.password)) local.password = ['Password must contain an uppercase letter, a lowercase letter and a digit']
     if (Object.keys(local).length) return setErrors(local)
 
     setBusy(true)
@@ -51,7 +51,7 @@ export default function Register() {
         </div>
         <Field id="email" type="email" label="E-posta" autoComplete="email" maxLength={255} value={form.email} onChange={set('email')} error={first('email')} />
         <PasswordField id="password" label="Parola" autoComplete="new-password" maxLength={MAX}
-          hint="En az 8 karakter olmalı ve en az bir rakam içermeli. Uzun parolalar daha güvenlidir."
+          hint="En az 8 karakter olmalı; büyük harf, küçük harf ve rakam içermeli. Uzun parolalar daha güvenlidir."
           value={form.password} onChange={set('password')} error={first('password')}>
           <PasswordStrength password={form.password} />
         </PasswordField>

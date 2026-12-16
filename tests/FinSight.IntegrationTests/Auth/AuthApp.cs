@@ -18,8 +18,8 @@ namespace FinSight.IntegrationTests.Auth;
 
 internal sealed class AuthApp : IAsyncDisposable
 {
-    public const string Password = "cok-uzun-bir-sifre-123";
-    public const string NewPassword = "yeni-cok-uzun-sifre-456";
+    public const string Password = "Cok-uzun-bir-sifre-123";
+    public const string NewPassword = "Yeni-cok-uzun-sifre-456";
     public const string GoogleClientId = "finsight-test.apps.googleusercontent.com";
 
     private readonly WebApplicationFactory<Program> _factory;

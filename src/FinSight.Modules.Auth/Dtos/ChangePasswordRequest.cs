@@ -9,7 +9,7 @@ public sealed record ChangePasswordRequest(
     [property: NotBlank("New password is required")]
     [property: PasswordSize]
     [property: PasswordBytes]
-    [property: PasswordDigit]
+    [property: PasswordCharacters]
     string NewPassword)
 {
     [JsonIgnore]

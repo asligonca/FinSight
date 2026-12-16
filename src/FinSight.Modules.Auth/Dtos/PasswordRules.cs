@@ -11,7 +11,7 @@ public static class PasswordRules
 
     public const string BytesMessage = "Password must be at most 72 bytes";
 
-    public const string DigitMessage = "Password must contain at least one digit";
+    public const string CharactersMessage = "Password must contain an uppercase letter, a lowercase letter and a digit";
 
     public const int MaxUtf8Bytes = 72;
 
@@ -21,9 +21,10 @@ public static class PasswordRules
 
     public static bool IsByteLimitValid(string password) => !IsLengthValid(password) || Utf8ByteCount(password) <= MaxUtf8Bytes;
 
-    public static bool IsValid(string password) => IsLengthValid(password) && IsByteLimitValid(password) && HasDigit(password);
+    public static bool IsValid(string password) => IsLengthValid(password) && IsByteLimitValid(password) && HasRequiredCharacters(password);
 
-    public static bool HasDigit(string password) => password.Any(char.IsAsciiDigit);
+    public static bool HasRequiredCharacters(string password) 
+        => password.Any(char.IsUpper) && password.Any(char.IsLower) && password.Any(char.IsAsciiDigit);
 }
 
 public sealed class PasswordSizeAttribute() : FieldRuleAttribute(PasswordRules.SizeMessage)
@@ -36,8 +37,8 @@ public sealed class PasswordBytesAttribute() : FieldRuleAttribute(PasswordRules.
     public override bool IsValid(object? value) => value is not string s || PasswordRules.IsByteLimitValid(s);
 }
 
-public sealed class PasswordDigitAttribute() : FieldRuleAttribute(PasswordRules.DigitMessage)
+public sealed class PasswordCharactersAttribute() : FieldRuleAttribute(PasswordRules.CharactersMessage)
 {
     public override bool IsValid(object? value)
-        => value is not string s || !PasswordRules.IsLengthValid(s) || !PasswordRules.IsByteLimitValid(s) || PasswordRules.HasDigit(s);
+        => value is not string s || !PasswordRules.IsLengthValid(s) || !PasswordRules.IsByteLimitValid(s) || PasswordRules.HasRequiredCharacters(s);
 }
