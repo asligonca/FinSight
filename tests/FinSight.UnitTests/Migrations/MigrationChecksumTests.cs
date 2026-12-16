@@ -87,6 +87,7 @@ public class MigrationChecksumTests
     [InlineData("0008_add_transaction_imports.sql", 119979310)]
     [InlineData("0009_add_finance_integrity.sql", -1028050283)]
     [InlineData("0010_create_budgets.sql", 2061780008)]
+    [InlineData("0011_add_budget_integrity.sql", -1224970239)]
     public void Compute_embeddedMigrations_matchKnownChecksums(string file, int expected)
     {
         var script = MigrationScript.LoadEmbedded(typeof(FinSight.Api.Startup.StartupDatabase).Assembly).Single(s => s.Script == file);
