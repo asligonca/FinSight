@@ -18,6 +18,8 @@ public static class ModuleRegistration
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddScoped<ICategoryRepository, CategoryRepository>();
         services.TryAddScoped<ICategoryService, CategoryService>();
+        services.TryAddScoped<ITransactionRepository, TransactionRepository>();
+        services.TryAddScoped<ITransactionService, TransactionService>();
 
         return services.AddFinanceWebServices();
     }
@@ -26,6 +28,7 @@ public static class ModuleRegistration
     {
         services.AddControllers().AddApplicationPart(typeof(ModuleRegistration).Assembly);
         services.TryAddSingleton<CategoryRequestParser>();
+        services.TryAddSingleton<TransactionRequestParser>();
 
         services.AddExceptionProblem<CategoryNotFoundException>(_ =>
             new ProblemResponse(404, "Not Found", "Category not found").WithProperty("code", "CATEGORY_NOT_FOUND"));
@@ -34,6 +37,13 @@ public static class ModuleRegistration
         services.AddExceptionProblem<CategoryInUseException>(_ =>
             new ProblemResponse(409, "Category In Use", "Category has transactions").WithProperty("code", "CATEGORY_IN_USE"));
         services.AddExceptionProblem<CategoryValidationException>(e => ValidationProblem.Create(e.Errors));
+        services.AddExceptionProblem<TransactionNotFoundException>(_ =>
+            new ProblemResponse(404, "Not Found", "Transaction not found").WithProperty("code", "TRANSACTION_NOT_FOUND"));
+        services.AddExceptionProblem<CategoryTypeMismatchException>(_ =>
+            new ProblemResponse(400, "Category Type Mismatch", "Transaction type must match the category type").WithProperty("code", "CATEGORY_TYPE_MISMATCH"));
+        services.AddExceptionProblem<CategoryArchivedException>(_ =>
+            new ProblemResponse(400, "Category Archived", "Category is archived").WithProperty("code", "CATEGORY_ARCHIVED"));
+        services.AddExceptionProblem<TransactionValidationException>(e => ValidationProblem.Create(e.Errors));
         return services;
     }
 }

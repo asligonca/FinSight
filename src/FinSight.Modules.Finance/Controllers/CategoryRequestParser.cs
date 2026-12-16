@@ -156,7 +156,7 @@ public sealed partial class CategoryRequestParser
         return text;
     }
 
-    private static CategoryType? ParseType(JsonElement value, Dictionary<string, List<string>> errors)
+    internal static CategoryType? ParseType(JsonElement value, Dictionary<string, List<string>> errors)
     {
         if (!JsonBody.TryReadText(value, "type", errors, out var text))
         {
