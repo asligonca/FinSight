@@ -158,8 +158,9 @@ public class TransactionSummaryApiTests(PostgresTemplateFixture fixture)
     {
         var (db, userId, _, _) = await SeedAsync();
         await using var _db = db;
-        var archived = await InsertCategoryAsync(db, userId, "Eski", archived: true, color: "#112233", icon: "gift");
+        var archived = await InsertCategoryAsync(db, userId, "Eski", color: "#112233", icon: "gift");
         await InsertTransactionAsync(db, userId, archived, "2026-05-09", 25m);
+        await db.ExecuteAsync("UPDATE categories SET archived_at=now() WHERE id=@id", ("id", archived));
         await using var factory = Factory(db);
 
         var body = await SummaryAsync(factory, userId, "2026-05");
