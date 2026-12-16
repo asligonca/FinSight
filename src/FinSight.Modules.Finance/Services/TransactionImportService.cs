@@ -217,11 +217,16 @@ internal sealed class TransactionImportService(
         {
             return categoryId;
         }
+        var ofType = categories.Where(c => c.Type == type).Select(c => (c.Id, c.Name)).ToList();
+        if (CategoryKeywords.Match(row.Description, type, ofType) is { } keywordMatch)
+        {
+            return keywordMatch;
+        }
         if (TransferHints.LooksLikeTransfer(row.Description))
         {
-            return TransferHints.Category(categories.Where(c => c.Type == type).Select(c => (c.Id, c.Name)));
+            return TransferHints.Category(ofType);
         }
-        return null;
+        return CategoryKeywords.Other(ofType);
     }
 
     private static string NormalizeFileName(string fileName)
