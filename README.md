@@ -2,7 +2,7 @@
 
 Gelir ve giderleri takip etmek, harcamaları analiz etmek ve gelecek ayın bütçesini tahmin etmek için tasarlanan kişisel finans web uygulaması.
 
-> **Durum:** Kimlik doğrulama, kullanıcı ve finans (işlem + kategori) modülleri hazır. Bütçe ve analiz henüz yok.
+> **Durum:** Kimlik doğrulama ve kullanıcı modülleri hazır. Finans modülleri (işlem, kategori, bütçe, analiz) henüz yok.
 
 ## Özellikler
 
@@ -14,14 +14,11 @@ Gelir ve giderleri takip etmek, harcamaları analiz etmek ve gelecek ayın büt�
 - Parola ve e-posta değiştirme, tüm cihazlardan çıkış
 - Hesap silme isteği (bekleme süresi, geri alma) ve süresi dolan hesapların otomatik temizliği
 - E-postasını 7 gün içinde doğrulamayan hesapların otomatik silinmesi (`ACCOUNT_UNVERIFIED_TTL`)
-- Gelir ve gider kaydı: ekleme, düzenleme, silme; tarih, tür, kategori ve açıklamaya göre filtreleme
-- Kategoriler: varsayılan set, renk ve ikonla özelleştirme, arşivleme
-- Aylık özet: gelir, gider, kalan, kategori payları ve önceki ay karşılaştırması
-- Bankadan ya da Excel'den CSV ile içe aktarma: önizleme, kategori önerisi, tekrarları atlama, geri alma
 - Tamamen Türkçe React arayüzü
 
 **Planlanan**
 
+- Gelir ve gider yönetimi, harcama kategorileri
 - Aylık bütçe oluşturma ve geçmiş verilere dayalı tahmin
 - Grafiklerle analiz ve raporlama
 
@@ -42,7 +39,8 @@ Modül
 |---|---|---|
 | Auth | Hazır | Kimlik doğrulama, JWT, refresh token, Google ile giriş, e-posta doğrulama |
 | User | Hazır | Profil ve hesap yönetimi |
-| Finance | Hazır | Gelir ve gider işlemleri, kategori yönetimi, aylık özet |
+| Transaction | Planlanıyor | Gelir ve gider işlemleri |
+| Category | Planlanıyor | Kategori yönetimi |
 | Budget | Planlanıyor | Bütçe yönetimi ve tahmini |
 | Analytics | Planlanıyor | Finansal analiz ve raporlama |
 
@@ -64,8 +62,7 @@ FinSight/
 │   ├── FinSight.Api/               # Giriş noktası, güvenlik hattı, migration'lar (Database/Migrations)
 │   ├── FinSight.SharedKernel/      # Ortak altyapı: ayarlar, kalıcılık, hata biçimi, doğrulama
 │   ├── FinSight.Modules.Auth/
-│   ├── FinSight.Modules.User/
-│   └── FinSight.Modules.Finance/   # Kategoriler, işlemler, aylık özet
+│   └── FinSight.Modules.User/
 ├── tests/
 │   ├── FinSight.UnitTests/
 │   ├── FinSight.IntegrationTests/
@@ -74,29 +71,6 @@ FinSight/
 ├── compose.yaml                    # PostgreSQL, Mailpit, API (ve isteğe bağlı web)
 └── .env.example                    # Ayar şablonu (gerçek değerler .env'de, commitlenmez)
 ```
-
-## Finans API'si
-
-Bütün uçlar oturum ister ve yalnızca oturumdaki kullanıcının verisine erişir. Başka bir kullanıcının kaydı `404` döner. Tutarlar her zaman pozitiftir; gelir mi gider mi olduğunu `type` (`INCOME` / `EXPENSE`) söyler. Tarihler `YYYY-MM-DD`.
-
-| Uç | Açıklama |
-|---|---|
-| `GET /api/categories?type=&includeArchived=` | Kategoriler (ilk çağrıda varsayılan set oluşturulur) |
-| `POST /api/categories` | `{ name, type, color, icon }` → `201` |
-| `PATCH /api/categories/{id}` | `{ name?, color?, icon? }` (tür değişmez) |
-| `POST /api/categories/{id}/archive` · `/unarchive` | `204` |
-| `DELETE /api/categories/{id}` | `204`; işlemi varsa `409 CATEGORY_IN_USE` |
-| `GET /api/transactions?from=&to=&type=&categoryId=&q=&page=&pageSize=` | `{ items, page, pageSize, totalCount }` |
-| `GET /api/transactions/{id}` | Tek işlem |
-| `POST /api/transactions` | `{ type, amount, occurredOn, categoryId, description? }` → `201` |
-| `PATCH /api/transactions/{id}` | Sadece gönderilen alanlar değişir |
-| `DELETE /api/transactions/{id}` | `204` |
-| `GET /api/transactions/summary?month=YYYY-MM` | Aylık özet |
-| `POST /api/transactions/imports/preview` | CSV dosyası (`multipart/form-data`, alan `file`) → önizleme, veritabanına yazmaz |
-| `POST /api/transactions/imports` | Önizlemede seçilen satırları aktarır; daha önce aktarılanları atlar |
-| `GET /api/transactions/imports` · `DELETE /api/transactions/imports/{id}` | İçe aktarma geçmişi ve geri alma |
-
-İş kuralı hata kodları: `CATEGORY_NAME_TAKEN` (409), `CATEGORY_IN_USE` (409), `CATEGORY_TYPE_MISMATCH` (400), `CATEGORY_ARCHIVED` (400), `CATEGORY_NOT_FOUND` / `TRANSACTION_NOT_FOUND` / `IMPORT_NOT_FOUND` (404).
 
 ## Kurulum
 

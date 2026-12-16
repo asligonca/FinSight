@@ -1,11 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../api.js'
 import { useAuth } from '../auth.jsx'
-import { Alert, CategoryBadge, Field, Icon, Layout, initials } from '../components.jsx'
-import { currentMonth } from '../dates.js'
-import { SESSION_EXPIRED, errorText, translateMessage } from '../errors.js'
-import { formatMoney } from '../money.js'
+import { Alert, Field, Icon, Layout, initials } from '../components.jsx'
+import { errorText, translateMessage } from '../errors.js'
 
 const fmt = (opts) => new Intl.DateTimeFormat('tr-TR', opts)
 const longDate = fmt({ dateStyle: 'long' })
@@ -44,6 +41,7 @@ function SessionCard({ expiresAt, ttlMs, onLogout }) {
 }
 
 const NEXT = [
+  ['list', 'Gelir ve giderler', 'İşlemlerini kategorilere göre kaydet.'],
   ['wallet', 'Aylık bütçeler', 'Her kategori için harcama limiti.'],
   ['chart', 'Finansal sağlık raporları', 'Aylık trendler ve dağılımlar.'],
 ]
@@ -232,98 +230,6 @@ function ProfileCard({ profile }) {
   )
 }
 
-const shareFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-
-function MonthStat({ label, value }) {
-  const negative = Number(value) < 0
-  return (
-    <div className="month-stat">
-      <span className="stat-label">{label}</span>
-      <strong className={negative ? 'neg' : undefined}>{negative ? `−${formatMoney(Math.abs(Number(value)))}` : formatMoney(value)}</strong>
-    </div>
-  )
-}
-
-function MonthCard() {
-  const { token, logout } = useAuth()
-  const navigate = useNavigate()
-  const [summary, setSummary] = useState(null)
-  const [error, setError] = useState(null)
-  const [reload, setReload] = useState(0)
-
-  useEffect(() => {
-    let live = true
-    setError(null)
-    api.monthlySummary(token, currentMonth())
-      .then((s) => { if (live) setSummary(s) })
-      .catch((err) => {
-        if (!live) return
-        if (err?.status === 401) { logout(SESSION_EXPIRED); return }
-        setError(err)
-      })
-    return () => { live = false }
-  }, [token, logout, reload])
-
-  const top = summary ? summary.byCategory.filter((c) => c.type === 'EXPENSE').slice(0, 3) : []
-
-  let body
-  if (error) {
-    body = (
-      <div className="month-state">
-        <Alert>Bu ayın özeti yüklenemedi.</Alert>
-        <button type="button" className="btn btn-line btn-sm" onClick={() => setReload((n) => n + 1)}><Icon name="refresh" size={15} />Tekrar dene</button>
-      </div>
-    )
-  } else if (!summary) {
-    body = (
-      <div className="month-skeleton" role="status" aria-label="Bu ayın özeti yükleniyor">
-        <i className="sk sk-row" /><i className="sk sk-row" />
-      </div>
-    )
-  } else if (summary.transactionCount === 0) {
-    body = (
-      <div className="empty month-empty">
-        <div className="bars" aria-hidden="true"><i /><i /><i /><i /><i /><i /><span><Icon name="chart" size={18} /></span></div>
-        <h3>Henüz işlem yok</h3>
-        <p>İşlem eklediğinde bakiyen, gelirin ve giderin burada görünecek.</p>
-        <button type="button" className="btn btn-solid" onClick={() => navigate('/transactions?new=1')}><Icon name="plus" size={16} />İlk işlemini ekle</button>
-      </div>
-    )
-  } else {
-    body = (
-      <>
-        <div className="month-stats">
-          <MonthStat label="Gelir" value={summary.income} />
-          <MonthStat label="Gider" value={summary.expense} />
-          <MonthStat label="Kalan" value={summary.balance} />
-        </div>
-        {top.length > 0 && (
-          <div className="month-top">
-            <h3 id="top-h">En çok harcanan</h3>
-            <ul aria-labelledby="top-h">
-              {top.map((c) => (
-                <li key={c.categoryId}>
-                  <CategoryBadge icon={c.icon} color={c.color} size={32} />
-                  <span className="month-top-name">{c.name}</span>
-                  <span className="month-top-amount"><b>{formatMoney(c.total)}</b><small>%{shareFormat.format(Number(c.share))}</small></span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        <Link to="/transactions" className="btn btn-line btn-block">Tüm işlemler<Icon name="arrowRight" size={16} /></Link>
-      </>
-    )
-  }
-
-  return (
-    <section className="card" aria-labelledby="month-h" aria-busy={!summary && !error}>
-      <div className="card-head"><h2 id="month-h">Bu ay</h2></div>
-      {body}
-    </section>
-  )
-}
-
 function Skeleton() {
   return (
     <div className="wrap account" role="status" aria-label="Hesabın yükleniyor">
@@ -366,7 +272,14 @@ export default function Account() {
         <div className="account-grid">
           <div className="col">
             {!profile.emailVerified && <VerifyCard profile={profile} />}
-            <MonthCard />
+            <section className="card" aria-labelledby="month-h">
+              <div className="card-head"><h2 id="month-h">Bu ay</h2><span className="chip">Yakında</span></div>
+              <div className="empty">
+                <div className="bars" aria-hidden="true"><i /><i /><i /><i /><i /><i /><span><Icon name="chart" size={18} /></span></div>
+                <h3>Henüz işlem yok</h3>
+                <p>İşlemler açıldığında bakiyen, gelirin ve giderin burada görünecek.</p>
+              </div>
+            </section>
             <ProfileCard profile={profile} />
           </div>
           <div className="col">

@@ -5,7 +5,6 @@ COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/FinSight.SharedKernel/FinSight.SharedKernel.csproj src/FinSight.SharedKernel/
 COPY src/FinSight.Modules.User/FinSight.Modules.User.csproj src/FinSight.Modules.User/
 COPY src/FinSight.Modules.Auth/FinSight.Modules.Auth.csproj src/FinSight.Modules.Auth/
-COPY src/FinSight.Modules.Finance/FinSight.Modules.Finance.csproj src/FinSight.Modules.Finance/
 COPY src/FinSight.Api/FinSight.Api.csproj src/FinSight.Api/
 RUN dotnet restore src/FinSight.Api/FinSight.Api.csproj
 COPY src/ src/
