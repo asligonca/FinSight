@@ -305,8 +305,9 @@ public class TransactionApiTests(PostgresTemplateFixture fixture)
     {
         var (db, userId, _, _) = await SeedAsync();
         await using var _db = db;
-        var archived = await InsertCategoryAsync(db, userId, "Eski", archived: true, color: "#112233", icon: "gift");
+        var archived = await InsertCategoryAsync(db, userId, "Eski", color: "#112233", icon: "gift");
         var id = await InsertTransactionAsync(db, userId, archived, "2026-05-17");
+        await db.ExecuteAsync("UPDATE categories SET archived_at=now() WHERE id=@id", ("id", archived));
         await using var factory = Factory(db);
 
         var response = await factory.CreateClient().SendAsync(Request(factory, HttpMethod.Patch, "/api/transactions/" + id, userId, "{\"amount\":77}"));
@@ -554,8 +555,9 @@ public class TransactionApiTests(PostgresTemplateFixture fixture)
     {
         var (db, userId, _, _) = await SeedAsync();
         await using var _db = db;
-        var archived = await InsertCategoryAsync(db, userId, "Eski kategori", archived: true, color: "#112233", icon: "gift");
+        var archived = await InsertCategoryAsync(db, userId, "Eski kategori", color: "#112233", icon: "gift");
         await InsertTransactionAsync(db, userId, archived, "2026-05-17");
+        await db.ExecuteAsync("UPDATE categories SET archived_at=now() WHERE id=@id", ("id", archived));
         await using var factory = Factory(db);
 
         var response = await factory.CreateClient().SendAsync(Request(factory, HttpMethod.Get, "/api/transactions", userId));
