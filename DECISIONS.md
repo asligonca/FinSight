@@ -46,40 +46,39 @@ Uygulama, tek parça çalışan ama iş alanlarına göre ayrı projelere bölü
 
 ```mermaid
 flowchart TB
-    subgraph Client["Tarayıcı"]
-        UI["React arayüzü<br/>sayfalar, auth bağlamı, api.js"]
+    ui["React arayüzü (tarayıcı)"]
+
+    subgraph api["FinSight.Api - tek süreç"]
+        pipe["İstek hattı: yol filtresi, güvenlik başlıkları, ProblemDetails, JWT"]
+        auth["Auth: giriş, JWT, refresh token, Google, e-posta doğrulama"]
+        usr["User: profil, hesap silme"]
+        fin["Finance: kategoriler, işlemler, aylık özet, CSV"]
+        bud["Budget: bütçeler, tahmin"]
+        ana["Analytics: dönem analizi, sağlık puanı"]
+        kernel["SharedKernel: ayarlar, DbContext, UnitOfWork, olaylar, migration, cron"]
     end
 
-    subgraph Api["FinSight.Api (tek süreç)"]
-        direction TB
-        Pipeline["İstek hattı<br/>yol filtresi, güvenlik başlıkları,<br/>ProblemDetails, JWT doğrulama"]
+    db[("PostgreSQL")]
+    smtp["SMTP sunucusu"]
+    google["Google OIDC"]
 
-        subgraph Modules["Modüller"]
-            direction LR
-            Auth["Auth<br/>giriş, JWT, refresh token,<br/>Google, e-posta doğrulama"]
-            User["User<br/>profil, hesap silme"]
-            Finance["Finance<br/>kategoriler, işlemler,<br/>aylık özet, CSV içe aktarma"]
-            Budget["Budget<br/>bütçeler, tahmin"]
-            Analytics["Analytics<br/>dönem analizi,<br/>sağlık puanı"]
-        end
-
-        Kernel["SharedKernel<br/>ayarlar, DbContext, UnitOfWork,<br/>domain event'ler, migration, cron, hata biçimi"]
-    end
-
-    DB[("PostgreSQL")]
-    SMTP["SMTP sunucusu"]
-    Google["Google OIDC"]
-
-    UI -- "HTTPS /api (JSON)" --> Pipeline
-    Pipeline --> Auth & User & Finance & Budget & Analytics
-    Auth -- "servis arayüzü" --> User
-    Budget -- "servis arayüzü" --> Finance
-    Analytics -- "servis arayüzü" --> Finance
-    Auth & User & Finance & Budget --> Kernel
-    Analytics --> Kernel
-    Kernel --> DB
-    Auth -. "doğrulama e-postası" .-> SMTP
-    Auth -. "ID token anahtarları" .-> Google
+    ui -->|"HTTPS /api"| pipe
+    pipe --> auth
+    pipe --> usr
+    pipe --> fin
+    pipe --> bud
+    pipe --> ana
+    auth -->|"servis arayüzü"| usr
+    bud -->|"servis arayüzü"| fin
+    ana -->|"servis arayüzü"| fin
+    auth --> kernel
+    usr --> kernel
+    fin --> kernel
+    bud --> kernel
+    ana --> kernel
+    kernel --> db
+    auth -.->|"doğrulama e-postası"| smtp
+    auth -.->|"ID token anahtarları"| google
 ```
 
 ### 2.1 Modül içi katmanlar
@@ -89,7 +88,7 @@ flowchart LR
     C["Controllers<br/>HTTP, istek ayrıştırma"] --> S["Services<br/>iş kuralları, transaction"]
     S --> R["Repositories<br/>EF Core sorguları"]
     R --> E["Entities<br/>internal, public setter yok"]
-    C -. "yalnızca" .-> D["Dtos"]
+    C -.->|"yalnızca"| D["Dtos"]
     S --> D
 ```
 
@@ -183,7 +182,6 @@ flowchart LR
     Browser["Kullanıcının tarayıcısı"]
 
     subgraph Host["Sunucu / geliştirici makinesi (Docker)"]
-        direction LR
         Proxy["Ters vekil (TLS, HSTS, rate limit)<br/>üretimde eklenir"]
         Web["finsight-web<br/>nginx-unprivileged<br/>React build + /api yönlendirme<br/>127.0.0.1:3000 → 8080"]
         ApiC["finsight-api<br/>ASP.NET Core, .NET 10<br/>127.0.0.1:8080"]
@@ -194,13 +192,13 @@ flowchart LR
     Google["Google OIDC<br/>accounts.google.com"]
     RealSmtp["Gerçek SMTP<br/>(üretimde, ör. Gmail)"]
 
-    Browser -- HTTPS --> Proxy
-    Proxy -- HTTP --> Web
-    Web -- "/api/*" --> ApiC
-    ApiC -- "TCP 5432, Npgsql" --> Pg
-    ApiC -- "SMTP" --> Mail
-    ApiC -. "üretimde" .-> RealSmtp
-    ApiC -. "imza anahtarları" .-> Google
+    Browser -->|"HTTPS"| Proxy
+    Proxy -->|"HTTP"| Web
+    Web -->|"/api/*"| ApiC
+    ApiC -->|"TCP 5432, Npgsql"| Pg
+    ApiC -->|"SMTP"| Mail
+    ApiC -.->|"üretimde"| RealSmtp
+    ApiC -.->|"imza anahtarları"| Google
 ```
 
 | Ortam | Nasıl çalışır |
