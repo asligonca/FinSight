@@ -38,6 +38,17 @@ const ICONS = {
   tag: 'M3 12V3h9l9 9-9 9zM7.5 7.5h.01',
   car: 'M5 16l1.5-5h11L19 16M5 16h14v3H5zM7 19v2M17 19v2',
   film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4',
+  receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  heart: 'M12 20s-8-4.7-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15.3 12 20 12 20z',
+  shirt: 'M8 4L3 7l2 4 3-1v10h8V10l3 1 2-4-5-3a4 4 0 0 1-8 0z',
+  briefcase: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16',
+  gift: 'M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7C9 7 8 3.5 10 3.5S12 7 12 7zM12 7c3 0 4-3.5 2-3.5S12 7 12 7z',
+  book: 'M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h10',
+  plane: 'M3 13l18-8-6 15-3-6zM12 14l9-9',
+  phone: 'M8 3h8v18H8zM11 18h2',
+  paw: 'M12 13c3 0 5 2.5 5 4.500a2.5 2.5 0 0 1-3 2.300 5 5 0 0 0-4 0 2.5 2.5 0 0 1-3-2.300C7 15.500 9 13 12 13zM6 10h.01M10 7h.01M14 7h.01M18 10h.01',
+  ball: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18M3 12h18M6 5.500c3 3 3 10 0 13M18 5.500c-3 3-3 10 0 13',
+  dots: 'M6 12h.01M12 12h.01M18 12h.01',
   spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
 }
 
@@ -46,6 +57,39 @@ export function Icon({ name, size = 18, className }) {
     <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={ICONS[name]} />
     </svg>
+  )
+}
+
+export const CATEGORY_ICONS = ['cart', 'receipt', 'car', 'coffee', 'home', 'heart', 'film', 'shirt', 'wallet', 'briefcase', 'gift', 'trend', 'tag', 'book', 'plane', 'phone', 'bolt', 'paw', 'ball', 'dots']
+
+export const ICON_LABELS = {
+  cart: 'Alışveriş',
+  receipt: 'Fatura',
+  car: 'Ulaşım',
+  coffee: 'Kahve',
+  home: 'Ev',
+  heart: 'Sağlık',
+  film: 'Eğlence',
+  shirt: 'Giyim',
+  wallet: 'Cüzdan',
+  briefcase: 'İş',
+  gift: 'Hediye',
+  trend: 'Yatırım',
+  tag: 'Etiket',
+  book: 'Eğitim',
+  plane: 'Seyahat',
+  phone: 'Telefon',
+  bolt: 'Enerji',
+  paw: 'Evcil hayvan',
+  ball: 'Spor',
+  dots: 'Diğer',
+}
+
+export function CategoryBadge({ icon, color, size = 36 }) {
+  return (
+    <span className="cat-badge" style={{ width: size, height: size, borderRadius: '50%', background: color || '#757575', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+      <Icon name={ICONS[icon] ? icon : 'dots'} size={Math.round(size * 0.55)} />
+    </span>
   )
 }
 
@@ -102,6 +146,8 @@ function UserMenu({ profile }) {
       {open && (
         <div className="menu" role="menu">
           <div className="menu-head"><strong>{full}</strong><span>{profile?.email}</span></div>
+          <Link to="/transactions" role="menuitem"><Icon name="list" />İşlemler</Link>
+          <Link to="/categories" role="menuitem"><Icon name="tag" />Kategoriler</Link>
           <Link to="/account" role="menuitem"><Icon name="user" />Hesabım</Link>
           <button type="button" role="menuitem" className="menu-danger" onClick={() => logout()}><Icon name="logout" />Çıkış yap</button>
         </div>
@@ -122,6 +168,7 @@ export function Header() {
         <Logo />
         <nav className="nav-links" aria-label="Ana menü">
           {SECTIONS.map(([label, id]) => <Link key={id} to={`/#${id}`}>{label}</Link>)}
+          {token && <Link to="/transactions">İşlemler</Link>}
         </nav>
         <div className="header-right">
           {token ? (
@@ -142,6 +189,8 @@ export function Header() {
           {SECTIONS.map(([label, id]) => <Link key={id} to={`/#${id}`}>{label}</Link>)}
           {token ? (
             <>
+              <Link to="/transactions">İşlemler</Link>
+              <Link to="/categories">Kategoriler</Link>
               <Link to="/account">Hesabım</Link>
               <button type="button" onClick={() => logout()}>Çıkış yap</button>
             </>
