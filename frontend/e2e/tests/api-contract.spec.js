@@ -60,7 +60,7 @@ test('register returns 201; a duplicate gets the identical 201 body and no secon
   expect(created).toEqual({ email })
   await waitForMail(email)
 
-  const res = await request.post('/api/auth/register', { data: { firstName: 'Mallory', email: email.toUpperCase(), password: 'another-long-password-123' } })
+  const res = await request.post('/api/auth/register', { data: { firstName: 'Mallory', email: email.toUpperCase(), password: 'Another-long-password-123' } })
   expect(res.status()).toBe(201)
   expect(await res.json()).toEqual(created)
 
@@ -70,7 +70,7 @@ test('register returns 201; a duplicate gets the identical 201 body and no secon
   expect(await waitForMail(email)).toHaveLength(1)
 
   await login(request, email)
-  const bad = await request.post('/api/auth/login', { data: { email, password: 'another-long-password-123' } })
+  const bad = await request.post('/api/auth/login', { data: { email, password: 'Another-long-password-123' } })
   expect(bad.status()).toBe(401)
 })
 
