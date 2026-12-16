@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { clearMail, verificationLink, waitForMail } from '../support/mail.mjs'
-import { PASSWORD, field, loginViaUi, registerViaApi, registerViaUi, uniqueEmail } from './helpers.mjs'
+import { PASSWORD, categoriesViaApi, createTransactionViaApi, dayIso, field, loginViaUi, openLoggedIn, registerViaApi, registerViaUi, setupUser, uniqueEmail } from './helpers.mjs'
 
 test.beforeEach(async () => {
   await clearMail()
@@ -163,6 +163,31 @@ test('giriş yapmış kullanıcı ana sayfada kayıt ve giriş çağrıları yer
 
   await page.getByRole('main').getByRole('link', { name: 'İşlemlerime git' }).first().click()
   await expect(page).toHaveURL(/\/transactions$/)
+})
+
+test('girişli ana sayfa örnek değil kullanıcının kendi verilerini gösterir', async ({ page, request }) => {
+  const { email, auth } = await setupUser(request, 'own')
+  const categories = await categoriesViaApi(request, auth)
+  const market = categories.find((c) => c.name === 'Market')
+  const salary = categories.find((c) => c.name === 'Maaş')
+  await createTransactionViaApi(request, auth, { type: 'EXPENSE', amount: '321.00', occurredOn: dayIso(0), categoryId: market.id, description: 'Kendi alışverişim' })
+  await createTransactionViaApi(request, auth, { type: 'INCOME', amount: '1000.00', occurredOn: dayIso(0), categoryId: salary.id, description: 'Kendi maaşım' })
+  await openLoggedIn(page, email, '/')
+
+  await expect(page.getByText('Kendi alışverişim')).toBeVisible()
+  await expect(page.getByText('Kendi maaşım')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Bu ay, senin rakamlarınla' })).toBeVisible()
+  await expect(page.getByText('Elektrik faturası')).toHaveCount(0)
+  await expect(page.getByText('₺42.500')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Üç adımda kontrol sende' })).toBeVisible()
+})
+
+test('işlemi olmayan kullanıcı ana sayfada boş durum görür', async ({ page, request }) => {
+  const { email } = await setupUser(request, 'ownempty')
+  await openLoggedIn(page, email, '/')
+
+  await expect(page.getByText('Bu ay henüz işlem yok')).toBeVisible()
+  await expect(page.getByText('₺42.500')).toHaveCount(0)
 })
 
 test('tanımsız rota 404 sayfası gösterir', async ({ page }) => {

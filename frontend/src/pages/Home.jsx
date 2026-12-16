@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth.jsx'
 import { Icon, Layout } from '../components.jsx'
 import '../landing.css'
+import { MyInsights, MyLedger, useMyData } from './MyHome.jsx'
 
 const CTA = 'Ücretsiz hesap aç'
 const OPEN_APP = 'İşlemlerime git'
@@ -135,6 +136,7 @@ const FAQ = [
 export default function Home() {
   const { token } = useAuth()
   const signedIn = Boolean(token)
+  const mine = useMyData(signedIn)
   const steps = [signedIn ? SIGNED_IN_STEP : SIGN_UP_STEP, ...STEPS]
   const faq = FAQ.map(([q, a], i) => (i === 2 && !signedIn ? [q, a + SIGN_UP_NOTE] : [q, a]))
   return (
@@ -150,27 +152,29 @@ export default function Home() {
                 : <Link to="/register" className="btn btn-solid btn-xl">{CTA}</Link>}
               <a href="#nasil-calisir" className="btn btn-line btn-xl">Nasıl çalışır?</a>
             </div>
-            <p className="lp-assure">Ücretsiz. Banka şifresi istemez. Tamamen Türkçe.</p>
+            {!signedIn && <p className="lp-assure">Ücretsiz. Banka şifresi istemez. Tamamen Türkçe.</p>}
           </div>
-          <Ledger />
+          {signedIn ? <MyLedger data={mine} /> : <Ledger />}
         </div>
       </section>
 
       <section id="ozellikler" className="lp-section lp-features-sec" aria-labelledby="f-h">
         <div className="wrap lp-split">
           <header className="lp-head">
-            <h2 id="f-h">Paranla ilgili bilmen gereken her şey, tek ekranda</h2>
-            <p className="lp-sub">Excel tablolarına, not defterlerine ve banka ekstrelerine dağılmış hesapları tek yerde topla.</p>
+            <h2 id="f-h">{signedIn ? 'Bu ay, senin rakamlarınla' : 'Paranla ilgili bilmen gereken her şey, tek ekranda'}</h2>
+            <p className="lp-sub">{signedIn ? 'Aşağıdaki her şey yalnızca senin işlemlerinden hesaplanır.' : 'Excel tablolarına, not defterlerine ve banka ekstrelerine dağılmış hesapları tek yerde topla.'}</p>
           </header>
-          <ul className="lp-features">
-            {FEATURES.map(([title, text, mock]) => (
-              <li key={title} className="lp-feature">
-                <h3>{title}</h3>
-                <p>{text}</p>
-                {mock}
-              </li>
-            ))}
-          </ul>
+          {signedIn ? <MyInsights data={mine} /> : (
+            <ul className="lp-features">
+              {FEATURES.map(([title, text, mock]) => (
+                <li key={title} className="lp-feature">
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                  {mock}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </section>
 
