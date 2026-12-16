@@ -11,6 +11,19 @@ public sealed class AnalyticsRequestParser
     internal const string MonthFormat = "Month must be in YYYY-MM format";
     internal const string MonthsInvalid = "Months must be between 1 and 24";
 
+    public YearMonth ParseHealth(string? month)
+    {
+        if (string.IsNullOrEmpty(month))
+        {
+            throw AnalyticsValidationException.For("month", MonthRequired);
+        }
+        if (!YearMonth.TryParse(month, out var parsed))
+        {
+            throw AnalyticsValidationException.For("month", MonthFormat);
+        }
+        return parsed;
+    }
+
     public AnalyticsQuery ParseOverview(string? to, string? months)
     {
         if (string.IsNullOrEmpty(to))

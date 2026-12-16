@@ -1,6 +1,7 @@
 using FinSight.Modules.Analytics.Dtos;
 using FinSight.Modules.Finance.Dtos;
 using FinSight.Modules.Finance.Services;
+using FinSight.SharedKernel.Text;
 
 namespace FinSight.Modules.Analytics.Services;
 
@@ -31,6 +32,9 @@ internal sealed class AnalyticsService(ITransactionService transactionService) :
             categories,
             InsightFinder.Find(summaries, categories));
     }
+
+    public async Task<HealthScore> GetHealthAsync(long userId, YearMonth month, CancellationToken cancellationToken = default)
+        => HealthScorer.Score(await GetOverviewAsync(userId, new AnalyticsQuery(month, AnalyticsLimits.HealthMonths), cancellationToken));
 
     private static List<CategoryTrend> CategoryTrends(List<MonthlySummary> summaries, decimal expense, int activeMonths)
     {
