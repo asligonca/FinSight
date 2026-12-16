@@ -149,12 +149,31 @@ public class BudgetAndAnalyticsApiTests(PostgresTemplateFixture fixture)
         overview.Body.GetProperty("totals").GetProperty("expense").GetDecimal().Should().Be(300m);
         overview.Body.GetProperty("totals").GetProperty("savingsRate").GetDecimal().Should().Be(70.0m);
         overview.Body.GetProperty("expenseCategories")[0].GetProperty("monthlyTotals").EnumerateArray().Select(v => v.GetDecimal()).Should().Equal(0m, 100m, 200m);
+
+        var health = await SendAsync(factory, HttpMethod.Get, "/api/analytics/health?month=2026-04", userId);
+        health.Body.GetProperty("score").GetInt32().Should().Be(48);
+        health.Body.GetProperty("level").GetString().Should().Be("FAIR");
+        health.Body.GetProperty("factors").EnumerateArray().Select(f => f.GetProperty("type").GetString())
+            .Should().Equal("SAVINGS_RATE", "SPENDING_STABILITY", "SPENDING_TREND", "CATEGORY_BALANCE");
+    }
+
+    [Theory]
+    [InlineData("/api/analytics/health")]
+    [InlineData("/api/analytics/health?month=2026-13")]
+    public async Task Health_withoutAValidMonth_isRejected(string url)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var userId = await UserTestSupport.InsertUserAsync(db, "a@example.com");
+        await using var factory = Factory(db);
+
+        (await SendAsync(factory, HttpMethod.Get, url, userId)).Status.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Theory]
     [InlineData("/api/budgets?month=2026-05")]
     [InlineData("/api/budgets/forecast?month=2026-05")]
     [InlineData("/api/analytics/overview?to=2026-05")]
+    [InlineData("/api/analytics/health?month=2026-05")]
     public async Task Endpoints_requireAuthentication(string url)
     {
         await using var db = await fixture.CreateDatabaseAsync();

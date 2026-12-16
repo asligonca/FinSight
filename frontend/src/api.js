@@ -77,6 +77,7 @@ export const api = {
   updateBudget: (token, id, patch) => request(`/api/budgets/${id}`, { method: 'PATCH', token, body: patch }),
   copyBudgets: (token, body) => request('/api/budgets/copy', { method: 'POST', token, body }),
   deleteBudget: (token, id) => request(`/api/budgets/${id}`, { method: 'DELETE', token }),
+  analyticsHealth: (token, { month }) => request(`/api/analytics/health${query({ month })}`, { token }),
   analyticsOverview: (token, { to, months }) => request(`/api/analytics/overview${query({ to, months })}`, { token }),
   monthlySummary: (token, month) => request(`/api/transactions/summary${query({ month })}`, { token }),
 }

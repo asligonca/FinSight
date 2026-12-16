@@ -101,7 +101,7 @@ Docker kullanmıyorsan yerel PostgreSQL'de `finsight` adlı bir veritabanı olu�
 dotnet run --project src/FinSight.Api
 ```
 
-İlk açılışta SQL dosyaları 0010_create_budgets.sql dahil sırayla uygulanır ve sonuçlar `schema_migrations` tablosuna yazılır. Mevcut Finance veritabanlarında önce [0008 geçiş kontrollerini](docs/database/architecture.md) çalıştırın. Başlangıcı doğrulamak için aşağıdaki komutu kullanın.
+İlk açılışta SQL dosyaları 0011_add_budget_integrity.sql dahil sırayla uygulanır ve sonuçlar `schema_migrations` tablosuna yazılır. Mevcut Finance veritabanlarında önce [0008 geçiş kontrollerini](docs/database/architecture.md) çalıştırın. 0010 uygulandıysa [bütçe geçiş kontrolünü](docs/database/architecture.md#bütçe-bütünlüğü) de yapın. Başlangıcı doğrulamak için aşağıdaki komutu kullanın.
 
 ```bash
 curl http://localhost:8080/api/health

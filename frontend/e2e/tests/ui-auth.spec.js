@@ -39,8 +39,12 @@ test('kayıt → gerçek maildeki bağlantıyla doğrulama → giriş → hesap 
 
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Merhaba, Ada' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Oturum' })).toHaveCount(0)
+  await expect(page.getByText('Sırada ne var')).toHaveCount(0)
+  await expect(page.getByRole('main').getByRole('button', { name: 'Çıkış yap' })).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Çıkış yap' }).first().click()
+  await page.getByRole('button', { name: /Ada/ }).click()
+  await page.getByRole('menuitem', { name: 'Çıkış yap' }).click()
   await page.goto('/account')
   await expect(page).toHaveURL(/\/login$/)
 })
@@ -279,7 +283,8 @@ test('çıkış yap: sunucudaki oturum da kapanır, eski refresh cookie artık i
   expect(before?.value).toBeTruthy()
 
   const logoutCall = page.waitForResponse((r) => r.url().endsWith('/api/auth/logout') && r.request().method() === 'POST')
-  await page.getByRole('button', { name: 'Çıkış yap' }).first().click()
+  await page.getByRole('button', { name: /Ada/ }).click()
+  await page.getByRole('menuitem', { name: 'Çıkış yap' }).click()
   expect((await logoutCall).status()).toBe(204)
   await expect(page.getByRole('link', { name: 'Giriş yap' }).first()).toBeVisible()
   expect((await context.cookies()).find((c) => c.name === 'refresh_token')).toBeUndefined()

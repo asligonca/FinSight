@@ -62,6 +62,90 @@ function insightText({ type, month, amount, percent, categoryName }) {
   return ['pie', 'info', `Bu dönemde en çok ${categoryName} kategorisine harcadın: ${formatMoney(amount)}, giderlerinin ${formatPercent(percent)} kadarı.`]
 }
 
+const LEVELS = {
+  EXCELLENT: ['Çok iyi', 'is-good'],
+  GOOD: ['İyi', 'is-good'],
+  FAIR: ['Orta', 'is-mid'],
+  POOR: ['Dikkat gerekiyor', 'is-low'],
+}
+
+const factorText = ({ type, value }) => {
+  if (type === 'SAVINGS_RATE') {
+    return ['Birikim oranı', value < 0 ? `Gelirinden ${formatPercent(-value)} fazla harcadın.` : `Gelirinin ${formatPercent(value)} kadarını biriktirdin.`]
+  }
+  if (type === 'SPENDING_STABILITY') {
+    return ['Harcama istikrarı', value <= 10 ? 'Aylık giderlerin dengeli ilerliyor.' : `Aylık giderlerin ortalamadan ${formatPercent(value)} sapıyor.`]
+  }
+  if (type === 'SPENDING_TREND') {
+    if (value > 0) return ['Gider eğilimi', `Bu ayki giderin önceki ayların ortalamasından ${formatPercent(value)} fazla.`]
+    return ['Gider eğilimi', value < 0 ? `Bu ayki giderin önceki ayların ortalamasından ${formatPercent(-value)} az.` : 'Bu ayki giderin önceki ayların ortalamasıyla aynı.']
+  }
+  return ['Kategori dengesi', `Giderlerinin ${formatPercent(value)} kadarı tek bir kategoriye gitti.`]
+}
+
+const tone = (score) => (score >= 70 ? 'is-good' : score >= 40 ? 'is-mid' : 'is-low')
+
+function HealthCard({ month }) {
+  const { token, logout } = useAuth()
+  const [health, setHealth] = useState(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    setHealth(null)
+    setFailed(false)
+    api.analyticsHealth(token, { month })
+      .then((res) => live && setHealth(res))
+      .catch((err) => {
+        if (!live) return
+        if (err?.status === 401) logout(SESSION_EXPIRED)
+        else setFailed(true)
+      })
+    return () => { live = false }
+  }, [token, month, logout])
+
+  if (failed) return null
+  if (!health) return <i className="sk sk-card" aria-hidden="true" />
+
+  const hasScore = health.score !== null
+  const [levelText, levelTone] = hasScore ? LEVELS[health.level] : ['', '']
+  const C = 2 * Math.PI * 52
+
+  return (
+    <section className="card an-health" aria-labelledby="hs-h">
+      <h2 id="hs-h">Finansal sağlık puanı</h2>
+      {hasScore ? (
+        <div className="an-health-body">
+          <div className={`an-score ${levelTone}`}>
+            <svg width="136" height="136" viewBox="0 0 136 136" aria-hidden="true">
+              <circle cx="68" cy="68" r="52" fill="none" stroke="#e6ebf5" strokeWidth="12" />
+              <circle cx="68" cy="68" r="52" fill="none" stroke="currentColor" strokeWidth="12" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - health.score / 100)} transform="rotate(-90 68 68)" />
+            </svg>
+            <p><b>{health.score}</b><small>/100</small></p>
+          </div>
+          <div className="an-health-main">
+            <p className="an-level"><span className={`chip ${levelTone}`}>{levelText}</span><span className="muted">{monthLabel(health.month)} ayı</span></p>
+            <ul className="an-factors">
+              {health.factors.map((factor) => {
+                const [title, text] = factorText(factor)
+                return (
+                  <li key={factor.type}>
+                    <div className="bud-line"><b>{title}</b><span>{factor.score}/100</span></div>
+                    <div className="an-bar"><i className={tone(factor.score)} style={{ width: `${factor.score}%` }} /></div>
+                    <small className="muted">{text}</small>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        </div>
+      ) : (
+        <p className="muted an-health-empty">{monthLabel(health.month)} ayı için puan hesaplanamadı. Puan için bu ayda hem gelir hem de gider işlemi eklemelisin.</p>
+      )}
+    </section>
+  )
+}
+
 export default function Analytics() {
   const { token, logout } = useAuth()
   const [params, setParams] = useSearchParams()
@@ -158,6 +242,7 @@ export default function Analytics() {
           <div className="tx-actions an-period"><Segmented name="period" label="Dönem" hideLabel value={period} onChange={(v) => go({ period: v })} options={PERIODS} /></div>
         </div>
         {data && !error && <p className="muted an-range">{monthLabel(data.from)} – {monthLabel(data.to)}</p>}
+        <HealthCard month={to} />
         <div aria-busy={!data && !error}>{body}</div>
       </section>
     </Layout>

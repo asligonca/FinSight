@@ -1,6 +1,6 @@
 # Finance veritabanı mimarisi
 
-Bu belge Ekin'in 0006–0008 şeması ve 0009_add_finance_integrity.sql içindir.
+Bu belge 0006–0011 arasındaki finans ve bütçe migration’larını kapsar.
 Uygulama EF Core ve Npgsql üzerinden çalışır. MigrationRunner, API assembly'sine
 gömülü SQL dosyalarını sırayla uygular. Her migration ve geçmiş kaydı aynı
 PostgreSQL transaction'ında yürütülür. SchemaValidator kolon uyumluluğunu,
@@ -86,3 +86,34 @@ Bu adla gelen beklenmedik 23505 hatasını mükerrer CSV satırıyla karıştır
 Kullanıcı doğrulama ve sahiplik filtreleri API'de devam eder. DB trigger'ları
 isteği yapan kişiyi tanımaz. CSV başlığı ve satırları tek UnitOfWork içinde
 kaydedilmelidir. Eşzamanlı çok satırlı yazmalarda tutarlı kilit sırası kullanın.
+
+## Bütçe bütünlüğü
+
+0010 ile gelen `budgets` tablosunda kullanıcı, ayın ilk günü ve kategori birlikte
+benzersizdir. `fk_budgets_category` ve `chk_budgets_category_type` yalnızca
+kullanıcının kendi EXPENSE kategorisine izin verir. Kullanıcı veya kategori
+silinirse bağlı bütçeler ON DELETE CASCADE ile silinir. Arşivleme geçmişi korur.
+
+0011_add_budget_integrity.sql (checksum `-1224970239`) öncesinde 0010 uygulanmış
+veritabanında şu sorgu boş dönmelidir.
+
+```sql
+SELECT id FROM budgets WHERE amount = 'NaN'::numeric;
+```
+
+`chk_budgets_amount_finite` pozitif tutar kontrolünü tamamlar. Eski NaN kayıtları
+varsa migration ve geçmiş kaydı geri alınır. Tutarları doğrulamadan değiştirmeyin.
+Constraint doğrulaması tabloyu tarar ve yazma işlemlerini bekletebilir.
+
+`trg_budgets_category_active` yeni bütçede ve kategori veya ay değiştiğinde
+`budget_check_category_active()` ile hedef kategoriyi FOR SHARE kilidiyle okur.
+Önce arşivleme tamamlanırsa yeni atama reddedilir. Önce bütçe kaydedilirse
+arşivleme bekler ve bütçe geçmişte kalır. Arşivli kategoride tutar düzenlenebilir,
+aynı kategoride başka aya geçilemez. Aktif kategoriye taşımaya izin verilir.
+Tutar güncellemesi tek başına kategori kilidi almaz.
+
+BudgetService kullanıcı yetkisini ve aktifliği denetlemeye devam etmelidir.
+Oluşturma ve kopyalama sırasında eşzamanlı arşivleme için Npgsql SqlState
+`23514` ve ConstraintName `trg_budgets_category_active` birlikte kontrol edilerek
+mevcut CategoryArchivedException yanıtı kullanılmalıdır. Aynı SQLSTATE ile gelen
+`chk_budgets_amount_finite` tutar doğrulama hatasıdır. SQL ayrıntıları API’ye dönülmemelidir.
