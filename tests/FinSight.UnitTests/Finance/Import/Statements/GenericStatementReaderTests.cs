@@ -116,4 +116,47 @@ public class GenericStatementReaderTests
         reader.CardLastFour(CardStatement(Line("Kart No", "4282 20** **** 1234"))).Should().Be("1234");
         reader.CardLastFour(CardStatement(Line("13.11.2026", "MIGROS", "45,90"))).Should().BeNull();
     }
+
+    private static StatementLine At(params (int Column, string Text)[] cells)
+        => new(0, cells.Select(c => new StatementCell(c.Column * 100, c.Column * 100 + 50, c.Text)).ToList());
+
+    [Fact]
+    public void Read_accountStatementWithDebitCreditAndBalanceColumns_usesTheColumns()
+    {
+        var statement = Statement(
+            "Hesap Ekstresi",
+            At((0, "Tarih"), (1, "Açıklama"), (2, "Borç"), (3, "Alacak"), (4, "Bakiye")),
+            At((0, "13.11.2026"), (1, "MARKET ALIŞVERİŞİ"), (2, "45,90"), (4, "1.000,00")),
+            At((0, "14.11.2026"), (1, "MAAŞ ÖDEMESİ"), (3, "25.000,00"), (4, "26.000,00")),
+            At((0, "15.11.2026"), (1, "KREDİ KARTI ÖDEMESİ"), (2, "2.000,00"), (4, "24.000,00")),
+            At((0, "16.11.2026"), (1, "Devreden Bakiye"), (4, "24.000,00")));
+
+        reader.Read(statement).Should().Equal(
+            new StatementRow(new DateOnly(2026, 11, 13), -45.90m, "MARKET ALIŞVERİŞİ"),
+            new StatementRow(new DateOnly(2026, 11, 14), 25000.00m, "MAAŞ ÖDEMESİ"),
+            new StatementRow(new DateOnly(2026, 11, 15), -2000.00m, "KREDİ KARTI ÖDEMESİ"));
+    }
+
+    [Fact]
+    public void Read_accountStatementWithSignedAmountAndBalance_ignoresTheBalance()
+    {
+        var statement = Statement(
+            "TR12 0006 2000 0000 0000 0000 00 IBAN",
+            At((0, "Tarih"), (1, "Açıklama"), (2, "İşlem Tutarı"), (3, "Bakiye")),
+            At((0, "13.11.2026"), (1, "FATURA"), (2, "-312,40"), (3, "-5,00")),
+            At((0, "14.11.2026"), (1, "GELEN EFT"), (2, "1.500,00"), (3, "1.495,00")));
+
+        reader.Read(statement).Select(r => r.SignedAmount).Should().Equal(-312.40m, 1500.00m);
+    }
+
+    [Fact]
+    public void Read_headerOnTheFirstPage_appliesToLaterPages()
+    {
+        var statement = new StatementText(string.Empty, [
+            new StatementPage(1, [At((0, "Tarih"), (1, "Açıklama"), (2, "Borç"), (3, "Alacak"), (4, "Bakiye"))]),
+            new StatementPage(2, [At((0, "14.11.2026"), (1, "MAAŞ"), (3, "25.000,00"), (4, "26.000,00"))]),
+        ]);
+
+        reader.Read(statement).Should().ContainSingle().Which.SignedAmount.Should().Be(25000.00m);
+    }
 }

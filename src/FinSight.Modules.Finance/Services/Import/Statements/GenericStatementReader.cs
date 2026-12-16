@@ -4,9 +4,11 @@ using System.Text.RegularExpressions;
 namespace FinSight.Modules.Finance.Services.Import.Statements;
 
 /// <summary>
-/// Used when no bank-specific reader recognises the statement. A line that starts with a date and has a
+/// Used when no bank-specific reader recognises the statement, for card statements and account statements alike. A line that starts with a date and has a
 /// cell holding only an amount is taken as a transaction; the text between them is the description.
-/// Summary lines (totals, minimum payment, balances, card payments) are dropped by keyword. Anything else
+/// Summary lines (totals, minimum payment, balances, card payments) are dropped by keyword. When the table
+/// header names Borç / Alacak / Bakiye columns, an amount's column decides its direction and the running
+/// balance is ignored. Anything else
 /// it gets wrong, the person unticks in the preview.
 /// </summary>
 internal sealed partial class GenericStatementReader : IBankStatementReader
@@ -19,7 +21,13 @@ internal sealed partial class GenericStatementReader : IBankStatementReader
         "donemborcu", "limit", "faizoran", "ekstredonemi", "kesimtarihi",
     ];
 
-    private static readonly string[] CardStatementKeys = ["kredikart", "sonodemetarihi", "asgariodeme", "donemborcu", "hesapozeti", "ekstre"];
+    private static readonly string[] CardStatementKeys = ["kredikart", "sonodemetarihi", "asgariodeme", "donemborcu"];
+
+    private static readonly string[] AccountStatementKeys = ["iban", "vadesiz", "hesaphareket", "hesapdokum", "mevduat"];
+
+    private enum Column { Amount, Debit, Credit, Balance }
+
+    private sealed record HeaderColumn(Column Kind, double Center);
 
     private static readonly string[] Months = ["ocak", "subat", "mart", "nisan", "mayis", "haziran", "temmuz", "agustos", "eylul", "ekim", "kasim", "aralik"];
 
@@ -44,19 +52,52 @@ internal sealed partial class GenericStatementReader : IBankStatementReader
     public IReadOnlyList<StatementRow> Read(StatementText statement)
     {
         var allText = ImportValues.Key(string.Join(" ", statement.Lines.Take(200).Select(l => l.Text)));
-        var cardStatement = CardStatementKeys.Any(k => allText.Contains(k, StringComparison.Ordinal));
+        var headers = statement.Pages.Select(p => p.Lines.Select(Header).FirstOrDefault(h => h is not null)).ToList();
+        var accountStatement = AccountStatementKeys.Any(k => allText.Contains(k, StringComparison.Ordinal))
+            || headers.Any(h => h is not null && h.Any(c => c.Kind == Column.Balance));
+        var cardStatement = !accountStatement && CardStatementKeys.Any(k => allText.Contains(k, StringComparison.Ordinal));
+
         var rows = new List<StatementRow>();
-        foreach (var line in statement.Lines)
+        IReadOnlyList<HeaderColumn>? columns = null;
+        for (var i = 0; i < statement.Pages.Count; i++)
         {
-            if (TryRead(line, cardStatement) is { } row)
+            columns = headers[i] ?? columns; // a page without a header keeps the previous page's columns
+            foreach (var line in statement.Pages[i].Lines)
             {
-                rows.Add(row);
+                if (TryRead(line, cardStatement, columns) is { } row)
+                {
+                    rows.Add(row);
+                }
             }
         }
         return rows;
     }
 
-    private static StatementRow? TryRead(StatementLine line, bool cardStatement)
+    /// <summary>A table header line such as "Tarih | Açıklama | Borç | Alacak | Bakiye", or null.</summary>
+    private static List<HeaderColumn>? Header(StatementLine line)
+    {
+        if (TryReadDate(line.Cells[0].Text, out _, out _) || line.Cells.Any(c => AmountCell().IsMatch(c.Text.Trim())))
+        {
+            return null;
+        }
+        var columns = new List<HeaderColumn>();
+        foreach (var cell in line.Cells)
+        {
+            var key = ImportValues.Key(cell.Text);
+            Column? kind = key.Contains("alacak", StringComparison.Ordinal) ? Column.Credit
+                : key.Contains("bakiye", StringComparison.Ordinal) && key.Length <= 12 ? Column.Balance
+                : key.Contains("borc", StringComparison.Ordinal) && key.Length <= 14 ? Column.Debit
+                : key.StartsWith("tutar", StringComparison.Ordinal) || key.StartsWith("islemtutari", StringComparison.Ordinal) ? Column.Amount
+                : null;
+            if (kind is { } k)
+            {
+                columns.Add(new HeaderColumn(k, (cell.Left + cell.Right) / 2));
+            }
+        }
+        return columns.Count >= 2 ? columns : null;
+    }
+
+    private static StatementRow? TryRead(StatementLine line, bool cardStatement, IReadOnlyList<HeaderColumn>? columns)
     {
         if (!TryReadDate(line.Cells[0].Text, out var date, out var rest))
         {
@@ -82,13 +123,27 @@ internal sealed partial class GenericStatementReader : IBankStatementReader
                 continue;
             }
 
+            var column = columns is { Count: > 0 }
+                ? columns.MinBy(c => Math.Abs(c.Center - (cell.Left + cell.Right) / 2))!.Kind
+                : Column.Amount;
+            if (column == Column.Balance)
+            {
+                continue; // the running balance is not the transaction amount
+            }
+
             var text = string.Join(" ", description).Trim();
             var key = ImportValues.Key(text);
             if (value == 0 || SummaryKeys.Any(k => key.Contains(k, StringComparison.Ordinal)))
             {
                 return null;
             }
-            var moneyIn = IsMoneyIn(amount.Groups[1].Value, amount.Groups[3].Value.ToUpperInvariant(), key, cardStatement);
+            var marker = amount.Groups[3].Value.ToUpperInvariant();
+            var moneyIn = column switch
+            {
+                Column.Credit => true,
+                Column.Debit => marker is "(-)" or "(+)" or "+" or "A",
+                _ => IsMoneyIn(amount.Groups[1].Value, marker, key, cardStatement),
+            };
             if (cardStatement && moneyIn && key.Contains("odeme", StringComparison.Ordinal))
             {
                 return null; // paying off the card is not income
