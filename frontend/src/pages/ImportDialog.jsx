@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
-import { Alert, Dialog } from '../components.jsx'
+import { Alert, Dialog, Icon } from '../components.jsx'
 import { SESSION_EXPIRED, errorText, translateMessage } from '../errors.js'
 import { formatSignedMoney } from '../money.js'
 
@@ -115,9 +115,21 @@ export default function ImportDialog({ categories, onClose, onChanged, onImporte
     if (confirm) root.current?.querySelector('[data-primary]')?.focus()
   }, [confirm])
 
-  async function choose(e) {
+  const [dragging, setDragging] = useState(false)
+
+  function choose(e) {
     const file = e.target.files?.[0]
-    if (!file) return
+    if (file) processFile(file)
+  }
+
+  function drop(e) {
+    e.preventDefault()
+    setDragging(false)
+    const file = e.dataTransfer?.files?.[0]
+    if (file && !reading) processFile(file)
+  }
+
+  async function processFile(file) {
     setFileError(null)
     setUndoStatus(null)
     setUndoError(null)
@@ -224,14 +236,36 @@ export default function ImportDialog({ categories, onClose, onChanged, onImporte
       <div ref={root}>
         {step === 'choose' ? (
           <>
-            <p className="imp-help">Banka ekstreni ya da Excel tablonu 'CSV' olarak kaydet ve burada seç. Gerekli sütunlar: Tarih ve Tutar. İsteğe bağlı: Açıklama, Kategori, Tür. Giderleri eksi (−) tutarla ya da Tür sütununda 'Gider' yazarak belirtebilirsin.</p>
-            <div className="field">
-              <div className="label-row"><label htmlFor="imp-file">CSV dosyası</label></div>
-              <input ref={fileInput} id="imp-file" name="imp-file" type="file" accept=".csv,text/csv" aria-invalid={fileError ? 'true' : undefined} aria-describedby={fileError ? 'imp-file-err' : undefined} onChange={choose} disabled={reading} />
-              {fileError && <p className="err" id="imp-file-err">{fileError}</p>}
+            <ol className="imp-steps">
+              <li><span>1</span>Banka ekstreni ya da Excel tablonu CSV olarak kaydet</li>
+              <li><span>2</span>Dosyayı aşağıya bırak ya da seç</li>
+              <li><span>3</span>Satırları kontrol et ve aktar</li>
+            </ol>
+            <div
+              className={`imp-drop${dragging ? ' is-over' : ''}${fileError ? ' has-error' : ''}${reading ? ' is-busy' : ''}`}
+              onDragOver={(e) => { e.preventDefault(); if (!dragging) setDragging(true) }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={drop}
+            >
+              <span className="imp-drop-ico" aria-hidden="true"><Icon name="upload" size={26} /></span>
+              <label htmlFor="imp-file" className="imp-drop-title">CSV dosyası seç</label>
+              <span className="imp-drop-hint">ya da dosyayı buraya sürükleyip bırak</span>
+              <input ref={fileInput} id="imp-file" name="imp-file" className="imp-file" type="file" accept=".csv,text/csv" aria-invalid={fileError ? 'true' : undefined} aria-describedby={fileError ? 'imp-file-err' : undefined} onChange={choose} disabled={reading} />
             </div>
+            {fileError && <p className="err" id="imp-file-err">{fileError}</p>}
             <div className="imp-status" aria-live="polite">{reading && <p className="muted">Dosya okunuyor…</p>}</div>
-            <button type="button" className="link-btn" onClick={downloadSample}>Örnek dosyayı indir</button>
+            <div className="imp-format">
+              <p className="imp-format-title">Dosyada olması gerekenler</p>
+              <p className="imp-cols">
+                <span className="tag tag-info">Tarih (zorunlu)</span>
+                <span className="tag tag-info">Tutar (zorunlu)</span>
+                <span className="tag">Açıklama</span>
+                <span className="tag">Kategori</span>
+                <span className="tag">Tür</span>
+              </p>
+              <p className="imp-help">Giderleri eksi (−) tutarla ya da Tür sütununda 'Gider' yazarak belirtebilirsin.</p>
+              <button type="button" className="btn btn-line btn-sm" onClick={downloadSample}><Icon name="download" size={15} />Örnek dosyayı indir</button>
+            </div>
             <div className="imp-status" aria-live="polite">
               {undoStatus && <Alert kind="ok">{undoStatus}</Alert>}
             </div>
@@ -240,7 +274,14 @@ export default function ImportDialog({ categories, onClose, onChanged, onImporte
           </>
         ) : (
           <>
-            <p className="imp-summary" aria-live="polite">{preview.totalRows} satır okundu · {preview.validRows} geçerli · {preview.alreadyImportedRows} daha önce aktarılmış</p>
+            <div className="imp-summary-box">
+              <span className="imp-file-ico" aria-hidden="true"><Icon name="file" size={20} /></span>
+              <div>
+                <b className="imp-file-name">{fileName}</b>
+                <p className="imp-summary" aria-live="polite">{preview.totalRows} satır okundu · {preview.validRows} geçerli · {preview.alreadyImportedRows} daha önce aktarılmış</p>
+              </div>
+            </div>
+            <p className="imp-help imp-help-tight">Aktarmak istemediğin satırların işaretini kaldır, her satır için bir kategori seç.</p>
             {submitError && <Alert>{submitError.text || errorText(submitError)}</Alert>}
             <div className="imp-scroll">
               <table className="imp-table">

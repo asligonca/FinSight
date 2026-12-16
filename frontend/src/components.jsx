@@ -8,6 +8,9 @@ const ICONS = {
   arrowRight: 'M5 12h14M13 6l6 6-6 6',
   arrowUp: 'M12 19V5M6 11l6-6 6 6',
   arrowDown: 'M12 5v14M6 13l6 6 6-6',
+  upload: 'M12 16V4M6 10l6-6 6 6M4 20h16',
+  download: 'M12 4v12M6 10l6 6 6-6M4 20h16',
+  file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6',
   mail: 'M4 6h16v12H4zM4 7l8 6 8-6',
   refresh: 'M20 11a8 8 0 0 0-14.5-4M4 4v4h4M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4',
   logout: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
@@ -167,8 +170,8 @@ export function Header() {
       <div className="wrap header-row">
         <Logo />
         <nav className="nav-links" aria-label="Ana menü">
-          {SECTIONS.map(([label, id]) => <Link key={id} to={`/#${id}`}>{label}</Link>)}
           {token && <Link to="/transactions">İşlemler</Link>}
+          {SECTIONS.map(([label, id]) => <Link key={id} to={`/#${id}`}>{label}</Link>)}
         </nav>
         <div className="header-right">
           {token ? (
@@ -186,10 +189,10 @@ export function Header() {
       </div>
       {open && (
         <nav id="mobile-menu" className="mobile-menu wrap" aria-label="Mobil menü">
+          {token && <Link to="/transactions">İşlemler</Link>}
           {SECTIONS.map(([label, id]) => <Link key={id} to={`/#${id}`}>{label}</Link>)}
           {token ? (
             <>
-              <Link to="/transactions">İşlemler</Link>
               <Link to="/categories">Kategoriler</Link>
               <Link to="/account">Hesabım</Link>
               <button type="button" onClick={() => logout()}>Çıkış yap</button>

@@ -43,7 +43,8 @@ export default function TransactionForm({ transaction, categories, defaultDate, 
 
   const setType = (type) => {
     const keep = form.categoryId && categories.find((c) => String(c.id) === form.categoryId)?.type === type
-    setForm({ ...form, type, categoryId: keep ? form.categoryId : '' })
+    const salary = !editing && type === 'INCOME' ? categories.find((c) => c.type === 'INCOME' && !c.archived && c.name === 'Maaş') : null
+    setForm({ ...form, type, categoryId: keep ? form.categoryId : salary ? String(salary.id) : '' })
     setErrors({ ...errors, type: undefined, categoryId: undefined })
   }
 

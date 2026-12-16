@@ -231,7 +231,7 @@ export default function Transactions() {
           </div>
           <div className="tx-actions">
             <Link to="/categories" className="btn btn-line btn-sm"><Icon name="tag" size={15} />Kategoriler</Link>
-            <button type="button" ref={importBtn} className="btn btn-line btn-sm" onClick={() => { setStatus(null); setImporting(true) }}><Icon name="arrowDown" size={15} />İçe aktar</button>
+            <button type="button" ref={importBtn} className="btn btn-line btn-sm" onClick={() => { setStatus(null); setImporting(true) }}><Icon name="upload" size={15} />İçe aktar</button>
             <button type="button" ref={addBtn} className="btn btn-solid btn-sm" onClick={(e) => open(null, e.currentTarget)}><Icon name="plus" size={15} />İşlem ekle</button>
           </div>
         </div>

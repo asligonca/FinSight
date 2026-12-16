@@ -1,33 +1,10 @@
-import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth.jsx'
-import { Icon, Layout, LogoMark } from '../components.jsx'
+import { Icon, Layout } from '../components.jsx'
 import '../landing.css'
 
 const CTA = 'Ücretsiz hesap aç'
 const OPEN_APP = 'İşlemlerime git'
-
-function useReveal() {
-  useEffect(() => {
-    const items = document.querySelectorAll('[data-reveal]')
-    if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      items.forEach((el) => el.classList.add('is-in'))
-      return undefined
-    }
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((e) => {
-        if (e.isIntersecting) {
-          e.target.classList.add('is-in')
-          io.unobserve(e.target)
-        }
-      })
-    }, { threshold: 0.18, rootMargin: '0px 0px -6% 0px' })
-    items.forEach((el) => io.observe(el))
-    return () => io.disconnect()
-  }, [])
-}
-
-const MONTHS = [['Tem', 62], ['Ağu', 74], ['Eyl', 58], ['Eki', 81], ['Kas', 69], ['Ara', 77]]
 
 const BUDGETS = [
   ['cart', 'Market', '₺4.320', '₺6.000', 72, 'ok'],
@@ -35,74 +12,35 @@ const BUDGETS = [
   ['film', 'Eğlence', '₺1.820', '₺2.000', 91, 'warn'],
 ]
 
-const TXNS = [
-  ['wallet', 'Maaş', 'Gelir', '+₺42.500', 'in'],
-  ['cart', 'Market alışverişi', 'Market', '−₺1.284', 'out'],
-  ['bolt', 'Elektrik faturası', 'Faturalar', '−₺860', 'out'],
-  ['coffee', 'Kahve', 'Yeme içme', '−₺95', 'out'],
+
+const LEDGER = [
+  ['3 Ara', 'Maaş', '+₺42.500', 'in'],
+  ['5 Ara', 'Kira', '−₺14.500', 'out'],
+  ['8 Ara', 'Market alışverişi', '−₺1.284', 'out'],
+  ['11 Ara', 'Elektrik faturası', '−₺860', 'out'],
+  ['14 Ara', 'Kahve', '−₺95', 'out'],
 ]
 
-function Dashboard() {
+function Ledger() {
   return (
-    <div className="lp-app" data-ui aria-hidden="true">
-      <aside className="lp-app-side">
-        <span className="lp-app-brand"><LogoMark size={22} />FinSight</span>
-        <nav>
-          <span className="is-active"><Icon name="home" size={16} />Özet</span>
-          <span><Icon name="list" size={16} />İşlemler</span>
-          <span><Icon name="wallet" size={16} />Bütçeler</span>
-          <span><Icon name="chart" size={16} />Raporlar</span>
-        </nav>
-        <span className="lp-app-user"><span className="avatar avatar-xs">D</span>Deniz</span>
-      </aside>
-      <div className="lp-app-main">
-        <div className="lp-app-top">
-          <div>
-            <small>Aralık 2026</small>
-            <b>Aylık özet</b>
-          </div>
-          <span className="lp-app-add"><Icon name="plus" size={14} />İşlem ekle</span>
-        </div>
-        <div className="lp-stats">
-          <div><small>Gelir</small><b>₺42.500</b><em className="up"><Icon name="arrowUp" size={12} />%4</em></div>
-          <div><small>Gider</small><b>₺27.860</b><em className="down"><Icon name="arrowDown" size={12} />%7</em></div>
-          <div><small>Kalan</small><b>₺14.640</b><em className="up"><Icon name="arrowUp" size={12} />%12</em></div>
-          <div className="lp-stat-forecast"><small>Ocak tahmini</small><b>₺28.900</b><em><Icon name="spark" size={12} />gider</em></div>
-        </div>
-        <div className="lp-app-grid">
-          <div className="lp-panel">
-            <div className="lp-panel-h"><b>Aylık giderler</b><small>Son 6 ay + tahmin</small></div>
-            <div className="lp-bars">
-              {MONTHS.map(([m, h]) => <span key={m} style={{ '--h': `${h}%` }}><i /><small>{m}</small></span>)}
-              <span className="is-forecast" style={{ '--h': '80%' }}><i /><small>Oca</small></span>
-            </div>
-          </div>
-          <div className="lp-panel">
-            <div className="lp-panel-h"><b>Bütçeler</b><small>Aralık</small></div>
-            <ul className="lp-budgets">
-              {BUDGETS.map(([icon, name, spent, limit, pct, tone]) => (
-                <li key={name} className={`is-${tone}`}>
-                  <span className="lp-ico"><Icon name={icon} size={15} /></span>
-                  <span className="lp-budget-text"><b>{name}</b><small>{spent} / {limit}</small></span>
-                  <span className="lp-meter" style={{ '--p': `${pct}%` }}><i /></span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="lp-panel lp-panel-wide">
-            <div className="lp-panel-h"><b>Son işlemler</b><small>Bugün ve dün</small></div>
-            <ul className="lp-txns">
-              {TXNS.map(([icon, name, cat, amount, dir]) => (
-                <li key={name}>
-                  <span className="lp-ico"><Icon name={icon} size={15} /></span>
-                  <span><b>{name}</b><small>{cat}</small></span>
-                  <strong className={dir === 'in' ? 'is-in' : undefined}>{amount}</strong>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </div>
+    <div className="lp-ledger" aria-hidden="true">
+      <p className="lp-ledger-title">Aralık 2026</p>
+      <ul>
+        {LEDGER.map(([date, name, amount, dir], i) => (
+          <li key={name} style={{ '--i': i }}>
+            <span>{date}</span>
+            <b>{name}</b>
+            <strong className={dir === 'in' ? 'is-in' : undefined}>{amount}</strong>
+          </li>
+        ))}
+        <li className="is-more" style={{ '--i': LEDGER.length }}><span /><b>23 işlem daha</b><strong>−₺11.121</strong></li>
+      </ul>
+      <dl>
+        <div><dt>Gelir</dt><dd>₺42.500</dd><small>Maaş</small></div>
+        <div><dt>Gider</dt><dd>₺27.860</dd></div>
+        <div><dt>Kalan</dt><dd>₺14.640</dd></div>
+      </dl>
+      <p className="lp-ledger-foot">Ocak gider tahmini <b>₺28.900</b></p>
     </div>
   )
 }
@@ -170,10 +108,10 @@ function HealthMock() {
 }
 
 const FEATURES = [
-  ['pie', 'Harcama kategorileri', 'Her işlemi kendi kategorilerine ayır. Paranın en çok nereye gittiğini tek grafikte gör.', <CategoryMock key="c" />],
-  ['wallet', 'Aylık bütçeler', 'Market, ulaşım, eğlence: her kategoriye bir limit koy. Sınıra yaklaşınca FinSight seni uyarır.', <BudgetMock key="b" />],
-  ['trend', 'Gelecek ay tahmini', 'Geçmiş aylarının harcamalarından gelecek ayın giderini tahmin eder, bütçeni ona göre kurarsın.', <ForecastMock key="f" />],
-  ['shield', 'Finansal sağlık raporu', 'Birikim oranını, sabit giderlerini ve artan harcamalarını her ay tek bir puanla özetler.', <HealthMock key="h" />],
+  ['Harcama kategorileri', 'Her işlemi kendi kategorilerine ayır. Paranın en çok nereye gittiğini tek grafikte gör.', <CategoryMock key="c" />],
+  ['Aylık bütçeler', 'Market, ulaşım, eğlence: her kategoriye bir limit koy. Sınıra yaklaşınca FinSight seni uyarır.', <BudgetMock key="b" />],
+  ['Gelecek ay tahmini', 'Geçmiş aylarının harcamalarından gelecek ayın giderini tahmin eder, bütçeni ona göre kurarsın.', <ForecastMock key="f" />],
+  ['Finansal sağlık raporu', 'Birikim oranını, sabit giderlerini ve artan harcamalarını her ay tek bir puanla özetler.', <HealthMock key="h" />],
 ]
 
 const SIGN_UP_STEP = ['Hesabını aç', 'E-postan ve güçlü bir parolayla ya da Google hesabınla bir dakikada kaydol.', 'user']
@@ -195,7 +133,6 @@ const FAQ = [
 ]
 
 export default function Home() {
-  useReveal()
   const { token } = useAuth()
   const signedIn = Boolean(token)
   const steps = [signedIn ? SIGNED_IN_STEP : SIGN_UP_STEP, ...STEPS]
@@ -203,43 +140,33 @@ export default function Home() {
   return (
     <Layout home>
       <section className="lp-hero" aria-labelledby="hero-h">
-        <div className="lp-hero-glow" aria-hidden="true" />
-        <div className="wrap lp-hero-copy">
-          <p className="lp-badge"><span className="dot dot-ok" aria-hidden="true" />Erken erişim açık · Ücretsiz</p>
-          <h1 id="hero-h">Paranın nereye gittiğini gör, gelecek ayı bugünden planla</h1>
-          <p className="lp-lead">FinSight gelirini ve giderlerini kategorilere ayırır, aylık bütçeni takip eder ve geçmiş harcamalarından gelecek ayın tahminini çıkarır.</p>
-          <div className="lp-actions">
-            {signedIn
-              ? <Link to="/transactions" className="btn btn-solid btn-xl">{OPEN_APP}<Icon name="arrowRight" size={18} /></Link>
-              : <Link to="/register" className="btn btn-solid btn-xl">{CTA}<Icon name="arrowRight" size={18} /></Link>}
-            <a href="#nasil-calisir" className="btn btn-line btn-xl">Nasıl çalışır?</a>
+        <div className="wrap lp-hero-grid">
+          <div className="lp-hero-copy">
+            <h1 id="hero-h">Paranın nereye gittiğini gör, gelecek ayı bugünden planla</h1>
+            <p className="lp-lead">FinSight gelirini ve giderlerini kategorilere ayırır, aylık bütçeni takip eder ve geçmiş harcamalarından gelecek ayın tahminini çıkarır.</p>
+            <div className="lp-actions">
+              {signedIn
+                ? <Link to="/transactions" className="btn btn-solid btn-xl">{OPEN_APP}</Link>
+                : <Link to="/register" className="btn btn-solid btn-xl">{CTA}</Link>}
+              <a href="#nasil-calisir" className="btn btn-line btn-xl">Nasıl çalışır?</a>
+            </div>
+            <p className="lp-assure">Ücretsiz. Banka şifresi istemez. Tamamen Türkçe.</p>
           </div>
-          <ul className="lp-ticks">
-            <li><Icon name="check" size={15} />Ücretsiz</li>
-            <li><Icon name="check" size={15} />Banka şifresi istemez</li>
-            <li><Icon name="check" size={15} />Tamamen Türkçe</li>
-          </ul>
-        </div>
-        <div className="wrap lp-hero-stage">
-          <Dashboard />
+          <Ledger />
         </div>
       </section>
 
-      <section id="ozellikler" className="lp-section" aria-labelledby="f-h">
-        <div className="wrap">
-          <header className="lp-head" data-reveal>
-            <p className="lp-eyebrow">Özellikler</p>
+      <section id="ozellikler" className="lp-section lp-features-sec" aria-labelledby="f-h">
+        <div className="wrap lp-split">
+          <header className="lp-head">
             <h2 id="f-h">Paranla ilgili bilmen gereken her şey, tek ekranda</h2>
             <p className="lp-sub">Excel tablolarına, not defterlerine ve banka ekstrelerine dağılmış hesapları tek yerde topla.</p>
           </header>
           <ul className="lp-features">
-            {FEATURES.map(([icon, title, text, mock]) => (
-              <li key={title} className="lp-feature" data-reveal>
-                <div className="lp-feature-text">
-                  <span className="lp-feature-ico"><Icon name={icon} size={20} /></span>
-                  <h3>{title}</h3>
-                  <p>{text}</p>
-                </div>
+            {FEATURES.map(([title, text, mock]) => (
+              <li key={title} className="lp-feature">
+                <h3>{title}</h3>
+                <p>{text}</p>
                 {mock}
               </li>
             ))}
@@ -247,18 +174,16 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="nasil-calisir" className="lp-section lp-section-soft" aria-labelledby="h-h">
+      <section id="nasil-calisir" className="lp-section lp-steps-sec" aria-labelledby="h-h">
         <div className="wrap">
-          <header className="lp-head" data-reveal>
-            <p className="lp-eyebrow">Nasıl çalışır</p>
+          <header className="lp-head">
             <h2 id="h-h">Üç adımda kontrol sende</h2>
             <p className="lp-sub">Kurulum yok, kart bilgisi yok. Hesabını aç ve ilk ayını planlamaya başla.</p>
           </header>
-          <ol className="lp-steps" data-reveal>
-            {steps.map(([title, text, icon], i) => (
+          <ol className="lp-steps">
+            {steps.map(([title, text], i) => (
               <li key={title}>
-                <span className="lp-step-num">{String(i + 1).padStart(2, '0')}</span>
-                <span className="lp-step-ico"><Icon name={icon} size={22} /></span>
+                <span className="lp-step-num" aria-hidden="true">{i + 1}</span>
                 <h3>{title}</h3>
                 <p>{text}</p>
               </li>
@@ -268,13 +193,12 @@ export default function Home() {
       </section>
 
       <section id="sss" className="lp-section" aria-labelledby="s-h">
-        <div className="wrap lp-faq-wrap">
-          <header className="lp-head" data-reveal>
-            <p className="lp-eyebrow">SSS</p>
+        <div className="wrap lp-split">
+          <header className="lp-head">
             <h2 id="s-h">Sık sorulan sorular</h2>
             <p className="lp-sub">Aradığın cevap burada yoksa GitHub üzerinden bize yazabilirsin.</p>
           </header>
-          <div className="lp-faq" data-reveal>
+          <div className="lp-faq">
             {faq.map(([q, a], i) => (
               <details key={q} open={i === 0}>
                 <summary>{q}<Icon name="plus" size={18} /></summary>
@@ -285,25 +209,24 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="lp-section lp-closing" aria-labelledby="c-h">
-        <div className="wrap">
-          <div className="lp-closing-card" data-reveal>
+      <section className="lp-closing" aria-labelledby="c-h">
+        <div className="wrap lp-closing-grid">
+          <div>
             <h2 id="c-h">Bu ay paranın kontrolünü eline al</h2>
+            <p>{signedIn
+              ? 'Bu ayın gelir ve giderlerini kaydet, FinSight büyüdükçe yeni özellikler hesabına doğrudan gelsin.'
+              : 'Ücretsiz hesabını aç, FinSight büyüdükçe tüm yeni özellikler seninle olsun.'}</p>
+          </div>
+          <div className="lp-actions">
             {signedIn ? (
               <>
-                <p>Bu ayın gelir ve giderlerini kaydet, FinSight büyüdükçe yeni özellikler hesabına doğrudan gelsin.</p>
-                <div className="lp-actions">
-                  <Link to="/transactions" className="btn btn-xl lp-btn-white">{OPEN_APP}<Icon name="arrowRight" size={18} /></Link>
-                  <Link to="/account" className="btn btn-xl lp-btn-ghost">Hesabım</Link>
-                </div>
+                <Link to="/transactions" className="btn btn-xl lp-btn-white">{OPEN_APP}</Link>
+                <Link to="/account" className="btn btn-xl lp-btn-ghost">Hesabım</Link>
               </>
             ) : (
               <>
-                <p>Ücretsiz hesabını aç, FinSight büyüdükçe tüm yeni özellikler seninle olsun.</p>
-                <div className="lp-actions">
-                  <Link to="/register" className="btn btn-xl lp-btn-white">{CTA}<Icon name="arrowRight" size={18} /></Link>
-                  <Link to="/login" className="btn btn-xl lp-btn-ghost">Giriş yap</Link>
-                </div>
+                <Link to="/register" className="btn btn-xl lp-btn-white">{CTA}</Link>
+                <Link to="/login" className="btn btn-xl lp-btn-ghost">Giriş yap</Link>
               </>
             )}
           </div>
